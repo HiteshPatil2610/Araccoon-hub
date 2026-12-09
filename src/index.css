@@ -396,6 +396,8 @@ html.theme-transitioning .cd-nav::before { transition: none !important; }
   animation: hero-dot-drop var(--dot-drop) cubic-bezier(.25, .5, .3, 1) var(--dot-delay) both,
     hero-disc-grow var(--disc-grow) cubic-bezier(.55, 0, .2, 1) var(--disc-delay) forwards;
 }
+/* The entrance already played in this visit: the disc is in place, with no keyframes. */
+.cd-hero__disc-fill--settled { transform: none; }
 @keyframes hero-dot-drop { from { transform: translateY(-100svh) scale(var(--dot-scale)); } to { transform: scale(var(--dot-scale)); } }
 @keyframes hero-disc-grow { from { transform: scale(var(--dot-scale)); } to { transform: none; } }
 /* The dot's ambient light: behind the mascot like the disc, so it rims the silhouette's outline as the dot passes behind it. */

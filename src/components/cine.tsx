@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { Play } from 'lucide-react';
 import { heroPosterScale } from '../lib/heroTypography';
 import { HERO_CUES } from '../lib/heroCues';
+import { heroIntroSeen, markHeroIntroSeen } from '../lib/heroIntro';
 
 /* Cine Daily primitives: scroll-choreographed entrances and the small editorial pieces of the design system. */
 
@@ -40,20 +41,26 @@ export function useReveal<T extends Element>(ref: React.RefObject<T | null>, { o
 export { HERO_CUES };
 const HeroEntranceContext = createContext<boolean | null>(null);
 export const useHeroEntrance = () => useContext(HeroEntranceContext);
+// True when the entrance already played in this visit: the hero renders finished, with no eyes, dot or blackout.
+const HeroSettledContext = createContext(false);
+export const useHeroSettled = () => useContext(HeroSettledContext);
 
 /** One painted initial state and shared clock, independent of catalog fetches and scroll position. */
 export function HeroEntrance({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
+  // Decided once per mount: a return to the home page in the same visit starts finished.
+  const [settled] = useState(() => heroIntroSeen());
+  const [ready, setReady] = useState(settled);
   const reducedMotion = usePrefersReducedMotion();
   // theme.js blacks out the page until the hero's own black opening has been painted.
   useLayoutEffect(() => { document.documentElement.classList.remove('hero-opening'); }, []);
   useEffect(() => {
+    if (settled) return;
     let cancelled = false, firstFrame = 0, secondFrame = 0;
     const start = () => {
       if (cancelled || firstFrame) return;
       clearTimeout(deadline);
       firstFrame = requestAnimationFrame(() => {
-        secondFrame = requestAnimationFrame(() => { if (!cancelled) setReady(true); });
+        secondFrame = requestAnimationFrame(() => { if (!cancelled) { markHeroIntroSeen(); setReady(true); } });
       });
     };
     // Prefer loaded display fonts/art, but never let a slow asset hold the page indefinitely.
@@ -62,8 +69,10 @@ export function HeroEntrance({ children }: { children: ReactNode }) {
     art.src = '/art/video-concept/raccoon-hero-crossed-arms.webp';
     void Promise.allSettled([document.fonts?.ready, typeof art.decode === 'function' ? art.decode() : Promise.resolve()]).then(start);
     return () => { cancelled = true; clearTimeout(deadline); cancelAnimationFrame(firstFrame); cancelAnimationFrame(secondFrame); };
-  }, []);
-  return <HeroEntranceContext.Provider value={ready || reducedMotion}>{children}</HeroEntranceContext.Provider>;
+  }, [settled]);
+  return <HeroSettledContext.Provider value={settled}>
+    <HeroEntranceContext.Provider value={ready || reducedMotion}>{children}</HeroEntranceContext.Provider>
+  </HeroSettledContext.Provider>;
 }
 
 function useEntrance<T extends Element>(ref: React.RefObject<T | null>, { hero = false, once = false, threshold = 0.2 } = {}) {
@@ -75,10 +84,11 @@ function useEntrance<T extends Element>(ref: React.RefObject<T | null>, { hero =
 /** Metadata uses the navbar's whole-group drop, with no per-character transforms. */
 export function HeroMetadata({ children }: { children: ReactNode }) {
   const ready = useHeroEntrance();
+  const settled = useHeroSettled();
   const reducedMotion = usePrefersReducedMotion();
   const [done, setDone] = useState(false);
   useEffect(() => { if (reducedMotion) setDone(true); }, [reducedMotion]);
-  const intro = ready !== null && !done && !reducedMotion;
+  const intro = ready !== null && !done && !reducedMotion && !settled;
   return <div className={`cd-hero__meta ${intro ? 'cd-hero__meta--intro' : ''} ${intro && ready ? 'cd-hero__meta--shown' : ''}`}
     style={{ '--nav-entry-delay': `${HERO_CUES.nav}ms` } as CSSProperties}
     onFocusCapture={() => setDone(true)} onAnimationEnd={e => { if (e.animationName === 'hero-nav-arrive') setDone(true); }}>
@@ -153,6 +163,8 @@ export function CharacterStagger({ text, delay = 180, stagger = 110, followWave 
 export function HeroDisc() {
   const ref = useRef<HTMLDivElement>(null);
   const shown = useEntrance(ref, { hero: true, once: true });
+  // Already played in this visit: the disc is simply there, with no dot falling and no light.
+  const settled = useHeroSettled();
   const timing = {
     '--dot-delay': `${HERO_CUES.dot}ms`, '--dot-drop': `${HERO_CUES.dotDrop}ms`,
     '--disc-delay': `${HERO_CUES.disc}ms`, '--disc-grow': `${HERO_CUES.discGrow}ms`, '--glow-out': `${HERO_CUES.glowOut}ms`,
@@ -160,11 +172,11 @@ export function HeroDisc() {
   return <>
     {/* Outside the mask: the light must not be cut off at the stage's lower edge. */}
     <div className="cd-hero__glow" aria-hidden="true" style={timing}>
-      <div className={`cd-hero__glow-light ${shown ? 'cd-hero__glow-light--on' : ''}`} />
+      <div className={`cd-hero__glow-light ${shown && !settled ? 'cd-hero__glow-light--on' : ''}`} />
     </div>
     <div ref={ref} className="cd-hero__disc-mask" aria-hidden="true" style={timing}>
       <div className="cd-hero__disc">
-        <div className={`cd-hero__disc-fill ${shown ? 'cd-hero__disc-fill--expanded' : ''}`} />
+        <div className={`cd-hero__disc-fill ${settled ? 'cd-hero__disc-fill--settled' : shown ? 'cd-hero__disc-fill--expanded' : ''}`} />
       </div>
     </div>
   </>;
@@ -173,8 +185,9 @@ export function HeroDisc() {
 /** Black opening: covers the hero's themed background until the title begins, then lifts to reveal it. */
 export function HeroBlackout() {
   const ready = useHeroEntrance();
+  const settled = useHeroSettled();
   const reducedMotion = usePrefersReducedMotion();
-  if (ready === null || reducedMotion) return null;
+  if (ready === null || reducedMotion || settled) return null;
   return <div className={`cd-hero__blackout ${ready ? 'cd-hero__blackout--lifted' : ''}`} aria-hidden="true"
     style={{ '--lights-delay': `${HERO_CUES.lights}ms` } as CSSProperties} />;
 }

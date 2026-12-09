@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Moon, Sun, X } from 'lucide-react';
 import { useTheme } from '../lib/theme';
 import { useDialog } from '../lib/useDialog';
-import { HERO_CUES, SectionLabel, useHeroEntrance, usePrefersReducedMotion } from './cine';
+import { HERO_CUES, SectionLabel, useHeroEntrance, useHeroSettled, usePrefersReducedMotion } from './cine';
 import { CATEGORIES } from '../../shared/types';
 import { useSiteText } from '../lib/siteText';
 import { StashNavButton } from './StashNavButton';
@@ -62,9 +62,10 @@ export function SectionLink({ section: id, className, children }: { section: str
  */
 export function Navbar() {
   const introReady = useHeroEntrance();
+  const introSettled = useHeroSettled();
   const reducedMotion = usePrefersReducedMotion();
   const [introDone, setIntroDone] = useState(false);
-  const introEnabled = introReady !== null && !introDone;
+  const introEnabled = introReady !== null && !introDone && !introSettled;
   const { dark, toggle } = useTheme();
   useStashFlaps();
   const [overDark, setOverDark] = useState(true);

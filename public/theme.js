@@ -12,7 +12,10 @@ try {
 // The home hero opens on black; hold the page black until it has painted (see .hero-opening in index.css).
 try {
   var p = location.pathname;
-  if ((p === '/' || p.indexOf('/find/') === 0) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // Once the entrance has played in this tab (src/lib/heroIntro.ts), the hero opens finished, so no black hold.
+  var seen = false;
+  try { seen = sessionStorage.getItem('araccoon_hero_seen') === '1'; } catch (e) {}
+  if ((p === '/' || p.indexOf('/find/') === 0) && !seen && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.documentElement.classList.add('hero-opening');
   }
 } catch (e) {}
