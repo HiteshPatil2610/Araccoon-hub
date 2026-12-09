@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Moon, Sun, X } from 'lucide-react';
 import { useTheme } from '../lib/theme';
 import { useDialog } from '../lib/useDialog';
-import { HERO_CUES, Reveal, SectionLabel, TrackingReveal, useHeroEntrance, usePrefersReducedMotion } from './cine';
+import { HERO_CUES, SectionLabel, useHeroEntrance, usePrefersReducedMotion } from './cine';
 import { CATEGORIES } from '../../shared/types';
 import { useSiteText } from '../lib/siteText';
 import { StashNavButton } from './StashNavButton';
@@ -202,7 +202,7 @@ function MenuButton({ current }: { current: string }) {
               ))}
             </nav>
             <motion.p className="cd-menu__foot eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: 0.5 }}>
-              Small finds . Big everyday upgrades .
+              Desk gear . Everyday tech . Useful home finds .
             </motion.p>
           </motion.div>
         )}
@@ -215,13 +215,11 @@ export function Footer() {
   const text = useSiteText();
   return (
     <footer className="mt-auto bg-[var(--stage-bg)] text-[var(--stage-fg)] relative" data-morph-root>
-      <div className="h-[3px]" style={{ background: 'var(--gradient-section-edge)' }} aria-hidden="true" />
+      <div className="h-[3px] bg-[var(--cd-red-500)]" aria-hidden="true" />
       {/* The crimson wordmark band carries most of the page's 10% accent. */}
       <div className="cd-footer__brand">
         <div className="max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)]">
-          <TrackingReveal from="0.3em" once className="overflow-hidden" morph="type">
-            <p className="font-display text-[clamp(64px,15vw,220px)] leading-[.8] whitespace-nowrap text-center">Raccoon<span className="cd-footer__hub"> Hub</span></p>
-          </TrackingReveal>
+          <p className="font-display text-[clamp(64px,15vw,220px)] leading-[.8] whitespace-nowrap text-center">Raccoon<span className="cd-footer__hub"> Hub</span></p>
         </div>
       </div>
       <div className="max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)]">
@@ -242,9 +240,9 @@ export function Footer() {
             <Link to="/articles" className="inline-flex min-h-11 items-center mt-1 mr-4 eyebrow text-[var(--stage-muted)] hover:text-[var(--stage-fg)]">Journal ↗</Link>
             <Link to="/admin" className="inline-flex min-h-11 items-center mt-1 eyebrow text-[var(--stage-muted)] hover:text-[var(--stage-fg)]">Owner sign-in ↗</Link>
           </div>
-          <Reveal effect="rise" distance={24} once className="cd-footer__mascot" morph="move">
+          <div className="cd-footer__mascot">
             <img src="/art/video-concept/raccoon-closing-heart.webp" srcSet="/art/video-concept/raccoon-closing-heart-720.webp 676w, /art/video-concept/raccoon-closing-heart.webp 1200w" sizes="(max-width: 639px) 270px, (max-width: 1023px) 340px, 31vw" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} />
-          </Reveal>
+          </div>
         </div>
       </div>
       <div className="border-t border-[var(--stage-line)]">

@@ -14,7 +14,7 @@ export function storeLabel(store: string) {
  * the "Quick view" button's ::after covers the card, so a click anywhere lands on one real, focusable button.
  * The save button sits above that layer and opens "Save to a list" without opening Quick View.
  */
-export function ProductCard({ product, index, onQuickView }: {
+export function ProductCard({ product, onQuickView }: {
   product: PublicProduct; index: number; onQuickView: (p: PublicProduct) => void;
 }) {
   const [loaded, setLoaded] = useState(false);
@@ -25,10 +25,6 @@ export function ProductCard({ product, index, onQuickView }: {
   return (
     <motion.article
       layout
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.9, delay: (index % 4) * 0.12, ease: [0.7, 0, 0.2, 1] }}
       className={`group panel paper product-card relative flex flex-col p-3 min-w-0 ${save.open ? 'product-card--picking' : ''}`}
       data-morph
       aria-labelledby={`p-${product.id}`}

@@ -46,7 +46,7 @@ export const SITE_TEXT_FIELDS = {
     help: 'First short line left of "Hub" in the hero.',
     max: 24,
     multiline: false,
-    default: 'Small finds.',
+    default: 'Desk gear.',
   },
   heroLineB: {
     group: 'Home page',
@@ -54,7 +54,7 @@ export const SITE_TEXT_FIELDS = {
     help: 'Second line left of "Hub".',
     max: 24,
     multiline: false,
-    default: 'Hand-picked.',
+    default: 'Daily tech.',
   },
   heroLineC: {
     group: 'Home page',
@@ -62,7 +62,7 @@ export const SITE_TEXT_FIELDS = {
     help: 'First line right of "Hub".',
     max: 24,
     multiline: false,
-    default: 'Clever objects.',
+    default: 'Useful home finds.',
   },
   heroLineD: {
     group: 'Home page',
@@ -70,7 +70,7 @@ export const SITE_TEXT_FIELDS = {
     help: 'Second line right of "Hub".',
     max: 24,
     multiline: false,
-    default: 'Everyday upgrades.',
+    default: 'Odd little upgrades.',
   },
   heroBlurb: {
     group: 'Home page',
@@ -78,7 +78,7 @@ export const SITE_TEXT_FIELDS = {
     help: 'The short paragraph under "The Raccoon story" in the hero.',
     max: 220,
     multiline: true,
-    default: 'Desk essentials, clever gadgets and unexpected home finds, hand-picked. Find your next favourite, then view it on Amazon.',
+    default: 'Practical desk gear, everyday tech and useful home finds, chosen for how they work in real life. Open a find for details and the Amazon listing.',
   },
   emptyCatalog: {
     group: 'Home page',
@@ -94,7 +94,7 @@ export const SITE_TEXT_FIELDS = {
     help: 'One line about the site, in the footer.',
     max: 160,
     multiline: true,
-    default: 'A small internet treasure map of clever objects and useful oddities.',
+    default: 'A curated shelf of useful desk gear, everyday tech and home finds, each picked by hand.',
   },
   seoTitle: {
     group: 'Search results',
@@ -102,7 +102,7 @@ export const SITE_TEXT_FIELDS = {
     help: 'The home page title in search results and browser tabs. About 60 characters.',
     max: 70,
     multiline: false,
-    default: 'Raccoon Hub — small finds, everyday upgrades',
+    default: 'Desk gear, gadgets & home finds | Raccoon Hub',
   },
   seoDescription: {
     group: 'Search results',
@@ -110,7 +110,7 @@ export const SITE_TEXT_FIELDS = {
     help: 'The summary under the title in search results and link previews. About 150 characters.',
     max: 160,
     multiline: true,
-    default: 'Raccoon Hub — clever objects, useful oddities and little upgrades, hand-picked from Amazon.',
+    default: 'Browse practical desk gear, everyday tech and useful home finds picked by Raccoon Hub. Compare details, then shop on Amazon.',
   },
 } as const satisfies Record<string, Field>;
 

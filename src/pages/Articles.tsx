@@ -60,22 +60,28 @@ export function ArticleList() {
           <h2 className="relative text-5xl mt-3">The first article is on its way.</h2>
         </div>
       ) : (
-        <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 mt-10">
-          {ARTICLES.map(a => (
-            <li key={a.slug}>
-              <article className="panel relative h-full flex flex-col overflow-hidden">
-                {a.image && <img src={a.image} alt="" className="w-full aspect-[16/9] object-cover object-top bg-muted" loading="lazy" decoding="async" />}
-                <div className="p-5 flex flex-col gap-3 flex-1">
-                  <Byline article={a} />
-                  <h2 className="text-[34px] leading-[.95]">
-                    <Link to={articlePath(a.slug)} className="hover:text-red transition-colors after:absolute after:inset-0 after:content-['']">{a.title}</Link>
-                  </h2>
-                  <p className="text-sm text-muted-fg">{a.description}</p>
-                  <span className="mt-auto inline-flex items-center gap-2 eyebrow" aria-hidden="true">Read <ArrowRight className="w-4 h-4" /></span>
-                </div>
-              </article>
-            </li>
-          ))}
+        <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-12 mt-10">
+          {ARTICLES.map((a, i) => {
+            const featured = ARTICLES.length >= 3 && i === 0;
+            const layout = ARTICLES.length >= 3
+              ? featured ? 'xl:col-span-7 xl:row-span-2' : 'xl:col-span-5'
+              : 'xl:col-span-6';
+            return (
+              <li key={a.slug} className={layout}>
+                <article className="panel relative h-full flex flex-col overflow-hidden">
+                  {a.image && <img src={a.image} alt="" className={`w-full object-cover object-top bg-muted ${featured ? 'aspect-[16/9] xl:flex-1 xl:aspect-auto xl:min-h-[300px]' : 'aspect-[16/9]'}`} loading="lazy" decoding="async" />}
+                  <div className="p-5 flex flex-col gap-3 flex-1">
+                    <Byline article={a} />
+                    <h2 className="text-[34px] leading-[.95]">
+                      <Link to={articlePath(a.slug)} className="hover:text-red transition-colors after:absolute after:inset-0 after:content-['']">{a.title}</Link>
+                    </h2>
+                    <p className="text-sm text-muted-fg">{a.description}</p>
+                    <span className="mt-auto inline-flex items-center gap-2 eyebrow" aria-hidden="true">Read <ArrowRight className="w-4 h-4" /></span>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
         </ul>
       )}
     </PublicPage>
