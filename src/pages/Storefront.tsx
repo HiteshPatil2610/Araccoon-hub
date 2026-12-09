@@ -12,7 +12,7 @@ import { useLayoutMorph } from '../lib/useLayoutMorph';
 import { useHeroHandoff } from '../lib/useHeroHandoff';
 import { Navbar, Footer, Announcement } from '../components/SiteChrome';
 import { ProductCard } from '../components/ProductCard';
-import { Blurb, CharacterStagger, FilmStrip, HERO_CUES, HeroBlackout, HeroDisc, HeroEntrance, HeroMetadata, PosterTitle, Reveal, SectionLabel, Sticker, TrackingReveal, Viewfinder, usePrefersReducedMotion } from '../components/cine';
+import { Blurb, CharacterStagger, FilmStrip, HERO_CUES, HeroBlackout, HeroDisc, HeroEntrance, HeroMetadata, PosterTitle, Reveal, SectionLabel, Viewfinder, usePrefersReducedMotion } from '../components/cine';
 import { HeroMascot } from '../components/HeroMascot';
 import { CATEGORIES, type PublicProduct } from '../../shared/types';
 import { formatProductCopy } from '../../shared/productCopy';
@@ -200,7 +200,7 @@ export function Storefront() {
                   <div className="cd-hero__flank cd-hero__flank--l" data-morph="move"><CharacterStagger text={text.heroLineA} delay={HERO_CUES.captions} stagger={48} /><CharacterStagger text={text.heroLineB} delay={HERO_CUES.captions + 80} stagger={48} /></div>
                   <div className="cd-hero__flank cd-hero__flank--r" data-morph="move"><CharacterStagger text={text.heroLineC} delay={HERO_CUES.captions + 160} stagger={48} /><CharacterStagger text={text.heroLineD} delay={HERO_CUES.captions + 240} stagger={48} /></div>
                   <div className="cd-hero__title" data-morph="type">
-                    <PosterTitle id="hero-title" text="Raccoon" label="Raccoon Hub: small finds, big everyday upgrades." />
+                    <PosterTitle id="hero-title" text="Raccoon" label="Raccoon Hub: desk gear, everyday tech, and useful home finds." />
                   </div>
                   <Reveal hero effect="fade" delay={HERO_CUES.year} duration={900} once className="cd-hero__year" morph="move"><span aria-hidden="true">[{new Date().getFullYear()}]</span></Reveal>
                   <div className="cd-hero__strip">
@@ -217,7 +217,6 @@ export function Storefront() {
                     <Reveal hero effect="grow-rise" distance={12} delay={HERO_CUES.cta} duration={800} once className="cd-hero__action" style={{ transformOrigin: 'center bottom' }} morph="move">
                       <button type="button" className="btn !px-6" onClick={toCatalog}>Browse the finds <ArrowDown className="w-4 h-4" aria-hidden="true" /></button>
                     </Reveal>
-                    <Reveal hero effect="grow-rise" distance={12} delay={HERO_CUES.badge} duration={800} once className="hidden sm:block" style={{ transformOrigin: 'center bottom' }} morph><Sticker text="New" /></Reveal>
                   </div>
                 </div>
                 <HeroMascot className="cd-hero__raccoon" />
@@ -228,11 +227,9 @@ export function Storefront() {
         </div>
 
         <section id="finds" data-nav-tone="light" data-morph-root className="cd-catalog relative max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)] pt-16 sm:pt-24 pb-20 scroll-mt-20">
-          <Reveal effect="rise" distance={24} once morph="move"><SectionLabel>The current stash</SectionLabel></Reveal>
+          <SectionLabel>The current stash</SectionLabel>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-6 mt-5">
-            <TrackingReveal from="0.3em" once morph="type">
-              <h2 id="catalog-heading" tabIndex={-1} className="text-[clamp(48px,7vw,104px)] leading-[.86] scroll-mt-4 max-w-[14ch]">Find something for your everyday!</h2>
-            </TrackingReveal>
+            <h2 id="catalog-heading" tabIndex={-1} className="text-[clamp(48px,7vw,104px)] leading-[.86] scroll-mt-4 max-w-[14ch]">Gadgets, desk gear &amp; useful home finds.</h2>
             <span className="sr-only" aria-live="polite">{announcedCount}</span>
             <span className="font-display text-2xl sm:text-3xl leading-none shrink-0" aria-hidden="true" data-morph="move">
               [{error ? 'Catalog unavailable' : products ? `${String(visible.length).padStart(2, '0')} finds` : 'Loading…'}]

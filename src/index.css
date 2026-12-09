@@ -15,9 +15,8 @@
   --cd-black: #0A0A0A; --cd-ink-900: #121212; --cd-ink-800: #1C1C1C; --cd-ink-700: #2A2A2A; --cd-ink-600: #3A3A3A; --cd-ink-500: #5A5A5A;
   /* neutrals (light scale) */
   --cd-gray-400: #8C8C8C; --cd-gray-300: #B5B5B5; --cd-gray-200: #DADADA; --cd-gray-100: #EDEDED; --cd-white: #FFFFFF;
-  /* signature red + section-seam pink */
+  /* signature crimson */
   --cd-red-700: #8E1520; --cd-red-600: #A81A28; --cd-red-500: #C8202F; --cd-red-400: #DE3A48; --cd-red-300: #EE7C86;
-  --cd-pink-500: #E2457E;
 
   --font-display-stack: "Bebas Neue", "Oswald", "Arial Narrow", sans-serif;
   --font-sans-stack: "Archivo", "Helvetica Neue", Arial, sans-serif;
@@ -31,7 +30,6 @@
 
   --shadow-card: 0 18px 40px rgba(0,0,0,.35);
   --shadow-cutout: 0 30px 50px rgba(0,0,0,.45);
-  --gradient-section-edge: linear-gradient(90deg, var(--cd-red-500), var(--cd-pink-500));
 
   --ease-cine: cubic-bezier(.7,0,.2,1);
   --ease-out: cubic-bezier(.2,.8,.2,1);
@@ -262,9 +260,6 @@ html.theme-transitioning .cd-nav::before { transition: none !important; }
 .section-label { display: inline-flex; align-items: center; gap: 12px; }
 .section-label__marker { width: 15px; height: 15px; border-radius: 50%; background: var(--cd-red-500); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .index-badge { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1.3px solid currentColor; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 16px; line-height: 1; padding-top: 2px; }
-.sticker { width: 84px; height: 84px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-family: var(--font-display); font-size: 22px; line-height: 1; padding-top: 3px; background: radial-gradient(circle at 35% 30%, var(--cd-red-400), var(--cd-red-700)); border: 3px solid var(--cd-ink-700); }
-.sticker--spin { animation: cd-sticker-spin 22s linear infinite; }
-@keyframes cd-sticker-spin { from { transform: rotate(-12deg); } to { transform: rotate(348deg); } }
 .blurb { display: grid; grid-template-columns: 66px 1fr; margin: 0; font-size: clamp(13px, .95vw, 20px); line-height: 1.5; }
 .viewfinder { position: absolute; inset: 0; pointer-events: none; --vf-line: rgba(255,255,255,.07); }
 .viewfinder > span { position: absolute; border-color: var(--vf-line); border-style: solid; border-width: 0; }
@@ -374,9 +369,9 @@ html.theme-transitioning .cd-nav::before { transition: none !important; }
 }
 
 /* ---- Storefront: dark hero → catalog → closing ---- */
-/* The hero ends in a rounded stage edge with the pink seam. */
+/* The hero ends with a solid crimson edge. */
 .cd-storefront { overflow-x: clip; }
-.cd-dark { position: relative; z-index: 1; padding-bottom: 3px; border-radius: 0 0 36px 36px; background: var(--gradient-section-edge); }
+.cd-dark { position: relative; z-index: 1; padding-bottom: 3px; border-radius: 0 0 36px 36px; background: var(--cd-red-500); }
 .cd-dark__inner { position: relative; background: var(--stage-bg); color: var(--stage-fg); border-radius: 0 0 34px 34px; overflow: clip; }
 .cd-hero { --hero-stage-height: clamp(400px, min(38vw, 64svh), 900px); --hero-art-top: calc(var(--hero-stage-height) * .18); position: relative; overflow: hidden; isolation: isolate; background: var(--stage-bg); color: var(--stage-fg); padding-top: calc(var(--nav-height) + 8px); }
 .cd-hero__meta { position: relative; z-index: 3; max-width: var(--page-max); margin: 0 auto; padding: 0 var(--page-gutter); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
@@ -705,15 +700,8 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
   .quick-view__aside .cd-still { max-height: 44vh; max-height: 44dvh; }
   .quick-view__body { align-self: stretch; padding-left: 28px; border-left: 1px solid var(--line); margin-left: -1px; }
 }
-/* Stepping through finds in Quick View: white discs on the photo's edges, a count at its foot. Swipes stay horizontal-only here. */
-.quick-view__frame--steps { touch-action: pan-y; }
 .quick-view__frame img { animation: quick-view-in var(--dur-base, 240ms) var(--ease-cine) both; }
 @keyframes quick-view-in { from { opacity: 0; } }
-.quick-view__step { position: absolute; top: 50%; translate: 0 -50%; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; background: #fff; color: var(--cd-black); border: 1px solid rgb(0 0 0 / .18); cursor: pointer; transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast); }
-.quick-view__step--prev { left: 10px; }
-.quick-view__step--next { right: 10px; }
-@media (hover: hover) { .quick-view__step:hover { background: var(--cd-red-500); border-color: var(--cd-red-500); color: #fff; } }
-.quick-view__count { position: absolute; bottom: 10px; left: 50%; translate: -50% 0; padding: 4px 10px 2px; border-radius: 999px; background: rgb(10 10 10 / .78); color: #fff; font-family: var(--font-display); font-size: 15px; line-height: 1.1; letter-spacing: .04em; pointer-events: none; }
 /* "More like this": a row of small tiles under the details; each one opens that find in place. */
 .quick-view__more { min-width: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
 .quick-view__more-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
@@ -746,74 +734,12 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
   .cd-nav--intro :is(.cd-nav__inner > a, .cd-nav__center, .cd-nav__inner > div > :is(a, button)) { opacity: 1; transform: none; }
 }
 
-/* Ambient storefront light: gradients stay behind content in isolated sections.
-   No canvas, blur filter, pointer handlers or extra network assets are needed. */
+/* The hero keeps its shared entrance timing without scroll-triggered reveals. */
 .cd-storefront {
   --ease-hero: cubic-bezier(.2, .65, .25, 1);
-  --ambient-wash: rgba(200, 32, 47, .065);
-  --ambient-rim: rgba(226, 69, 126, .045);
 }
 :root.dark .cd-storefront {
   --ease-hero: cubic-bezier(.2, .65, .25, 1);
-  --ambient-wash: rgba(200, 32, 47, .14);
-  --ambient-rim: rgba(226, 69, 126, .075);
-}
-.cd-storefront .cd-hero::before,
-.cd-storefront .cd-catalog::before,
-.cd-storefront > footer::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-.cd-storefront .cd-hero::before {
-  background:
-    radial-gradient(ellipse 62% 78% at 83% 28%, rgba(200, 32, 47, .30), transparent 72%),
-    radial-gradient(ellipse 44% 58% at 8% 54%, rgba(238, 124, 134, .09), transparent 76%),
-    radial-gradient(ellipse 56% 44% at 50% 0%, rgba(255, 238, 221, .055), transparent 78%);
-  opacity: .85;
-}
-.cd-storefront .cd-dark {
-  box-shadow: 0 18px 60px -28px rgba(200, 32, 47, .28);
-}
-.cd-storefront .cd-catalog {
-  isolation: isolate;
-}
-.cd-storefront .cd-catalog::before {
-  background:
-    radial-gradient(ellipse 56% 520px at 0% 220px, var(--ambient-wash), transparent 76%),
-    radial-gradient(ellipse 48% 580px at 100% 62%, var(--ambient-rim), transparent 78%);
-}
-.cd-storefront > footer {
-  isolation: isolate;
-  overflow: clip;
-}
-.cd-storefront > footer::before {
-  background:
-    radial-gradient(ellipse 62% 68% at 50% 100%, rgba(200, 32, 47, .22), transparent 76%),
-    radial-gradient(ellipse 36% 44% at 100% 12%, rgba(238, 124, 134, .065), transparent 78%);
-}
-/* Only the hero light breathes; opacity animation avoids continuous layout work. */
-@media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
-  .cd-storefront .cd-hero::before { animation: cd-ambient-breathe 18s ease-in-out infinite alternate; }
-}
-@keyframes cd-ambient-breathe {
-  from { opacity: .65; }
-  to { opacity: 1; }
-}
-@media (max-width: 767px) {
-  .cd-storefront .cd-hero::before {
-    background:
-      radial-gradient(ellipse 100% 64% at 92% 30%, rgba(200, 32, 47, .24), transparent 76%),
-      radial-gradient(ellipse 70% 48% at 0% 74%, rgba(238, 124, 134, .07), transparent 78%);
-  }
-}
-@media (forced-colors: active), (prefers-contrast: more) {
-  .cd-storefront .cd-hero::before,
-  .cd-storefront .cd-catalog::before,
-  .cd-storefront > footer::before { display: none; }
-  .cd-storefront .cd-dark { box-shadow: none; }
 }
 
 /* Shared storefront and workspace finishing rules. */

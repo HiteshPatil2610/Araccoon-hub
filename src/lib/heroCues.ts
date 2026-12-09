@@ -1,6 +1,6 @@
 /** One cue sheet for the home hero entrance ("night reveal"). Every value is milliseconds from the shared start signal.
     Order: eyes alone, crimson dot drops behind the unseen silhouette and lands, dot grows into the disc, mascot fills with colour,
-    title, supporting details, navigation and film strip, then the description and actions. */
+    title, supporting details, navigation and film strip, then the description and call to action. */
 export const HERO_CUES = {
   // The eyes are already lit before the clock starts; they blink once while alone.
   blink: 150,

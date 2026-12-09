@@ -254,10 +254,6 @@ export function IndexBadge({ n, className = '' }: { n: number; className?: strin
   return <span className={`index-badge ${className}`} aria-hidden="true">{String(n).padStart(2, '0')}</span>;
 }
 
-export function Sticker({ text, spin = false, className = '', style }: { text: string; spin?: boolean; className?: string; style?: CSSProperties }) {
-  return <span className={`sticker ${spin ? 'sticker--spin' : ''} ${className}`} style={{ transform: 'rotate(-12deg)', ...style }} aria-hidden="true">{text}</span>;
-}
-
 /** Hairline crosshair + faint circle behind a section. */
 export function Viewfinder({ size = 640, top = '50%', light = false }: { size?: number | string; top?: string; light?: boolean }) {
   return (

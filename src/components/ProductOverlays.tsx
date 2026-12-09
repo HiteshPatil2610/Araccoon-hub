@@ -1,6 +1,6 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Dices, ExternalLink, Share2, X } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Dices, ExternalLink, Share2, X } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { ProductImage } from './ProductImage';
 import { storeLabel } from './ProductCard';
@@ -13,66 +13,31 @@ import { TIER_LABELS } from '../../shared/productFacts';
 import { useToast } from './Toasts';
 import { QuickViewSave } from './ListPicker';
 import { shareLink } from '../lib/share';
-import { neighbours, relatedFinds } from '../lib/catalog';
+import { relatedFinds } from '../lib/catalog';
 
 /** Quick-view dialog and the "Opening Amazon" notice, shared by every page that lists products. */
 export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise = false, onSurprise, browse, pool, onShow }: {
   quick: PublicProduct | null; onCloseQuick: () => void; outbound: ReturnType<typeof useOutbound>; from?: OutboundSource;
   /** The find was chosen by "Surprise me"; `onSurprise` swaps in another one. */
   surprise?: boolean; onSurprise?: () => void;
-  /** The finds the visitor is browsing, in display order (previous / next), and where "More like this" draws from (defaults to `browse`). */
+  /** Finds related to the current one; "More like this" draws from this catalog (defaults to `browse`). */
   browse?: readonly PublicProduct[]; pool?: readonly PublicProduct[];
-  /** Shows another find in the open Quick View. Without it there is no stepping and no "More like this". */
+  /** Opens a related find in the current Quick View. */
   onShow?: (find: PublicProduct) => void;
 }) {
   const toast = useToast();
   const root = useRef<HTMLDivElement>(null);
-  const nav = quick && onShow && browse ? neighbours(browse, quick.id) : null;
   const more = quick && onShow ? relatedFinds(pool ?? browse ?? [], quick) : null;
-  // Finds asked for but not shown yet: the address can update after the next key press, so steps count from the last one asked for.
-  const requested = useRef<string[]>([]);
   // A "More like this" tile disappears when its find opens, so focus moves to the dialog instead of being lost.
   const jumped = useRef(false);
-  const show = (find: PublicProduct, jump = false) => { jumped.current = jump; requested.current.push(find.id); onShow?.(find); };
+  const show = (find: PublicProduct, jump = false) => { jumped.current = jump; onShow?.(find); };
   const quickId = quick?.id;
   useEffect(() => {
-    const at = quickId ? requested.current.indexOf(quickId) : -1;
-    requested.current = at < 0 ? [] : requested.current.slice(at + 1); // anything else (Back, Another one) starts afresh
     if (!quickId) return;
     root.current?.parentElement?.scrollTo({ top: 0 });
     if (jumped.current) root.current?.closest<HTMLElement>('[role=dialog]')?.focus();
     jumped.current = false;
   }, [quickId]);
-  // The arrows, arrow keys and swipes step through the list.
-  const step = useRef<(dir: -1 | 1) => void>(() => {});
-  step.current = dir => {
-    const from = requested.current.at(-1) ?? quickId;
-    const around = from && browse ? neighbours(browse, from) : null;
-    if (around) show(dir < 0 ? around.prev : around.next);
-  };
-  const stepping = nav !== null;
-  useEffect(() => {
-    if (!stepping) return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (!root.current?.closest('[role=dialog]')?.contains(target)) return;
-      e.preventDefault();
-      step.current(e.key === 'ArrowLeft' ? -1 : 1);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [stepping]);
-  // Swipe on the photo (touch only): a mostly sideways drag of 48px or more steps.
-  const swipe = useRef<{ x: number; y: number } | null>(null);
-  const onSwipeEnd = (e: ReactPointerEvent) => {
-    const start = swipe.current;
-    swipe.current = null;
-    if (!start || e.pointerType !== 'touch') return;
-    const dx = e.clientX - start.x, dy = e.clientY - start.y;
-    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) step.current(dx > 0 ? -1 : 1);
-  };
   const share = (find: PublicProduct) => shareLink(`${window.location.origin}${findPath(find)}`, find.title, toast, 'Link copied. Paste it anywhere to share this find.');
   return (
     <>
@@ -88,17 +53,9 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
               )}
               {/* Image and actions stay in view while long descriptions scroll beside them. */}
               <div className="quick-view__aside">
-                <div className={`cd-still aspect-square quick-view__frame ${nav ? 'quick-view__frame--steps' : ''}`}
-                  onPointerDown={e => { if (nav && e.pointerType === 'touch') swipe.current = { x: e.clientX, y: e.clientY }; }}
-                  onPointerUp={onSwipeEnd} onPointerCancel={() => { swipe.current = null; }}>
+                <div className="cd-still aspect-square quick-view__frame">
                   <ProductImage key={quick.id} src={quick.imageUrl} title={quick.title} className="w-full h-full object-contain p-[8%]" />
-                  {nav && <>
-                    <button type="button" className="quick-view__step quick-view__step--prev" onClick={() => step.current(-1)} aria-label={`Previous find: ${nav.prev.title}`}><ChevronLeft className="w-5 h-5" aria-hidden="true" /></button>
-                    <button type="button" className="quick-view__step quick-view__step--next" onClick={() => step.current(1)} aria-label={`Next find: ${nav.next.title}`}><ChevronRight className="w-5 h-5" aria-hidden="true" /></button>
-                    <span className="quick-view__count" aria-hidden="true">{nav.position} / {nav.total}</span>
-                  </>}
                 </div>
-                {nav && <p className="sr-only" aria-live="polite">Find {nav.position} of {nav.total}: {quick.title}</p>}
                 <div>
                   <button type="button" disabled={outbound.state?.status === 'opening'} className="btn btn-primary btn-bar" onClick={() => { void outbound.open(quick, from); onCloseQuick(); }}>
                     View on {storeLabel(quick.store)} <ArrowUpRight className="w-4 h-4" />
