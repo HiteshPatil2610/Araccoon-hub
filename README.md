@@ -9,7 +9,7 @@
 
 [![Araccoon Hub: the raccoon mascot on the near-black Cine Daily storefront](public/og-image.jpg)](https://araccoon-hub.raccoon-26-io-2oo5.workers.dev/)
 
-A curated Amazon affiliate storefront ("Small finds. Big everyday upgrades.") with a private owner hub for products, analytics and security. The Cine Daily interface (near-black, white and one crimson; Bebas Neue + Archivo) uses real featured catalog records, Bento and Classic layouts, and email + password or passkey sign-in.
+A curated Amazon affiliate storefront ("Desk gear, everyday tech and useful home finds") with a private owner hub for products, analytics and security. The Cine Daily interface (near-black, white and one crimson; Bebas Neue + Archivo) uses real featured catalog records, Bento and Classic layouts, and email + password or passkey sign-in.
 
 **Source-available, non-commercial:** the code is under the [PolyForm Noncommercial 1.0.0](LICENSE) and the raccoon mascot and artwork under [CC BY-NC 4.0](LICENSE-ART.md). You may read, run, study and modify it for personal, educational and non-profit use; **commercial use needs a licence from the author**. Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 

@@ -9,7 +9,7 @@ A checklist of checkable heuristics plus a browser workflow. Output is a **prior
 
 ## Ground rules (read first)
 
-1. **The design system wins.** `context/ui-context.md` and the tokens in `src/index.css` (`--cd-*`, semantic tokens, `--space-*`, `--radius-*`, `--ease-*`, `--dur-*`) are authoritative. Palette is near-black `#0A0A0A`, white, crimson `#C8202F` (pink `#E2457E` only at the hero seam). Fonts are Bebas Neue (display, caps) and Archivo (body). A finding never adds a colour, font, shadow style or radius that is not already a token; if a fix truly needs one, say so and update `ui-context.md` first, with the owner's OK.
+1. **The design system wins.** `context/ui-context.md` and the tokens in `src/index.css` (`--cd-*`, semantic tokens, `--space-*`, `--radius-*`, `--ease-*`, `--dur-*`) are authoritative. Palette is near-black `#0A0A0A`, white, crimson `#C8202F` (no pink: the hero's edge is solid crimson). Fonts are Bebas Neue (display, caps) and Archivo (body). A finding never adds a colour, font, shadow style or radius that is not already a token; if a fix truly needs one, say so and update `ui-context.md` first, with the owner's OK.
 2. **Respect the 60/30/10 split** (page colour / opposite / crimson). New crimson is the scarcest resource: spend it on state (hover, focus, saved, live), not decoration.
 3. **Keep the hero and story choreography** and the theme curtain intact unless asked. Editable copy goes through `useSiteText()`.
 4. **No dark patterns.** No fake urgency, prices, stock or ratings (see `context/project-overview.md`, out of scope).
@@ -82,7 +82,7 @@ Each item: **look for** → *why* → fix.
 - **Live regions** for result counts and async results; not for every keystroke (debounce ~500 ms).
 - **Dialogs** label themselves, trap focus, close on Escape, return focus (already in `Dialog.tsx`; check new ones use it).
 - **Images:** product photos have meaningful alt (title is fine); decorative mascots `alt=""`.
-- **Dragging (2.5.7):** any swipe has a button alternative (Quick View arrows already do).
+- **Dragging (2.5.7):** any swipe has a button alternative (Quick View no longer has swipes; give any new one buttons).
 - **Zoom/reflow:** 320 px wide / 400% zoom has no horizontal scroll and no clipped text.
 
 ### 5. Touch and phone ergonomics
