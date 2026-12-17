@@ -26,9 +26,13 @@ Updated 3 November 2026 (pages, site text and articles added; earlier sections f
 
 ## Public pages (Worker-rendered)
 
-`run_worker_first` in `wrangler.jsonc` sends `/`, `/articles`, `/articles/*`, `/find/*`, `/collections/*`, `/robots.txt` and `/sitemap.xml` to the Worker (`worker/routes/pages.ts`). It reads the built `index.html` through the `ASSETS` binding and fills in the title, description, canonical URL, Open Graph/Twitter tags, JSON-LD, a `<noscript>` text version, and a `<script type="application/json" id="rh-initial">` payload (site text plus the products the page shows). The React app reads that payload (`src/lib/initialData.ts`), so the first render makes no API call; later in-app navigation uses the API. In production the rendered HTML is cached in `caches.default` for 60 seconds; a database error still renders the page with defaults, uncached. The home page also carries a `<link rel="preload">` for the hero mascot image (`PageMeta.preloadImage`), and `index.html` preloads the two first-screen fonts, so they start downloading before the scripts run. Outside production, pages are `noindex` and `robots.txt` disallows everything. The site origin is `PASSKEY_ORIGIN` in production and the request origin elsewhere.
+`run_worker_first` in `wrangler.jsonc` sends `/`, `/articles`, `/articles/*`, `/find/*`, `/collections/*`, `/robots.txt` and `/sitemap.xml` to the Worker (`worker/routes/pages.ts`). It reads the built `index.html` through the `ASSETS` binding and fills in the title, description, canonical URL, Open Graph/Twitter tags, JSON-LD, a `<noscript>` text version, and a `<script type="application/json" id="rh-initial">` payload (site text plus the products the page shows). The React app reads that payload (`src/lib/initialData.ts`), so catalogs up to 200 finds render without a catalog request. Larger catalogs and later in-app navigation use the API. In production the rendered HTML is cached in `caches.default` for 60 seconds; a database error still renders the page with defaults, uncached. The home page also carries a `<link rel="preload">` for the hero mascot image (`PageMeta.preloadImage`), and `index.html` preloads the two first-screen fonts, so they start downloading before the scripts run. Outside production, pages are `noindex` and `robots.txt` disallows everything. The site origin is `PASSKEY_ORIGIN` in production and the request origin elsewhere.
 
 HTML responses get the page security headers from `worker/lib/pageHeaders.ts` (identical to `public/_headers`, enforced by a unit test); API responses keep the locked-down API CSP. Local development omits the page CSP because Vite's hot-reload preamble is an inline script.
+
+## Catalog pagination
+
+Both product list endpoints accept one-based `page` and `pageSize` (1–1,000, default 1,000) and return arrays. The client requests 250 products per batch until a short page arrives, then filters and sorts the complete list. The catalog order ends with the UUID to break ties. The storefront and owner views render 24 and 50 rows per page respectively. Shared links use a published UUID range lookup beyond the embedded set. The sitemap reads only the fields it needs. Article pages query the referenced IDs directly.
 
 ## Shareable finds
 
@@ -80,6 +84,8 @@ Images use signed direct Cloudinary uploads and the existing server/preset restr
 Outbound actions reserve a tab synchronously, request tracking with a shared click key, and fall back to `/r/:id` after the existing 4-second tracking timeout/error. Server deduplication and owner test-click exclusion remain intact. Visitor-facing data does not expose stored affiliate URLs.
 
 ## Reporting contracts
+
+Migration 11 saves the original product ID as the foreign key is cleared on deletion. Reports use that ID for grouping and keep the live product reference nullable. Earlier deletions can only be grouped by stored title. Apply this migration before deploying the updated analytics query.
 
 Reports support 7/30/90-day UI selections backed by server queries, calendar dates in the configured timezone, previous-period comparisons, recorded conversion events and daily anonymous identities. `generatedAt` is report construction time. The response now includes the existing configured `retentionDays`; it adds no new data collection.
 

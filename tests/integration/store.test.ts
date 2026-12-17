@@ -40,6 +40,27 @@ describe('store: products, outbound links, analytics, exports, conversions', { s
     return res.body;
   };
 
+  it('retains distinct deleted items even with matching names, and separates older title-only history', async () => {
+    const visitor = t.browser();
+    const first = await create({ title: 'Lamp' });
+    const second = await create({ title: 'Lamp' });
+    for (const item of [first, second, second]) {
+      assert.equal((await visitor.get(`/r/${item.id}`)).status, 302);
+    }
+    await t.db.query(`INSERT INTO conversions (product_id, product_title, source) VALUES
+      ($1, 'Old name', 'manual'), (NULL, 'Legacy A', 'manual'), (NULL, 'Legacy B', 'manual')`, [first.id]);
+    await t.db.query('DELETE FROM products');
+    const summary = await owner.get('/api/admin/analytics?days=7');
+    assert.equal(summary.status, 200);
+    const rows = summary.body.topProducts;
+    assert.equal(rows.length, 4);
+    assert.deepEqual(rows.map((r: { productId: string | null }) => r.productId), [null, null, null, null]);
+    assert.deepEqual(rows.map((r: { reportKey: string; clicks: number; conversions: number }) =>
+      [r.reportKey, r.clicks, r.conversions]), [
+      [second.id, 2, 0], [first.id, 1, 1], ['legacy:Legacy A', 0, 1], ['legacy:Legacy B', 0, 1],
+    ]);
+  });
+
   it('publishing and editing one field preserve omitted copy, ratings, tags and catalog settings', async () => {
     const product = await create({description:'Material: Steel',rating:4.2,reviewCount:27,badge:'Useful',pickNote:'Sturdy.',featured:true,status:'draft',sortOrder:42,affiliateTag:'custom-21',subId:'desk'});
     const published = await owner.patch(`/api/admin/products/${product.id}`, {status:'published'});

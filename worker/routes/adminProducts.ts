@@ -1,3 +1,4 @@
+import { catalogPage } from './catalogPage';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { ApiError, body, fail, limit, type AppEnv, type Ctx } from '../app';
@@ -54,6 +55,7 @@ async function releaseImage(c: Ctx, publicId: string | null) {
 }
 
 const listQuery = z.object({
+  ...catalogPage,
   status: z.enum(['all', 'draft', 'published', 'archived']).default('all'),
   search: z.string().trim().max(100).optional(),
   category: z.string().trim().max(60).optional(),
@@ -62,6 +64,7 @@ const listQuery = z.object({
 adminProductRoutes.get('/', async (c) => {
   const q = listQuery.parse(c.req.query());
   const rows = await listProducts(c.get('db'), {
+    limit: q.pageSize, offset: (q.page - 1) * q.pageSize,
     statuses: q.status === 'all' ? ['draft', 'published', 'archived'] : [q.status],
     search: q.search || undefined,
     category: q.category || undefined,

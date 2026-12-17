@@ -78,7 +78,7 @@ export interface AnalyticsSummary {
     previousPeriodClicks: number;
   };
   byDay: { date: string; clicks: number; conversions: number }[];
-  topProducts: { productId: string | null; title: string; clicks: number; conversions: number; conversionRate: number; imageUrl: string | null }[];
+  topProducts: { reportKey: string; productId: string | null; title: string; clicks: number; conversions: number; conversionRate: number; imageUrl: string | null }[];
   breakdowns: {
     category: { key: string; clicks: number; percentage: number }[];
     device: { key: string; clicks: number; percentage: number }[];

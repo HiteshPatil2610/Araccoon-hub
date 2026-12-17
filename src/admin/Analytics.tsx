@@ -138,7 +138,7 @@ export function Analytics() {
             <thead><tr className="text-left text-sm uppercase tracking-wider"><th className="py-1">Product</th><th className="text-right">Clicks</th><th className="text-right">Conv.</th><th className="text-right">Rate</th></tr></thead>
             <tbody>
               {data?.topProducts.map(p => (
-                <tr key={p.productId ?? p.title} className="border-t border-line">
+                <tr key={p.reportKey} className="border-t border-line">
                   <td className="py-2 pr-2 font-bold truncate max-w-[14rem]">{p.title}{!p.productId && <span className="text-muted-fg"> (deleted)</span>}</td>
                   <td className="text-right">{p.clicks}</td><td className="text-right">{p.conversions}</td><td className="text-right">{p.conversionRate}%</td>
                 </tr>

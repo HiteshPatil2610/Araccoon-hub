@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AlertTriangle, Copy, ExternalLink, Pencil, Plus, RefreshCw, Search, Star, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
+import { Pagination, usePagination } from '../components/Pagination';
 import { PageHeader } from './AdminLayout';
 import { ProductEditor } from './ProductEditor';
 import { ConfirmDialog } from '../components/Dialog';
@@ -48,7 +49,11 @@ export function Products() {
     return (products ?? []).filter(p =>
       (tab === 'all' || p.status === tab) && (!onlyBroken || !p.linkHealthy) && (!onlyGone || p.listing.status === 'gone') &&
       (!q || `${p.title} ${p.category} ${p.description}`.toLowerCase().includes(q)));
-  }, [products, tab, search, onlyBroken]);
+  }, [products, tab, search, onlyBroken, onlyGone]);
+
+  const results = usePagination(visible, 50, JSON.stringify([tab, search, onlyBroken, onlyGone]));
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => { setSelected(new Set()); }, [tab, search, onlyBroken, onlyGone, results.page]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: products?.length ?? 0 };
@@ -63,7 +68,7 @@ export function Products() {
     setSelected(new Set());
   };
   const toggle = (id: string) => setSelected(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const allChecked = visible.length > 0 && visible.every(p => selected.has(p.id));
+  const allChecked = results.items.length > 0 && results.items.every(p => selected.has(p.id));
 
   const bulk = async (action: Parameters<typeof api.bulkProducts>[1], ids = [...selected]) => {
     if (busyRef.current) return;
@@ -179,16 +184,16 @@ export function Products() {
           {!products.length && <button type="button" className="btn btn-primary mt-4" onClick={() => setEditorOpen(true)}><Plus className="w-4 h-4" /> Add your first find</button>}
         </div>
       ) : (
-        <div className="panel overflow-hidden">
+        <div ref={list} tabIndex={-1} className="panel overflow-hidden scroll-mt-20">
           <div className="hidden xl:grid grid-cols-[40px_64px_minmax(0,1fr)_100px_80px_188px] gap-3 items-center px-4 py-2 border-b border-line eyebrow bg-muted">
             <label className="flex items-center justify-center w-10 min-h-11 -my-1 cursor-pointer">
               <input type="checkbox" aria-label="Select all visible" className="w-5 h-5" checked={allChecked}
-                onChange={() => setSelected(allChecked ? new Set() : new Set(visible.map(p => p.id)))} />
+                onChange={() => setSelected(allChecked ? new Set() : new Set(results.items.map(p => p.id)))} />
             </label>
             <span /> <span>Product</span> <span>Status</span> <span>Link</span> <span className="text-right">Actions</span>
           </div>
           <ul>
-            {visible.map(p => (
+            {results.items.map(p => (
               <li key={p.id} className="grid grid-cols-[40px_56px_1fr] xl:grid-cols-[40px_64px_minmax(0,1fr)_100px_80px_188px] gap-3 items-center px-4 py-3 border-b border-line last:border-0">
                 <label className="flex items-center justify-center w-10 min-h-11 cursor-pointer">
                   <input type="checkbox" aria-label={`Select ${p.title}`} className="w-5 h-5" checked={selected.has(p.id)} onChange={() => toggle(p.id)} />
@@ -216,6 +221,11 @@ export function Products() {
               </li>
             ))}
           </ul>
+          <Pagination page={results.page} pages={results.pages} onChange={page => {
+            results.go(page);
+            list.current?.focus({ preventScroll: true });
+            list.current?.scrollIntoView({ block: 'start' });
+          }} />
         </div>
       )}
 

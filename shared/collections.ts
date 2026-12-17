@@ -55,4 +55,4 @@ export const collectionPatchSchema = z.strictObject(patchFields);
 export type CollectionPatch = z.infer<typeof collectionPatchSchema>;
 
 export const COLLECTION_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const collectionPath = (slug: string) => `/collections/${slug}`;
+export { collectionPath } from './collectionPath';

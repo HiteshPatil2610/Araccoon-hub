@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pagination, usePagination } from '../components/Pagination';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDown, ArrowRight, ArrowUpDown, Dices, RefreshCw } from 'lucide-react';
@@ -17,13 +18,15 @@ import { HeroMascot } from '../components/HeroMascot';
 import { CATEGORIES, type PublicProduct } from '../../shared/types';
 import { formatProductCopy } from '../../shared/productCopy';
 import { TIERS, TIER_LABELS, isTier } from '../../shared/productFacts';
-import { ProductOverlays } from '../components/ProductOverlays';
 import { useToast } from '../components/Toasts';
 import { DailyFind } from '../components/DailyFind';
 import { findBySlug, findPath } from '../../shared/finds';
-import { collectionPath, type CollectionSummary } from '../../shared/collections';
+import { collectionPath } from '../../shared/collectionPath';
+import type { CollectionSummary } from '../../shared/collections';
 import { ProductImage } from '../components/ProductImage';
 import { useSettled } from '../lib/useSettled';
+
+const ProductOverlays = lazy(async () => ({ default: (await import('../components/ProductOverlays')).ProductOverlays }));
 
 type Sort = 'curated' | 'popular' | 'recent' | 'title';
 
@@ -147,6 +150,10 @@ export function Storefront() {
     if (sort === 'title') return [...list].sort((a, b) => a.title.localeCompare(b.title));
     return list; // curated order from the owner (featured, sort order, newest)
   }, [products, category, tier, search, sort]);
+  const results = usePagination(visible, 24, JSON.stringify([category, tier, search, sort]));
+  // Keep the dialog mounted after its first use so exit animations and focus restoration finish.
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { if (quick) setOpened(true); }, [quick]);
   // The tier pills only appear once the owner has given at least one find a tier.
   const hasTiers = useMemo(() => (products ?? []).some(p => p.tier), [products]);
   // Screen readers hear the result count once typing pauses, not after every key.
@@ -335,12 +342,16 @@ export function Storefront() {
           ) : (
             <motion.div layout className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 3xl:grid-cols-5 4xl:grid-cols-6 gap-3 sm:gap-5">
               <AnimatePresence mode="popLayout">
-                {visible.map((p, i) => (
+                {results.items.map((p, i) => (
                   <ProductCard key={p.id} product={p} index={i} onQuickView={setQuick} />
                 ))}
               </AnimatePresence>
             </motion.div>
           )}
+          {!error && <Pagination page={results.page} pages={results.pages} onChange={page => {
+            results.go(page);
+            toCatalog();
+          }} />}
         </section>
 
       </main>
@@ -348,7 +359,11 @@ export function Storefront() {
       <Footer />
       <Announcement />
 
-      <ProductOverlays quick={quick} onCloseQuick={closeQuick} outbound={outbound} surprise={inSurprise} onSurprise={canSurprise ? surprise : undefined} browse={browse} pool={products ?? []} onShow={showFind} />
+      {(quick || opened || outbound.state) && (
+        <Suspense fallback={null}>
+          <ProductOverlays quick={quick} onCloseQuick={closeQuick} outbound={outbound} surprise={inSurprise} onSurprise={canSurprise ? surprise : undefined} browse={browse} pool={products ?? []} onShow={showFind} />
+        </Suspense>
+      )}
     </div>
     </HeroEntrance>
   );
