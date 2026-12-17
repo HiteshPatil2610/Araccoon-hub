@@ -1,12 +1,12 @@
 import { Hono } from 'hono';
 import { ipKey, limit, type AppEnv, type Ctx } from '../app';
-import { listProducts, toPublic } from '../repo/products';
+import { listProducts, publishedFind, sitemapProducts, toPublic } from '../repo/products';
 import { getSiteText } from '../repo/siteText';
 import { escapeHtml, renderPage, type PageMeta } from '../lib/html';
 import { ARTICLES } from '../../shared/generated/articles';
 import { ARTICLES_FEED_PATH, articlePath, formatArticleDate, type Article } from '../../shared/articles';
 import { DEFAULT_SITE_TEXT, type SiteText } from '../../shared/siteText';
-import { findBySlug, findPath } from '../../shared/finds';
+import { findBySlug, findIdPrefix, findPath } from '../../shared/finds';
 import { COLLECTION_SLUG, collectionPath, type CollectionSummary, type PublicCollection } from '../../shared/collections';
 import { getPublicCollection, listPublicCollections } from '../repo/collections';
 import { formatProductCopy } from '../../shared/productCopy';
@@ -83,13 +83,15 @@ async function servePage(c: Ctx, render: () => Promise<Rendered>) {
   return res;
 }
 
+const EMBED_MAX = 200;
+
 /** Site text and catalog; a database outage still renders the page (with defaults, uncached). */
-async function loadData(c: Ctx, withProducts: boolean, withCollections = false): Promise<{ siteText: SiteText; products: PublicProduct[] | null; collections: CollectionSummary[] | null; ok: boolean }> {
+async function loadData(c: Ctx, withProducts: boolean, withCollections = false, ids?: string[]): Promise<{ siteText: SiteText; products: PublicProduct[] | null; collections: CollectionSummary[] | null; ok: boolean }> {
   try {
     const db = c.get('db');
     const [siteText, rows, collections] = await Promise.all([
       getSiteText(db),
-      withProducts ? listProducts(db, { statuses: ['published'] }) : Promise.resolve(null),
+      withProducts ? listProducts(db, { statuses: ['published'], limit: ids?.length ?? EMBED_MAX + 1, ids }) : Promise.resolve(null),
       withCollections ? listPublicCollections(db) : Promise.resolve(null),
     ]);
     return { siteText, products: rows ? rows.map(toPublic) : null, collections: collections ? collections.map(({ updatedAt: _updatedAt, ...summary }) => summary) : null, ok: true };
@@ -118,7 +120,7 @@ pageRoutes.get('/', (c) => servePage(c, async () => {
       preloadImage: HERO_ART,
       jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Raccoon Hub', url: `${siteOrigin(c)}/`, description: siteText.seoDescription, publisher: organization(c) }],
     },
-    data: products ? { siteText, products, collections: collections ?? [] } : { siteText },
+    data: { siteText, products: products && products.length <= EMBED_MAX ? products : undefined, collections: collections ?? undefined },
     noscript: [
       `<h1>Raccoon Hub</h1>`,
       `<p>${escapeHtml(siteText.heroBlurb)}</p>`,
@@ -138,12 +140,27 @@ function summary(text: string, max = 200): string {
   return `${cut.slice(0, cut.lastIndexOf(' ') > 80 ? cut.lastIndexOf(' ') : cut.length)}…`;
 }
 
-// A find's own address. The page is the storefront (same embedded catalog) and the
+// A find's own address. The page is the storefront and the
 // app opens that find's quick view; only the head tags and the noscript text differ.
 pageRoutes.get('/find/:slug', (c) => servePage(c, async () => {
   const { siteText, products, collections, ok } = await loadData(c, true, true);
-  const find = products ? findBySlug(products, c.req.param('slug')) : null;
-  const data = products ? { siteText, products, collections: collections ?? [] } : { siteText };
+  const slug = c.req.param('slug');
+  const prefix = findIdPrefix(slug);
+  let find = products ? findBySlug(products, slug) : null;
+  if (!find && prefix && (!products || products.length > EMBED_MAX)) {
+    try {
+      find = await publishedFind(c.get('db'), prefix);
+    } catch {
+      // As on the home page, let the client retry instead of caching a false 404.
+      return {
+        status: 200, cacheable: false, data: { siteText },
+        meta: { title: siteText.seoTitle, description: siteText.seoDescription, url: absolute(c, c.req.path),
+          image: absolute(c, SHARE_IMAGE), imageAlt: SHARE_IMAGE_ALT, type: 'website', noindex: true },
+        noscript: '<p>Finds are temporarily unavailable. Please try again.</p>',
+      };
+    }
+  }
+  const data = { siteText, products: products && products.length <= EMBED_MAX ? products : undefined, collections: collections ?? undefined };
   if (!find) {
     return {
       status: 404, cacheable: false, data,
@@ -281,7 +298,7 @@ pageRoutes.get(ARTICLES_FEED_PATH, (c) => {
 
 pageRoutes.get('/articles/:slug', (c) => servePage(c, async () => {
   const article = ARTICLES.find(a => a.slug === c.req.param('slug'));
-  const { siteText, products, ok } = await loadData(c, !!article?.products.length);
+  const { siteText, products, ok } = await loadData(c, !!article?.products.length, false, article?.products);
   if (!article) {
     return {
       status: 404, cacheable: false, data: { siteText },
@@ -289,8 +306,7 @@ pageRoutes.get('/articles/:slug', (c) => servePage(c, async () => {
       noscript: '<h1>Nothing here</h1><p><a href="/articles">See all articles</a></p>',
     };
   }
-  const wanted = new Set(article.products);
-  const featured = products?.filter(p => wanted.has(p.id.toLowerCase()));
+  const featured = products;
   return {
     status: 200,
     cacheable: ok,
@@ -335,7 +351,7 @@ pageRoutes.get('/sitemap.xml', async (c) => {
   // Finds are listed when the database answers; an outage still serves the rest of the sitemap.
   let finds: { loc: string; lastmod: string | undefined }[] = [];
   try {
-    const [rows, collections] = await Promise.all([listProducts(c.get('db'), { statuses: ['published'] }), listPublicCollections(c.get('db'))]);
+    const [rows, collections] = await Promise.all([sitemapProducts(c.get('db')), listPublicCollections(c.get('db'))]);
     finds = collections.map(col => ({ loc: absolute(c, collectionPath(col.slug)), lastmod: col.updatedAt.slice(0, 10) }));
     finds.push(...rows.map(r => ({ loc: absolute(c, findPath({ id: r.id, title: formatProductCopy(r.title, r.description).title })), lastmod: r.updated_at.toISOString().slice(0, 10) })));
   } catch (err) {

@@ -3,7 +3,7 @@ import { body, ipKey, limit, type AppEnv } from '../app';
 import { requireOwner } from '../auth/sessions';
 import { audit } from '../lib/audit';
 import { getSiteText, getSiteTextState, updateSiteText } from '../repo/siteText';
-import { siteTextPatchSchema } from '../../shared/siteText';
+import { siteTextPatchSchema } from '../../shared/siteTextSchema';
 
 // Public read: the storefront uses it when the page did not arrive with the
 // text embedded (e.g. after client-side navigation from the owner hub).

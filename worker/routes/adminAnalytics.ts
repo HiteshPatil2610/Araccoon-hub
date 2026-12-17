@@ -57,16 +57,18 @@ adminAnalyticsRoutes.get('/', async (c) => {
     db.query<{ d: string; n: string }>(
       `SELECT to_char(occurred_at AT TIME ZONE $1::text, 'YYYY-MM-DD') AS d, count(*) AS n FROM conversions
         WHERE ${inRange} GROUP BY 1`, params),
-    db.query<{ product_id: string | null; title: string; image_url: string | null; clicks: string; conversions: string }>(
-      `SELECT t.product_id, coalesce(p.title, max(t.title)) AS title, p.image_url,
+    db.query<{ report_key: string; product_id: string | null; title: string; image_url: string | null; clicks: string; conversions: string }>(
+      `SELECT t.product_id, t.report_key, coalesce(p.title, max(t.title)) AS title, p.image_url,
               sum(t.clicks) AS clicks, sum(t.conversions) AS conversions
-         FROM (SELECT product_id, product_title AS title, count(*) AS clicks, 0 AS conversions
-                 FROM clicks WHERE NOT is_owner AND ${inRange} GROUP BY product_id, product_title
+         FROM (SELECT product_id, coalesce(product_id::text, deleted_product_id::text, 'legacy:' || product_title) AS report_key,
+                      product_title AS title, count(*) AS clicks, 0 AS conversions
+                 FROM clicks WHERE NOT is_owner AND ${inRange} GROUP BY product_id, deleted_product_id, product_title
                UNION ALL
-               SELECT product_id, product_title, 0, count(*) FROM conversions WHERE ${inRange} GROUP BY product_id, product_title) t
+               SELECT product_id, coalesce(product_id::text, deleted_product_id::text, 'legacy:' || product_title),
+                      product_title, 0, count(*) FROM conversions WHERE ${inRange} GROUP BY product_id, deleted_product_id, product_title) t
          LEFT JOIN products p ON p.id = t.product_id
-        GROUP BY t.product_id, p.title, p.image_url
-        ORDER BY sum(t.clicks) DESC, sum(t.conversions) DESC LIMIT 20`, params),
+        GROUP BY t.product_id, t.report_key, p.title, p.image_url
+        ORDER BY sum(t.clicks) DESC, sum(t.conversions) DESC, t.report_key LIMIT 20`, params),
     db.query<{ dim: string; key: string; n: string }>(
       `SELECT dim, key, n FROM (
          SELECT 'category' AS dim, category AS key, count(*) AS n FROM clicks WHERE NOT is_owner AND ${inRange} GROUP BY category
@@ -102,7 +104,7 @@ adminAnalyticsRoutes.get('/', async (c) => {
     },
     byDay: keys.map(date => ({ date, clicks: clickMap.get(date) ?? 0, conversions: convMap.get(date) ?? 0 })),
     topProducts: top.rows.map(r => ({
-      productId: r.product_id, title: r.title, imageUrl: r.image_url,
+      reportKey: r.report_key, productId: r.product_id, title: r.title, imageUrl: r.image_url,
       clicks: Number(r.clicks), conversions: Number(r.conversions),
       conversionRate: pct(Number(r.conversions), Number(r.clicks)),
     })),

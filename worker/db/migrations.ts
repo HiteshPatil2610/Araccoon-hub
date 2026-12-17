@@ -240,6 +240,25 @@ ALTER TABLE product_content_sources ADD CONSTRAINT product_content_sources_provi
       ADD COLUMN tier text CHECK (tier IN ('budget', 'value', 'premium')),
       ADD COLUMN specs jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(specs) = 'array');`,
   },
+  {
+    version: 11,
+    name: 'retain_deleted_product_identity',
+    // Capture the old key when ON DELETE SET NULL fires, including for existing events.
+    sql: `ALTER TABLE clicks ADD COLUMN deleted_product_id uuid;
+      ALTER TABLE conversions ADD COLUMN deleted_product_id uuid;
+      CREATE FUNCTION retain_product_identity() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        NEW.deleted_product_id := OLD.product_id;
+        RETURN NEW;
+      END;
+      $$;
+      CREATE TRIGGER retain_click_product BEFORE UPDATE OF product_id ON clicks
+        FOR EACH ROW WHEN (OLD.product_id IS NOT NULL AND NEW.product_id IS NULL)
+        EXECUTE FUNCTION retain_product_identity();
+      CREATE TRIGGER retain_conversion_product BEFORE UPDATE OF product_id ON conversions
+        FOR EACH ROW WHEN (OLD.product_id IS NOT NULL AND NEW.product_id IS NULL)
+        EXECUTE FUNCTION retain_product_identity();`,
+  },
 ];
 
 const LOCK_KEY = 4_204_201_337;

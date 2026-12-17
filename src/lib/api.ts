@@ -4,7 +4,7 @@ import type { AnalyticsSummary, AuditEntry, OwnerProfile, PasskeyInfo, Product, 
 import type { ProductInput, ProductPatch } from '../../shared/schemas';
 import type { SiteText, SiteTextPatch, SiteTextState } from '../../shared/siteText';
 import type { Collection, CollectionInput, CollectionPatch, CollectionSummary, PublicCollection } from '../../shared/collections';
-import { productImportPreviewSchema, type ProductImportRequest, type ProductImportPreview, type OwnerContentSource } from '../../shared/productImport';
+import type { ProductImportRequest, ProductImportPreview, OwnerContentSource } from '../../shared/productImport';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string, public fields: Record<string, string> = {}, public correlationId?: string) {
@@ -45,6 +45,20 @@ async function request<T>(method: string, path: string, body?: unknown, opts: { 
   return (type.includes('application/json') ? res.json() : res.text()) as Promise<T>;
 }
 
+// Filters, saved lists and surprise picks use the whole catalog. Bound each
+// transfer and ignore duplicates if an edit moves a row between requests.
+async function catalog<T extends { id: string }>(path: string, params: URLSearchParams): Promise<T[]> {
+  const size = 250;
+  const products = new Map<string, T>();
+  params.set('pageSize', String(size));
+  for (let page = 1; ; page++) {
+    params.set('page', String(page));
+    const rows = await request<T[]>('GET', `${path}?${params}`);
+    for (const row of rows) products.set(row.id, row);
+    if (rows.length < size) return [...products.values()];
+  }
+}
+
 type Options = { challengeId: string; options: any };
 export interface AuthState { owner: OwnerProfile | null; setupOpen: boolean; turnstileSiteKey: string | null; devLogin: boolean }
 export interface OwnerRow { id: string; email: string; displayName: string; disabled: boolean; createdAt: string; passkeys: number; you: boolean }
@@ -57,7 +71,7 @@ export const api = {
     const p = new URLSearchParams();
     if (q.category && q.category !== 'All') p.set('category', q.category);
     if (q.search) p.set('search', q.search);
-    return request<PublicProduct[]>('GET', `/api/products${p.size ? `?${p}` : ''}`);
+    return catalog<PublicProduct>('/api/products', p);
   },
   collections: () => request<CollectionSummary[]>('GET', '/api/collections', undefined, { timeoutMs: 5000 }),
   collection: (slug: string) => request<PublicCollection>('GET', `/api/collections/${encodeURIComponent(slug)}`),
@@ -87,11 +101,12 @@ export const api = {
     const p = new URLSearchParams();
     if (q.status && q.status !== 'all') p.set('status', q.status);
     if (q.search) p.set('search', q.search);
-    return request<Product[]>('GET', `/api/admin/products${p.size ? `?${p}` : ''}`);
+    return catalog<Product>('/api/admin/products', p);
   },
   createProduct: (b: ProductInput) => request<Product>('POST', '/api/admin/products', b),
   previewProductImport: async (b: ProductImportRequest, signal: AbortSignal): Promise<ProductImportPreview> => {
     const response = await request<unknown>('POST', '/api/admin/product-imports/preview', b, { signal });
+    const { productImportPreviewSchema } = await import('../../shared/productImport');
     const parsed = productImportPreviewSchema.safeParse(response);
     if (!parsed.success) throw new HttpError(502, 'The server returned an incomplete product preview. Please try again.');
     return parsed.data;

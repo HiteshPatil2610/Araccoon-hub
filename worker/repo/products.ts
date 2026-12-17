@@ -41,13 +41,27 @@ export function toProduct(r: Row, allowedHosts: readonly string[]): Product {
   };
 }
 
-const ORDER = 'ORDER BY featured DESC, sort_order ASC, created_at DESC';
+const ORDER = 'ORDER BY featured DESC, sort_order ASC, created_at DESC, id ASC';
 
 function escapeLike(s: string) {
   return s.replace(/[\\%_]/g, ch => `\\${ch}`);
 }
 
-export async function listProducts(db: Db, f: { statuses: ProductStatus[]; category?: string; search?: string; featuredOnly?: boolean; limit?: number }) {
+// A shared find can fall outside the first catalog page. Use the UUID index for its prefix.
+export async function publishedFind(db: Db, prefix: string) {
+  const { rows } = await db.query<Row>(
+    `SELECT * FROM products WHERE status = 'published' AND id BETWEEN $1 AND $2 ${ORDER} LIMIT 1`,
+    [prefix + '-0000-0000-0000-000000000000', prefix + '-ffff-ffff-ffff-ffffffffffff']);
+  return rows[0] ? toPublic(rows[0]) : null;
+}
+
+export async function sitemapProducts(db: Db) {
+  const { rows } = await db.query<Pick<Row, 'id' | 'title' | 'description' | 'updated_at'>>(
+    `SELECT id, title, description, updated_at FROM products WHERE status = 'published' ${ORDER}`);
+  return rows;
+}
+
+export async function listProducts(db: Db, f: { statuses: ProductStatus[]; category?: string; search?: string; featuredOnly?: boolean; limit: number; offset?: number; ids?: string[] }) {
   const where = ['status = ANY($1)'];
   const values: unknown[] = [f.statuses];
   if (f.category) {
@@ -60,8 +74,12 @@ export async function listProducts(db: Db, f: { statuses: ProductStatus[]; categ
     const p = `$${values.length}`;
     where.push(`(title ILIKE ${p} ESCAPE '\\' OR description ILIKE ${p} ESCAPE '\\' OR category ILIKE ${p} ESCAPE '\\' OR brand ILIKE ${p} ESCAPE '\\' OR product_type ILIKE ${p} ESCAPE '\\')`);
   }
-  values.push(Math.min(f.limit ?? 1000, 1000));
-  const { rows } = await db.query<Row>(`SELECT * FROM products WHERE ${where.join(' AND ')} ${ORDER} LIMIT $${values.length}`, values);
+  if (f.ids) {
+    values.push(f.ids);
+    where.push(`id = ANY($${values.length}::uuid[])`);
+  }
+  values.push(f.limit, f.offset ?? 0);
+  const { rows } = await db.query<Row>(`SELECT * FROM products WHERE ${where.join(' AND ')} ${ORDER} LIMIT $${values.length - 1} OFFSET $${values.length}`, values);
   return rows;
 }
 

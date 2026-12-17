@@ -28,6 +28,35 @@ describe('site text and Worker-rendered pages', { skip: integrationSkipReason },
     await t.db.query('DELETE FROM products');
   });
 
+  it('paginates tied rows and resolves published links beyond 1,000 without exposing drafts', async () => {
+    const visitor = t.browser();
+    const last = (await owner.post('/api/admin/products', {
+      ...VALID_PRODUCT, title: 'Last lamp', featured: false, sortOrder: 42,
+    })).body;
+    await t.db.query(`INSERT INTO products(title,category,image_url,affiliate_url)
+      SELECT 'Sample ' || i, category, image_url, affiliate_url FROM products CROSS JOIN generate_series(1,1000) i`);
+    const draft = (await owner.post('/api/admin/products', { ...VALID_PRODUCT, status: 'draft', sortOrder: 43, featured: false })).body;
+    const first = await visitor.get('/api/products?page=1&pageSize=500');
+    const second = await visitor.get('/api/products?page=2&pageSize=500');
+    assert.equal(new Set([...first.body, ...second.body].map(p => p.id)).size, 1000);
+    const tail = await visitor.get('/api/products?page=3&pageSize=500');
+    assert.equal(tail.body.length, 1);
+    assert.equal(tail.body[0].id, last.id);
+    assert.ok(!('affiliateUrl' in tail.body[0]));
+    assert.equal((await visitor.get('/api/products?page=0')).status, 400);
+    assert.equal((await owner.get('/api/admin/products?pageSize=1001')).status, 400);
+    assert.equal((await visitor.get('/api/admin/products?page=2')).status, 401);
+    assert.equal((await owner.get('/api/admin/products?page=2')).body.length, 2);
+    const page = await visitor.get(findPath(last));
+    assert.equal(page.status, 200);
+    assert.ok(page.text.includes('/r/' + last.id));
+    assert.equal(embedded(page.text).products, undefined, 'a partial catalog must not look complete');
+    assert.equal((await visitor.get(findPath(draft))).status, 404);
+    const sitemap = (await visitor.get('/sitemap.xml')).text;
+    assert.ok(sitemap.includes(findPath(last)));
+    assert.ok(!sitemap.includes(findPath(draft)));
+  });
+
   it('only owners can read or change site text, and writes need the site origin', async () => {
     const visitor = t.browser();
     assert.equal((await visitor.get('/api/admin/site-text')).status, 401);

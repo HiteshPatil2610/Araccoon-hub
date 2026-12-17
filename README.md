@@ -75,7 +75,7 @@ Article rules (front matter, alt text, no direct Amazon links: list product ids 
 
 ## Pages, search and sharing
 
-The Worker serves `/`, `/articles`, `/articles/<slug>`, each find's share link `/find/<slug>` and each collection page `/collections/<slug>` itself (`worker/routes/pages.ts`). It fills the built `index.html` with the page's title, description, canonical link, Open Graph/Twitter share tags (image: `public/og-image.jpg`, made by `art/og/make_og.py`), JSON-LD, a `<noscript>` text version, and the page's data (site text and products), so the first render needs no API call. Rendered pages are cached at the edge for 60 seconds in production. It also serves `/robots.txt` and `/sitemap.xml`; outside production both pages and robots.txt tell search engines to stay away.
+The Worker serves `/`, `/articles`, `/articles/<slug>`, each find's share link `/find/<slug>` and each collection page `/collections/<slug>` itself (`worker/routes/pages.ts`). It fills the built `index.html` with the page's title, description, canonical link, Open Graph/Twitter share tags (image: `public/og-image.jpg`, made by `art/og/make_og.py`), JSON-LD, a `<noscript>` text version, and the page's data (site text and products), so small catalogs render without another API call. Above 200 published finds the browser retrieves the catalog in batches of 250. Both product list APIs accept one-based `page` and `pageSize` (1–1,000, default 1,000). Rendered pages are cached at the edge for 60 seconds in production. It also serves `/robots.txt` and `/sitemap.xml`; outside production both pages and robots.txt tell search engines to stay away.
 
 | Command | What it does |
 |---|---|
@@ -92,7 +92,7 @@ The Worker serves `/`, `/articles`, `/articles/<slug>`, each find's share link `
 
 1. Fill in `.env` (all values from the setup guide) and run `npx wrangler login`.
 2. Create the database connection: `npx wrangler hyperdrive create araccoon-hub-db --connection-string="<DATABASE_URL>"` and paste the returned id into `wrangler.jsonc` → `hyperdrive[0].id`.
-3. Migrate production: `npm run db:migrate -- --target=prod` (run it again after updates that add migrations, such as the site text table).
+3. Migrate production: `npm run db:migrate -- --target=prod` (run it again after updates that add migrations, including migration 11 for deleted-product analytics before deploying this version).
 4. Upload secrets (one at a time, paste each value when prompted):
    `SESSION_SECRET RECOVERY_CODE_PEPPER OWNER_EMAIL OWNER_SETUP_TOKEN PASSKEY_RP_ID PASSKEY_ORIGIN TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET CLOUDINARY_UPLOAD_PRESET UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN AMAZON_ASSOCIATE_TAG`
    → `npx wrangler secret put <NAME>`. For production, `PASSKEY_RP_ID` = your host (e.g. `araccoon-hub.<you>.workers.dev`) and `PASSKEY_ORIGIN` = `https://` + that host. Add the same host to the Turnstile widget.

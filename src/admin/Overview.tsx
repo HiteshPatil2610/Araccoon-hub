@@ -81,7 +81,7 @@ export function Overview() {
           ) : (
             <ol className="space-y-2">
               {summary.topProducts.slice(0, 5).map((p, i) => (
-                <li key={p.productId ?? p.title} className="flex items-center gap-3">
+                <li key={p.reportKey} className="flex items-center gap-3">
                   <span className="w-6 text-center font-black">{i + 1}</span>
                   {p.imageUrl ? <img src={p.imageUrl} alt="" className="w-10 h-10 rounded-lg border border-line object-cover" /> : <span className="w-10 h-10 rounded-lg border border-line bg-muted" />}
                   <span className="flex-1 min-w-0 truncate font-bold text-sm">{p.title}</span>

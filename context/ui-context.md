@@ -20,6 +20,8 @@ The theme switch is a crimson curtain (12 November 2026, replacing the 11 Novemb
 
 ## Storefront
 
+Catalog navigation shows 24 finds per page and 50 products per owner page. Filters reset pagination, and owner selection is limited to the current page.
+
 Header includes identity, Browse, Owner Hub and a named theme control, plus a keyboard skip link. Search lives beside catalog discovery rather than competing with header navigation. The hero says what the site sells: the default taglines read “Desk gear. Daily tech.” and “Useful home finds. Odd little upgrades.” (owner-editable in Site text), and the hero title's accessible name is “Raccoon Hub: desk gear, everyday tech, and useful home finds.” Its curiosity board draws only explicitly featured records with nonempty image URLs, newest first with ID ties, maximum three. Narrow screens show one preview; none/one/two records adapt without filler cards. Every preview opens the existing quick-view dialog. The Browse CTA scrolls to and focuses the catalog heading, respecting reduced motion.
 
 Categories wrap and expose pressed state. Active filter text and a single Clear filters action appear together; result count is announced politely. Sorting labels reflect the actual criterion, including owner-supplied review counts. Named Bento and Classic buttons preserve current filters and focus. Bento retains wider spans without dense visual reordering; narrow grids use one column. Images use contain, with stable unavailable-image fallbacks. Public rating displays were removed because they are owner-supplied, not live Amazon ratings. Real owner badges remain part of the supported product model.

@@ -1,3 +1,4 @@
+import { catalogPage } from './catalogPage';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { body, fail, ipKey, limit, type AppEnv, type Ctx } from '../app';
@@ -44,6 +45,7 @@ async function recordClick(c: Ctx, product: ProductRow, destination: string, ext
 
 const utmParam = z.string().trim().max(100).regex(/^[A-Za-z0-9._~ -]*$/).optional().catch(undefined);
 const searchParams = z.object({
+  ...catalogPage,
   category: z.string().trim().max(60).optional(),
   search: z.string().trim().max(100).optional(),
   featured: z.enum(['true', 'false']).optional(),
@@ -61,6 +63,7 @@ publicRoutes.get('/api/products', async (c) => {
   await limit(c, 'catalog', ipKey(c), 300, 60, true);
   const q = searchParams.parse(c.req.query());
   const rows = await listProducts(c.get('db'), {
+    limit: q.pageSize, offset: (q.page - 1) * q.pageSize,
     statuses: ['published'],
     category: q.category && q.category !== 'All' ? q.category : undefined,
     search: q.search || undefined,
