@@ -1,3 +1,4 @@
+import { storefrontPreview } from './preview';
 import { buildApp } from './server';
 import { loadConfig, type Config, type RawEnv } from './config';
 import { createRequestDb } from './db/db';
@@ -33,10 +34,12 @@ function getApp(env: Env) {
 
 export default {
   fetch(request, env, ctx) {
+    if (String(env.ENVIRONMENT) === 'preview') return storefrontPreview(request, env.ASSETS);
     return getApp(env).app.fetch(request, env, ctx);
   },
 
   async scheduled(_controller, env, ctx) {
+    if (String(env.ENVIRONMENT) === 'preview') return;
     const { config } = getApp(env);
     const db = createRequestDb(env.HYPERDRIVE.connectionString);
     ctx.waitUntil((async () => {

@@ -47,6 +47,12 @@
 		"AFFILIATE_ALLOWED_HOSTS": "amazon.com,amazon.in,amzn.to,amzn.in",
 		"CLICK_RETENTION_DAYS": "90"
 	},
+	// PR previews serve only public assets and an empty catalog, without Hyperdrive.
+	"previews": {
+		"vars": {
+			"ENVIRONMENT": "preview"
+		}
+	},
 	"observability": {
 		"enabled": true
 	}

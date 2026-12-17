@@ -30,6 +30,10 @@ Updated 3 November 2026 (pages, site text and articles added; earlier sections f
 
 HTML responses get the page security headers from `worker/lib/pageHeaders.ts` (identical to `public/_headers`, enforced by a unit test); API responses keep the locked-down API CSP. Local development omits the page CSP because Vite's hot-reload preamble is an inline script.
 
+## Branch previews
+
+Cloudflare Workers Builds uses the Wrangler previews block. With ENVIRONMENT set to preview the Worker serves public assets and an empty catalog. It skips scheduled jobs and rejects writes, redirects and private APIs before opening any database connection. Production configuration is unchanged.
+
 ## Catalog pagination
 
 Both product list endpoints accept one-based `page` and `pageSize` (1–1,000, default 1,000) and return arrays. The client requests 250 products per batch until a short page arrives, then filters and sorts the complete list. The catalog order ends with the UUID to break ties. The storefront and owner views render 24 and 50 rows per page respectively. Shared links use a published UUID range lookup beyond the embedded set. The sitemap reads only the fields it needs. Article pages query the referenced IDs directly.
