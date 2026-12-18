@@ -10,6 +10,7 @@ Feature-complete for the public (source-available) release; preparing first prod
 
 | Date | Change | Verification |
 | --- | --- | --- |
+| 18 Dec 2026 | Keep browser Auto Dark from recoloring the storefront when its explicit light theme is selected. This preserves the crimson curtain and the saved choice. | Reproduced the dark paint in Chromium at 390 × 844 with Auto Dark forced; the fixed build paints white in light mode and near-black in dark mode. Phone-width coverage checks both directions, reload persistence and the browser bar. Physical phone and production not checked. |
 | 18 Dec 2026 | Play the home intro once per tab session and skip the pre-render blackout on return. | Browser coverage for first entry, Stash, reload, Owner Hub and reduced motion. Production unverified. |
 | 18 Dec 2026 | Compact mobile owner navigation, responsive analytics, collapsible product fields with visible publication controls, and expandable Quick View titles. | Added Chrome coverage from 320 to 1440 px using a disposable database. |
 | 17 Dec 2026 | Added a read-only Cloudflare branch preview with an empty catalog. It uses the built assets without production bindings or scheduled tasks. | Preview regression test exercises the preview handler without Hyperdrive. |

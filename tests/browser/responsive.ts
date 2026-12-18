@@ -32,6 +32,26 @@ async function fits(page: Page) {
   assert.deepEqual(overflow, []);
 }
 
+async function assertTheme(page: Page, dark: boolean) {
+  const mode = dark ? 'dark' : 'light';
+  const color = dark ? 'rgb(10, 10, 10)' : 'rgb(255, 255, 255)';
+  await page.getByRole('button', { name: `Switch to ${dark ? 'light' : 'dark'} mode`, exact: true }).waitFor();
+  await page.locator('.theme-curtain').waitFor({ state: 'detached' });
+  await page.waitForFunction(({ dark, mode, color }) =>
+    document.documentElement.classList.contains('dark') === dark &&
+    localStorage.getItem('araccoon_theme') === mode && getComputedStyle(document.body).backgroundColor === color,
+    { dark, mode, color });
+  const theme = await page.evaluate(() => ({
+    scheme: getComputedStyle(document.documentElement).colorScheme.split(' ').sort(),
+    body: getComputedStyle(document.body).backgroundColor,
+    hero: getComputedStyle(document.querySelector('.stretch-hero')!).backgroundColor,
+    browserBar: document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+  }));
+  assert.deepEqual(theme, {
+    scheme: [mode, 'only'].sort(), body: color, hero: color, browserBar: dark ? '#0A0A0A' : '#FFFFFF',
+  });
+}
+
 async function assertFinishedHero(page: Page) {
   await page.locator('#hero-title').waitFor({ state: 'attached' });
   assert.equal(await page.locator('.cd-hero__blackout, .cd-hero__eyes, .cd-nav--intro, .cd-hero__meta--intro').count(), 0);
@@ -64,7 +84,11 @@ test('responsive catalog and owner hub', async t => {
       await connect(page, ctx.app);
       const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
       const dialog = page.getByRole('dialog');
-      if (width === 390) await page.emulateMedia({ colorScheme: 'dark' });
+      if (width === 390) {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setAutoDarkModeOverride', { enabled: true });
+      }
       await page.goto(ORIGIN);
       if (width === 320) {
         await assertFinishedHero(page);
@@ -78,11 +102,15 @@ test('responsive catalog and owner hub', async t => {
       }
       assert.equal(await page.locator('#hero-title path').count(), 10);
       assert.equal(await page.locator('header a[href="/articles"]').count(), 0);
-      if (width === 320) {
-        const theme = button(/^Switch to (light|dark) mode$/);
-        const before = await theme.getAttribute('aria-label');
-        await theme.click();
-        assert.notEqual(await theme.getAttribute('aria-label'), before);
+      if (width === 320 || width === 390) {
+        const wasDark = width === 390;
+        await assertTheme(page, wasDark);
+        await button(`Switch to ${wasDark ? 'light' : 'dark'} mode`).tap();
+        await assertTheme(page, !wasDark);
+        await page.reload();
+        await assertTheme(page, !wasDark);
+        await button(`Switch to ${wasDark ? 'dark' : 'light'} mode`).tap();
+        await assertTheme(page, wasDark);
       }
       await page.getByRole('link', { name: /^Your stash,/ }).click();
       await page.locator('button.stash-nav').waitFor();
