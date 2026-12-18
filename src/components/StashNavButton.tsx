@@ -21,7 +21,7 @@ const savedLabel = (n: number) => (n === 0 ? 'no saved finds yet' : n === 1 ? '1
  * visitor came from ("Back to the finds"), or the storefront when they arrived there directly, with the
  * box flaps on the way.
  */
-export function StashNavButton() {
+export function StashNavButton({ showLabel = false }: { showLabel?: boolean }) {
   const { saved } = useStashLists();
   const count = saved.size;
   const { pathname } = useLocation();
@@ -53,6 +53,7 @@ export function StashNavButton() {
         <Bookmark className="stash-nav__outline" strokeWidth={1.5} />
         <Bookmark className="stash-nav__filled" strokeWidth={1.5} fill="currentColor" />
       </span>
+      {showLabel && <span>Stash</span>}
       {count > 0 && (
         <span className="stash-nav__count" aria-hidden="true">
           <span key={saves} className={saves > 0 ? 'stash-nav__roll' : undefined}>{count > 99 ? '99+' : count}</span>

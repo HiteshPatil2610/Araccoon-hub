@@ -73,10 +73,10 @@ export const SITE_TEXT_FIELDS = {
   heroBlurb: {
     group: 'Home page',
     label: 'Hero introduction',
-    help: 'The short paragraph under "The Raccoon story" in the hero.',
+    help: 'Short introduction beside the hero mascot.',
     max: 220,
     multiline: true,
-    default: 'Practical desk gear, everyday tech and useful home finds, chosen for how they work in real life. Open a find for details and the Amazon listing.',
+    default: 'Handpicked gear for your desk, home and everyday life.',
   },
   emptyCatalog: {
     group: 'Home page',

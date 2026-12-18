@@ -6,6 +6,8 @@ Feature-complete for the public (source-available) release; preparing first prod
 
 ### Latest changes
 
+18 Dec 2026 — Integrated the responsive wordmark, minimal storefront controls and saved theme toggle. Typecheck, all 198 tests, production build and all six responsive browser checks passed. Checked the built client with fixture data in Edge at desktop, tablet and phone sizes, including light/dark persistence and catalog focus. The dev server could not connect to its database. Production unverified.
+
 | Date | Change | Verification |
 | --- | --- | --- |
 | 18 Dec 2026 | Play the home intro once per tab session and skip the pre-render blackout on return. | Browser coverage for first entry, Stash, reload, Owner Hub and reduced motion. Production unverified. |
