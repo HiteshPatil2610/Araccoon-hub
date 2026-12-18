@@ -12,7 +12,8 @@ try {
 // The home hero opens on black; hold the page black until it has painted (see .hero-opening in index.css).
 try {
   var p = location.pathname;
-  if ((p === '/' || p.indexOf('/find/') === 0) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if ((p === '/' || p.indexOf('/find/') === 0) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      && sessionStorage.getItem('araccoon_hero_seen') !== '1') {
     document.documentElement.classList.add('hero-opening');
   }
 } catch (e) {}

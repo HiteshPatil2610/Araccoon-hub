@@ -38,16 +38,37 @@ export function useReveal<T extends Element>(ref: React.RefObject<T | null>, { o
 }
 
 export { HERO_CUES };
-const HeroEntranceContext = createContext<boolean | null>(null);
-export const useHeroEntrance = () => useContext(HeroEntranceContext);
+// Also checked by public/theme.js before first paint.
+const HERO_SEEN = 'araccoon_hero_seen';
+let seenInDocument = false;
+function hasSeenHero() {
+  if (seenInDocument) return true;
+  try { return sessionStorage.getItem(HERO_SEEN) === '1'; } catch { return false; }
+}
+
+const HeroEntranceContext = createContext<boolean | 'complete' | null>(null);
+// No entrance clock for standalone components or a returning visitor.
+export function useHeroEntrance() {
+  const cue = useContext(HeroEntranceContext);
+  return cue === 'complete' ? null : cue;
+}
 
 /** One painted initial state and shared clock, independent of catalog fetches and scroll position. */
 export function HeroEntrance({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
-  // theme.js blacks out the page until the hero's own black opening has been painted.
-  useLayoutEffect(() => { document.documentElement.classList.remove('hero-opening'); }, []);
+  const [seen, setSeen] = useState(hasSeenHero);
+  // Turning motion back on should never restart an already visible hero.
+  useEffect(() => { if (reducedMotion) setSeen(true); }, [reducedMotion]);
+  const skip = seen || reducedMotion;
+  // Record only a committed visit. Leaving during the intro counts, even in Strict Mode.
+  useLayoutEffect(() => {
+    document.documentElement.classList.remove('hero-opening');
+    seenInDocument = true;
+    try { sessionStorage.setItem(HERO_SEEN, '1'); } catch { /* In-page navigation still works. */ }
+  }, []);
   useEffect(() => {
+    if (skip) return;
     let cancelled = false, firstFrame = 0, secondFrame = 0;
     const start = () => {
       if (cancelled || firstFrame) return;
@@ -62,14 +83,14 @@ export function HeroEntrance({ children }: { children: ReactNode }) {
     art.src = '/art/video-concept/raccoon-hero-crossed-arms.webp';
     void Promise.allSettled([document.fonts?.ready, typeof art.decode === 'function' ? art.decode() : Promise.resolve()]).then(start);
     return () => { cancelled = true; clearTimeout(deadline); cancelAnimationFrame(firstFrame); cancelAnimationFrame(secondFrame); };
-  }, []);
-  return <HeroEntranceContext.Provider value={ready || reducedMotion}>{children}</HeroEntranceContext.Provider>;
+  }, [skip]);
+  return <HeroEntranceContext.Provider value={skip ? 'complete' : ready}>{children}</HeroEntranceContext.Provider>;
 }
 
 function useEntrance<T extends Element>(ref: React.RefObject<T | null>, { hero = false, once = false, threshold = 0.2 } = {}) {
-  const cue = useHeroEntrance();
+  const cue = useContext(HeroEntranceContext);
   const local = useReveal(ref, { once, threshold, enabled: !hero || cue === null });
-  return hero && cue !== null ? cue : local;
+  return hero && cue !== null ? cue !== false : local;
 }
 
 /** Metadata uses the navbar's whole-group drop, with no per-character transforms. */
@@ -151,6 +172,7 @@ export function CharacterStagger({ text, delay = 180, stagger = 110, followWave 
 
 /** The crimson dot drops from above the viewport to the disc's centre, rests, then grows into the disc. */
 export function HeroDisc() {
+  const complete = useContext(HeroEntranceContext) === 'complete';
   const ref = useRef<HTMLDivElement>(null);
   const shown = useEntrance(ref, { hero: true, once: true });
   const timing = {
@@ -159,12 +181,12 @@ export function HeroDisc() {
   } as CSSProperties;
   return <>
     {/* Outside the mask: the light must not be cut off at the stage's lower edge. */}
-    <div className="cd-hero__glow" aria-hidden="true" style={timing}>
+    {!complete && <div className="cd-hero__glow" aria-hidden="true" style={timing}>
       <div className={`cd-hero__glow-light ${shown ? 'cd-hero__glow-light--on' : ''}`} />
-    </div>
+    </div>}
     <div ref={ref} className="cd-hero__disc-mask" aria-hidden="true" style={timing}>
       <div className="cd-hero__disc">
-        <div className={`cd-hero__disc-fill ${shown ? 'cd-hero__disc-fill--expanded' : ''}`} />
+        <div style={complete ? { animation: 'none' } : undefined} className={`cd-hero__disc-fill ${shown ? 'cd-hero__disc-fill--expanded' : ''}`} />
       </div>
     </div>
   </>;
