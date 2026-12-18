@@ -20,6 +20,8 @@ The theme switch is a crimson curtain (12 November 2026, replacing the 11 Novemb
 
 ## Storefront
 
+**18 December 2026 — Responsive home hero.** The ten SVG letters in StretchHero replace the old title, categories, flanks, year and film strip. The upper strokes stay fixed. The lower strokes follow the pointer within the disc, mascot and copy limits. Portrait tablets share a maximum for R and B. The wordmark uses warm white #fffdf8 in dark mode, near-black in light mode and red #ee293a for HUB. The disc uses #df2033. The short introduction remains editable. The four former caption keys are retained for compatibility. Over the hero only the brand icon, Stash and light/dark control appear. Journal remains in the footer. This supersedes the earlier hero layout details below.
+
 Quick View keeps its close control in a fixed header. Product names occupy two lines inside the scrolling area, with a full-title toggle only when the name overflows. The image height is limited on phones, and the product column scrolls normally in short landscape windows.
 
 Catalog navigation shows 24 finds per page and 50 products per owner page. Filters reset pagination, and owner selection is limited to the current page.

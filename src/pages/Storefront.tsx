@@ -2,7 +2,7 @@ import { Pagination, usePagination } from '../components/Pagination';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowDown, ArrowRight, ArrowUpDown, Dices, RefreshCw } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, Dices, RefreshCw } from 'lucide-react';
 import { api } from '../lib/api';
 import { initialData, takeInitialProducts } from '../lib/initialData';
 import { useSiteText } from '../lib/siteText';
@@ -10,11 +10,10 @@ import { usePageMeta } from '../lib/pageMeta';
 import { findOfTheDay, pickSurprise, siteDay } from '../lib/catalog';
 import { useOutbound } from '../lib/outbound';
 import { useLayoutMorph } from '../lib/useLayoutMorph';
-import { useHeroHandoff } from '../lib/useHeroHandoff';
+import { StretchHero } from '../components/StretchHero';
 import { Navbar, Footer, Announcement } from '../components/SiteChrome';
 import { ProductCard } from '../components/ProductCard';
-import { Blurb, CharacterStagger, FilmStrip, HERO_CUES, HeroBlackout, HeroDisc, HeroEntrance, HeroMetadata, PosterTitle, Reveal, SectionLabel, Viewfinder, usePrefersReducedMotion } from '../components/cine';
-import { HeroMascot } from '../components/HeroMascot';
+import { HeroEntrance, SectionLabel, Viewfinder } from '../components/cine';
 import { CATEGORIES, type PublicProduct } from '../../shared/types';
 import { formatProductCopy } from '../../shared/productCopy';
 import { TIERS, TIER_LABELS, isTier } from '../../shared/productFacts';
@@ -83,9 +82,6 @@ export function Storefront() {
     if (settledSearch) next.set('q', settledSearch); else next.delete('q');
     setParams(next, { replace: true, preventScrollReset: true });
   }, [settledSearch, findSlugParam, params, setParams]);
-  const handoffRef = useRef<HTMLDivElement>(null);
-  const reducedMotion = usePrefersReducedMotion();
-  useHeroHandoff(handoffRef, reducedMotion);
   const outbound = useOutbound();
   useLayoutMorph(); // glide between layouts when the window changes size
 
@@ -183,55 +179,7 @@ export function Storefront() {
       <Navbar />
 
       <main className="relative flex-1" id="main" tabIndex={-1}>
-        {/* Dark hero block. Entrance delays follow the design system's hero cue sheet. */}
-        <div className="cd-dark">
-          <div className="cd-dark__inner cd-handoff" ref={handoffRef}>
-            <section id="top" className="cd-hero" data-nav-tone="dark" data-morph-root aria-labelledby="hero-title">
-              <HeroBlackout />
-              <HeroMetadata>
-                <div className="cd-hero__tags" role="group" aria-label="Jump to a category" data-morph="move">
-                  {CATEGORIES.map(c => (
-                    <button key={c} type="button" className="cd-tag" aria-label={c} aria-pressed={category === c}
-                      onClick={() => { setCategory(category === c ? 'All' : c); toCatalog(); }}>{c}</button>
-                  ))}
-                </div>
-                <span className="font-display text-[15px] leading-none pt-1" data-morph="move">
-                  Catalog [{error ? 'offline' : products ? `${products.length} finds` : 'loading'}]
-                </span>
-              </HeroMetadata>
-
-              <div className="cd-hero__composition">
-                <div className="cd-hero__stage">
-                  <HeroDisc />
-                  <div className="cd-hero__numeral" data-morph="type" aria-hidden="true"><CharacterStagger text="Hub" delay={HERO_CUES.hub} stagger={100} followWave /></div>
-                  <div className="cd-hero__flank cd-hero__flank--l" data-morph="move"><CharacterStagger text={text.heroLineA} delay={HERO_CUES.captions} stagger={48} /><CharacterStagger text={text.heroLineB} delay={HERO_CUES.captions + 80} stagger={48} /></div>
-                  <div className="cd-hero__flank cd-hero__flank--r" data-morph="move"><CharacterStagger text={text.heroLineC} delay={HERO_CUES.captions + 160} stagger={48} /><CharacterStagger text={text.heroLineD} delay={HERO_CUES.captions + 240} stagger={48} /></div>
-                  <div className="cd-hero__title" data-morph="type">
-                    <PosterTitle id="hero-title" text="Raccoon" label="Raccoon Hub: desk gear, everyday tech, and useful home finds." />
-                  </div>
-                  <Reveal hero effect="fade" delay={HERO_CUES.year} duration={900} once className="cd-hero__year" morph="move"><span aria-hidden="true">[{new Date().getFullYear()}]</span></Reveal>
-                  <div className="cd-hero__strip">
-                    <FilmStrip tilt={-1} entrance />
-                  </div>
-                </div>
-
-                <div className="cd-hero__foot">
-                  <Reveal hero effect="rise" distance={18} delay={HERO_CUES.blurb} duration={900} once className="flex flex-col gap-4 max-w-[320px]" morph="move">
-                    <SectionLabel trail={false}>The Raccoon story</SectionLabel>
-                    <Blurb part="A">{text.heroBlurb}</Blurb>
-                  </Reveal>
-                  <div className="flex items-center gap-6 sm:gap-9">
-                    <Reveal hero effect="grow-rise" distance={12} delay={HERO_CUES.cta} duration={800} once className="cd-hero__action" style={{ transformOrigin: 'center bottom' }} morph="move">
-                      <button type="button" className="btn !px-6" onClick={toCatalog}>Browse the finds <ArrowDown className="w-4 h-4" aria-hidden="true" /></button>
-                    </Reveal>
-                  </div>
-                </div>
-                <HeroMascot className="cd-hero__raccoon" />
-              </div>
-            </section>
-
-          </div>
-        </div>
+        <StretchHero description={text.heroBlurb} onBrowse={toCatalog} />
 
         <section id="finds" data-nav-tone="light" data-morph-root className="cd-catalog relative max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)] pt-16 sm:pt-24 pb-20 scroll-mt-20">
           <SectionLabel>The current stash</SectionLabel>

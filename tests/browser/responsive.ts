@@ -76,6 +76,14 @@ test('responsive catalog and owner hub', async t => {
         await page.locator('.cd-hero__blackout--lifted').waitFor({ state: 'attached' });
         assert.match(await page.locator('.cd-hero__disc-fill').evaluate(el => getComputedStyle(el).animationName), /hero-dot-drop/);
       }
+      assert.equal(await page.locator('#hero-title path').count(), 10);
+      assert.equal(await page.locator('header a[href="/articles"]').count(), 0);
+      if (width === 320) {
+        const theme = button(/^Switch to (light|dark) mode$/);
+        const before = await theme.getAttribute('aria-label');
+        await theme.click();
+        assert.notEqual(await theme.getAttribute('aria-label'), before);
+      }
       await page.getByRole('link', { name: /^Your stash,/ }).click();
       await page.locator('button.stash-nav').waitFor();
       await page.locator('.stash-flaps').waitFor({ state: 'detached' });

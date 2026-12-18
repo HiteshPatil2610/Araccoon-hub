@@ -98,13 +98,14 @@ export function Navbar() {
     return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
   }, []);
 
+  const minimal = section.onStorefront && overDark;
   return (
-    <header className={`cd-nav ${overDark ? 'cd-nav--over-dark' : ''} ${introEnabled ? 'cd-nav--intro' : ''} ${introEnabled && introReady ? 'cd-nav--intro-shown' : ''}`} style={{ '--nav-entry-delay': `${HERO_CUES.nav}ms` } as CSSProperties}
+    <header className={`cd-nav ${minimal ? 'cd-nav--minimal' : ''} ${overDark ? 'cd-nav--over-dark' : ''} ${introEnabled ? 'cd-nav--intro' : ''} ${introEnabled && introReady ? 'cd-nav--intro-shown' : ''}`} style={{ '--nav-entry-delay': `${HERO_CUES.nav}ms` } as CSSProperties}
       onFocusCapture={() => setIntroDone(true)} onAnimationEnd={e => { if (e.animationName === 'hero-nav-arrive') setIntroDone(true); }} data-morph-root>
       <a href="#main" className="skip-link">Skip to content</a>
       <div className="cd-nav__inner">
         <Link to="/" className="inline-flex items-center min-h-11 pt-1 justify-self-start" aria-label="Raccoon Hub home" data-morph="type">
-          <BrandLogo textClassName="text-[22px] sm:text-[32px]" />
+          <BrandLogo textClassName={minimal ? 'hidden' : 'text-[22px] sm:text-[32px]'} />
         </Link>
         <nav aria-label="Site" className="cd-nav__center" data-morph="move">
           <ul className="cd-nav__links eyebrow">
@@ -116,19 +117,17 @@ export function Navbar() {
               </Fragment>
             ))}
             <li aria-hidden="true" className="cd-nav__dot" />
-            <li><NavLink to="/articles">Journal</NavLink></li>
-            <li aria-hidden="true" className="cd-nav__dot" />
             <li><NavLink to="/stash">Stash</NavLink></li>
             <li aria-hidden="true" className="cd-nav__dot" />
             <li><Link to="/admin">Owner hub</Link></li>
           </ul>
         </nav>
         <div className="flex gap-1.5 justify-self-end items-center" data-morph="move">
-          <StashNavButton />
+          <StashNavButton showLabel={minimal} />
           <button type="button" onClick={toggle} className="icon-btn" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
             {dark ? <Sun className="w-[18px] h-[18px]" strokeWidth={1.5} /> : <Moon className="w-[18px] h-[18px]" strokeWidth={1.5} />}
           </button>
-          <MenuButton current={current} />
+          {!minimal && <MenuButton current={current} />}
         </div>
       </div>
     </header>
@@ -191,7 +190,7 @@ function MenuButton({ current }: { current: string }) {
               </motion.button>
             </div>
             <nav aria-label="Site" className="cd-menu__links">
-              {[...LINKS.map(l => ({ ...l, to: '' })), { id: 'articles', label: 'Journal', to: '/articles' }, { id: 'stash', label: 'Your stash', to: '/stash' }, { id: 'admin', label: 'Owner hub', to: '/admin' }].map((l, i) => (
+              {[...LINKS.map(l => ({ ...l, to: '' })), { id: 'stash', label: 'Your stash', to: '/stash' }, { id: 'admin', label: 'Owner hub', to: '/admin' }].map((l, i) => (
                 <motion.div key={l.id} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20, transition: { duration: 0.2 } }}
                   transition={{ duration: 0.7, delay: 0.18 + i * 0.07, ease: [0.7, 0, 0.2, 1] }}>
                   {l.to
