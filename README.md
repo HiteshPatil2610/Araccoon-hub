@@ -81,6 +81,7 @@ The Worker serves `/`, `/articles`, `/articles/<slug>`, each find's share link `
 |---|---|
 | `npm run dev` | Vite + the Worker in the real `workerd` runtime, pointed at the dev database |
 | `npm run typecheck` | Strict TypeScript for client, Worker and tests |
+| `npm run test:responsive` | Build and test the storefront and owner hub at five viewport sizes. Requires PostgreSQL and installed Chrome, or set `CHROME_CHANNEL=msedge` for Edge. Uses only disposable test data. |
 | `npm test` | Unit and integration tests against a throwaway Postgres cluster (never `.env`); visibly skips integration suites if PostgreSQL is unavailable |
 | `npm run test:security` | Full suite including adversarial security tests; fails if PostgreSQL integration tests cannot run |
 | `npm run build` | Type-check and production build |

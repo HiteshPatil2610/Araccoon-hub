@@ -1,4 +1,5 @@
-import { NavLink, Navigate, Outlet, useLocation } from 'react-router';
+import { useLayoutEffect } from 'react';
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { Activity, BarChart3, ExternalLink, Gauge, Layers, LogOut, Moon, Package, Settings, Sun, Type } from 'lucide-react';
 import { useAuth } from './auth';
 import { useTheme } from '../lib/theme';
@@ -18,6 +19,11 @@ export function AdminLayout() {
   const { state, owner, error, refresh, signOut } = useAuth();
   const { dark, toggle } = useTheme();
   const location = useLocation();
+  const navigate = useNavigate();
+  // The phone picker stays pinned even when switching sections from the bottom of a report.
+  useLayoutEffect(() => {
+    if (window.matchMedia('(max-width: 1023px)').matches) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
 
   if (error) return (
     <main className="min-h-screen bg-bg text-fg flex items-center justify-center p-6">
@@ -38,7 +44,7 @@ export function AdminLayout() {
   if (owner.needsPasskey && location.pathname !== '/admin/settings') return <Navigate to="/admin/settings" replace />;
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr] bg-bg">
+    <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)] bg-bg">
       <a href="#owner-main" className="skip-link">Skip to workspace</a>
       <aside className="hidden lg:flex flex-col bg-ink text-white p-4 gap-1 sticky top-0 h-screen border-r border-white/10">
         <NavLink to="/" className="px-3 pt-3 mb-8">
@@ -67,16 +73,21 @@ export function AdminLayout() {
       </aside>
 
       <div className="min-w-0 pb-0">
-        <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 h-16 border-b border-line bg-[var(--nav-bg)] backdrop-blur">
-          <NavLink to="/" className="inline-flex items-center min-h-11 gap-2 font-display leading-none pt-1"><span aria-hidden="true">←</span><BrandLogo textClassName="text-xl" iconClassName="h-8 w-8" /></NavLink>
+        <header className="lg:hidden sticky top-0 z-30 flex items-center gap-2 px-2 sm:px-4 h-16 border-b border-line bg-[var(--nav-bg)] backdrop-blur">
+          <NavLink to="/" aria-label="View store" className="inline-flex items-center justify-center min-h-11 min-w-11">
+            <BrandLogo textClassName="hidden sm:inline text-xl" iconClassName="h-8 w-8" />
+          </NavLink>
+          <nav aria-label="Owner sections" className="flex-1 min-w-0">
+            <select aria-label="Owner section" className="field min-h-11 max-w-full !rounded-full !px-3 !font-bold"
+              value={location.pathname.replace(/\/$/, '')} onChange={event => navigate(event.target.value)}>
+              {NAV.map(({ to, label }) => <option key={to} value={to}>{label}</option>)}
+            </select>
+          </nav>
           <div className="flex gap-2">
             <button type="button" className="icon-btn" onClick={toggle} aria-label={dark ? 'Light mode' : 'Dark mode'}>{dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</button>
             <button type="button" className="icon-btn" onClick={signOut} aria-label="Sign out"><LogOut className="w-4 h-4" /></button>
           </div>
         </header>
-        <nav aria-label="Owner sections" className="lg:hidden flex flex-wrap gap-2 p-4 border-b border-line bg-card">
-          {NAV.map(({ to, label, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `btn !text-lg ${isActive ? 'btn-sun' : ''}`}>{label}</NavLink>)}
-        </nav>
         {owner.needsPasskey && (
           <p role="alert" className="m-4 panel-sm !bg-coral text-on-coral p-3 text-sm font-bold">
             You signed in with a recovery code. Set a new password or add a new passkey below to unlock the rest of the hub.

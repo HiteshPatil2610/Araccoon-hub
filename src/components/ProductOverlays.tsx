@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpRight, CheckCircle2, Dices, ExternalLink, Share2, X } from 'lucide-react';
 import { Dialog } from './Dialog';
@@ -32,7 +32,7 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
   const jumped = useRef(false);
   const show = (find: PublicProduct, jump = false) => { jumped.current = jump; onShow?.(find); };
   const quickId = quick?.id;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!quickId) return;
     root.current?.parentElement?.scrollTo({ top: 0 });
     if (jumped.current) root.current?.closest<HTMLElement>('[role=dialog]')?.focus();
@@ -41,9 +41,10 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
   const share = (find: PublicProduct) => shareLink(`${window.location.origin}${findPath(find)}`, find.title, toast, 'Link copied. Paste it anywhere to share this find.');
   return (
     <>
-      <Dialog open={quick !== null} onClose={onCloseQuick} title={quick?.title ?? ''} wide animated>
+      <Dialog open={quick !== null} onClose={onCloseQuick} title="Quick view" wide animated>
         {quick && (
           <div ref={root}>
+            <ProductTitle key={quick.id} title={quick.title} />
             <div className="quick-view">
               {surprise && (
                 <p className="surprise-note quick-view__surprise" role="status">
@@ -130,5 +131,30 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
         )}
       </AnimatePresence>
     </>
+  );
+}
+
+/** Long names expand inside the scroller, leaving the close control in reach. */
+function ProductTitle({ title }: { title: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const el = heading.current;
+    if (!el || expanded) return;
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [expanded, title]);
+  return (
+    <div className="mb-3">
+      <h3 ref={heading} className={`text-2xl sm:text-3xl !leading-tight [overflow-wrap:anywhere] ${expanded ? '' : 'line-clamp-2'}`}>{title}</h3>
+      {overflows && <button type="button" className="min-h-11 text-sm font-bold underline underline-offset-4"
+        aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+        {expanded ? 'Show less' : 'Show full title'}
+      </button>}
+    </div>
   );
 }
