@@ -32,6 +32,13 @@ async function fits(page: Page) {
   assert.deepEqual(overflow, []);
 }
 
+async function assertFinishedHero(page: Page) {
+  await page.locator('#hero-title').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('.cd-hero__blackout, .cd-hero__eyes, .cd-nav--intro, .cd-hero__meta--intro').count(), 0);
+  assert.equal(await page.locator('.cd-hero__disc-fill').evaluate(el => getComputedStyle(el).animationName), 'none');
+  assert.equal(await page.locator('.cd-hero__action').evaluate(el => getComputedStyle(el).opacity), '1');
+}
+
 test('responsive catalog and owner hub', async t => {
   const ctx = await createTestContext();
   t.after(() => ctx.close());
@@ -59,6 +66,23 @@ test('responsive catalog and owner hub', async t => {
       const dialog = page.getByRole('dialog');
       if (width === 390) await page.emulateMedia({ colorScheme: 'dark' });
       await page.goto(ORIGIN);
+      if (width === 320) {
+        await assertFinishedHero(page);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.waitForFunction(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+        await assertFinishedHero(page);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+      } else {
+        await page.locator('.cd-hero__blackout--lifted').waitFor({ state: 'attached' });
+        assert.match(await page.locator('.cd-hero__disc-fill').evaluate(el => getComputedStyle(el).animationName), /hero-dot-drop/);
+      }
+      await page.getByRole('link', { name: /^Your stash,/ }).click();
+      await page.locator('button.stash-nav').waitFor();
+      await page.locator('.stash-flaps').waitFor({ state: 'detached' });
+      await page.locator('button.stash-nav').click();
+      await assertFinishedHero(page);
+      await page.reload();
+      await assertFinishedHero(page);
       await button(/^Quick view: Concrete/).click();
       await button('Show full title').waitFor();
       assert.ok(await dialog.locator(':scope > div').last().evaluate(el => el.clientHeight) > Math.min(400, height * 0.55));
@@ -153,6 +177,8 @@ test('responsive catalog and owner hub', async t => {
       await fits(page);
       await navigate('Overview');
       await page.getByRole('link', { name: 'Manage products' }).waitFor();
+      await page.locator('aside a[href="/"], header a[href="/"]').filter({ visible: true }).first().click();
+      await assertFinishedHero(page);
       assert.deepEqual(errors, []);
     });
   }

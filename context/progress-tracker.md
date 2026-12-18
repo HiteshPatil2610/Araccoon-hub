@@ -8,6 +8,7 @@ Feature-complete for the public (source-available) release; preparing first prod
 
 | Date | Change | Verification |
 | --- | --- | --- |
+| 18 Dec 2026 | Play the home intro once per tab session and skip the pre-render blackout on return. | Browser coverage for first entry, Stash, reload, Owner Hub and reduced motion. Production unverified. |
 | 18 Dec 2026 | Compact mobile owner navigation, responsive analytics, collapsible product fields with visible publication controls, and expandable Quick View titles. | Added Chrome coverage from 320 to 1440 px using a disposable database. |
 | 17 Dec 2026 | Added a read-only Cloudflare branch preview with an empty catalog. It uses the built assets without production bindings or scheduled tasks. | Preview regression test exercises the preview handler without Hyperdrive. |
 | 17 Dec 2026 | Restored Wrangler-based builds with Cloudflare Vite plugin 1.72.2, patched css-what, deferred owner schemas and Quick View, paginated both catalogs, added shared-link lookup and migration 11 for deleted-product reports. | Type-check, 195 tests with disposable PostgreSQL, production build and npm audit passed. Chrome tested at 1366 and 390 px with 1,001 products using the built client and Hono in Node. Windows blocked local workerd. Production migration and deployment pending. |
