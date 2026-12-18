@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, Copy, ImagePlus, Link2, Plus, RefreshCw, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Check, ChevronDown, Copy, ImagePlus, Link2, Plus, RefreshCw, X } from 'lucide-react';
 import { Dialog, ConfirmDialog } from '../components/Dialog';
 import { ProductImage } from '../components/ProductImage';
 import { api, HttpError } from '../lib/api';
@@ -107,7 +107,15 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
   const showErrors = (next: Record<string, string>) => {
     if (next.imageUrl || next.imagePublicId) setManualImage(true);
     setErrors(next);
-    requestAnimationFrame(() => (formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') || formRef.current?.querySelector<HTMLElement>('[role="alert"]'))?.focus());
+    requestAnimationFrame(() => {
+      const form = formRef.current;
+      if (!form) return;
+      for (const error of form.querySelectorAll('.field-error, [aria-invalid="true"]')) {
+        const section = error.closest<HTMLDetailsElement>('details.editor-section');
+        if (section) section.open = true;
+      }
+      (form.querySelector<HTMLElement>('[aria-invalid="true"]') ?? form.querySelector<HTMLElement>('[role="alert"]'))?.focus();
+    });
   };
   useEffect(() => () => { if (previewRef.current) URL.revokeObjectURL(previewRef.current); }, []);
 
@@ -212,10 +220,9 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
 
   return (
     <><Dialog open={open && !discard} busy={saving || (upload !== null && upload.pct >= 0)} onClose={requestClose} title={product ? 'Edit product' : 'Add a product'} wide>
-      <form ref={formRef} onSubmit={submit} noValidate className="grid min-w-0 md:grid-cols-[220px_minmax(0,1fr)] gap-6" aria-busy={saving}>
-        <div className="min-w-0">
-          <h3 className="text-lg font-bold mb-3">Product image</h3>
-          <div className="relative aspect-square rounded-[var(--radius-m)] border border-dashed border-line bg-muted overflow-hidden flex items-center justify-center">
+      <form ref={formRef} onSubmit={submit} noValidate className="grid min-w-0 md:grid-cols-[220px_minmax(0,1fr)] gap-3 md:gap-6" aria-busy={saving}>
+        <EditorSection title="Product image" initiallyOpen={false}>
+          <div className="relative mx-auto max-w-48 md:max-w-none aspect-square rounded-[var(--radius-m)] border border-dashed border-line bg-muted overflow-hidden flex items-center justify-center">
             {upload?.preview || form.imageUrl ? (
               <ProductImage src={upload?.preview ?? form.imageUrl} title={form.title || 'Product preview'} className="w-full h-full object-contain" />
             ) : <ImagePlus className="w-10 h-10 text-muted-fg" aria-hidden="true" />}
@@ -247,9 +254,10 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
             <p className="text-sm text-muted-fg line-clamp-2">{descriptionSummary(form.description) || 'Your description will appear here.'}</p>
             <span className="btn btn-primary btn-bar">View on Amazon</span>
           </div>
-        </div>
+        </EditorSection>
 
-        <div className="space-y-4 min-w-0">
+        <div className="space-y-3 min-w-0">
+          {Object.values(errors).some(Boolean) && <p role="alert" tabIndex={-1} className="field-error">Please review the highlighted fields. Your entries are still here.</p>}
           {open && !product && <ProductImportPanel current={form} disabled={saving || (upload !== null && upload.pct >= 0)} draft={importDraft} setDraft={setImportDraft}
             onApply={(preview, selected) => {
               // The brand is a plain fact: fill it when the owner has not typed one.
@@ -259,134 +267,128 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
               setContentAuthorized(false);
               setErrors({});
             }} />}
-          <h3 className="text-lg font-bold">Product details</h3>
-          {Object.values(errors).filter(Boolean).length > 0 && <p role="alert" tabIndex={-1} className="field-error">Please review the errors below. Your entered values are still here.</p>}
-          <div>
-            <label htmlFor="f-title" className="field-label">Title</label>
-            <input {...fieldProps('title')} className="field" value={form.title} maxLength={200} onChange={e => set('title', e.target.value)} />
-            {err('title')}
-          </div>
-          <div>
-            <label htmlFor="f-description" className="field-label">Why it's a good find</label>
-            <textarea {...fieldProps('description')} rows={3} className="field" maxLength={2000} value={form.description} onChange={e => set('description', e.target.value)} />
-            <p className="mt-1 text-sm text-muted-fg">Use one spec per line, such as “Refresh rate: 200Hz”. Spec labels appear bold in Quick View.</p>
-            {err('description')}
-          </div>
-          <div>
-            <label htmlFor="f-pickNote" className="field-label">Why you picked it (optional)</label>
-            <textarea {...fieldProps('pickNote')} rows={2} className="field" maxLength={280} placeholder="I keep one on my desk because…" value={form.pickNote} onChange={e => set('pickNote', e.target.value)} />
-            <p className="mt-1 text-sm text-muted-fg">A sentence or two in your own words. Shown to visitors at the top of Quick View. {form.pickNote.length}/280</p>
-            {err('pickNote')}
-          </div>
-            <div className="col-span-2">
-              <label htmlFor="f-category" className="field-label">Category</label>
-              <select {...fieldProps('category')} className="field" value={form.category} onChange={e => set('category', e.target.value)}>
-                {CATEGORIES.map(c => <option key={c}>{c}</option>)}
-              </select>
-              {err('category')}
-            </div>
-          <h3 className="text-lg font-bold border-t border-line pt-4">Compare details</h3>
-          <p className="text-sm text-muted-fg">Optional. These let visitors filter finds by tier and will line finds of the same type up side by side. The tier is your own judgement, not a price.</p>
-          <div className="grid sm:grid-cols-3 gap-3">
+          <EditorSection title="Product details" initiallyOpen={true}>
             <div>
-              <label htmlFor="f-brand" className="field-label">Brand</label>
-              <input {...fieldProps('brand')} className="field" maxLength={60} placeholder="Logitech" value={form.brand} onChange={e => set('brand', e.target.value)} />
-              {err('brand')}
+              <label htmlFor="f-title" className="field-label">Title</label>
+              <input {...fieldProps('title')} className="field" value={form.title} maxLength={200} onChange={e => set('title', e.target.value)} />
+              {err('title')}
             </div>
             <div>
-              <label htmlFor="f-productType" className="field-label">Product type</label>
-              <input {...fieldProps('productType')} className="field" maxLength={40} list="product-types" placeholder="Mouse" value={form.productType} onChange={e => set('productType', e.target.value)} />
-              <datalist id="product-types">{Object.keys(SPEC_TEMPLATES).map(t => <option key={t} value={t} />)}</datalist>
-              {err('productType')}
+              <label htmlFor="f-description" className="field-label">Why it's a good find</label>
+              <textarea {...fieldProps('description')} rows={3} className="field" maxLength={2000} value={form.description} onChange={e => set('description', e.target.value)} />
+              <p className="mt-1 text-sm text-muted-fg">Use one spec per line, such as “Refresh rate: 200Hz”. Spec labels appear bold in Quick View.</p>
+              {err('description')}
             </div>
             <div>
-              <label htmlFor="f-tier" className="field-label">Tier</label>
-              <select {...fieldProps('tier')} className="field" value={form.tier} onChange={e => set('tier', e.target.value as Form['tier'])}>
-                <option value="">Not set</option>
-                {TIERS.map(t => <option key={t} value={t}>{TIER_LABELS[t]}</option>)}
-              </select>
-              {err('tier')}
+              <label htmlFor="f-pickNote" className="field-label">Why you picked it (optional)</label>
+              <textarea {...fieldProps('pickNote')} rows={2} className="field" maxLength={280} placeholder="I keep one on my desk because…" value={form.pickNote} onChange={e => set('pickNote', e.target.value)} />
+              <p className="mt-1 text-sm text-muted-fg">A sentence or two in your own words. Shown to visitors at the top of Quick View. {form.pickNote.length}/280</p>
+              {err('pickNote')}
             </div>
-          </div>
-          <fieldset className="min-w-0" aria-describedby={errors.specs ? 'e-specs' : 'specs-hint'}>
-            <legend className="field-label">Specs to compare</legend>
-            <p id="specs-hint" className="text-sm text-muted-fg">One fact per row, with the same names across finds of one type (for example “Weight” and “99 g”). Rows without a value are not saved.</p>
-            {form.specs.length > 0 && (
-              <ul className="mt-3 space-y-2">
-                {form.specs.map((s, i) => (
-                  <li key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2">
-                    <input className="field" aria-label={`Spec ${i + 1} name`} maxLength={SPEC_NAME_MAX} placeholder="Name" value={s.name} aria-invalid={errors.specs ? true : undefined} onChange={e => setSpec(i, { name: e.target.value })} />
-                    <input className="field" aria-label={`Spec ${i + 1} value`} maxLength={SPEC_VALUE_MAX} placeholder="Value" value={s.value} onChange={e => setSpec(i, { value: e.target.value })} />
-                    <button type="button" className="btn !px-3" aria-label={`Remove spec ${i + 1}${s.name ? `: ${s.name}` : ''}`} onClick={() => setForm(f => ({ ...f, specs: f.specs.filter((_, j) => j !== i) }))}><X className="w-4 h-4" aria-hidden="true" /></button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="flex flex-wrap gap-2 mt-3">
-              <button type="button" className="btn !min-h-9 !text-sm" disabled={form.specs.length >= MAX_SPECS} onClick={() => setForm(f => ({ ...f, specs: [...f.specs, { name: '', value: '' }] }))}><Plus className="w-4 h-4" aria-hidden="true" /> Add a row</button>
-              {missingUsual > 0 && <button type="button" className="btn !min-h-9 !text-sm" onClick={() => addSpecs(usualRows)}>Add the usual rows for {form.productType.trim()}</button>}
-              {missingFetched > 0 && <button type="button" className="btn !min-h-9 !text-sm" onClick={() => addSpecs(fetchedSpecs)}>Add {missingFetched} fetched {missingFetched === 1 ? 'spec' : 'specs'}</button>}
+              <div className="col-span-2">
+                <label htmlFor="f-category" className="field-label">Category</label>
+                <select {...fieldProps('category')} className="field" value={form.category} onChange={e => set('category', e.target.value)}>
+                  {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                </select>
+                {err('category')}
+              </div>
+          </EditorSection>
+          <EditorSection title="Compare details" initiallyOpen={false}>
+            <p className="text-sm text-muted-fg">Optional. These let visitors filter finds by tier and will line finds of the same type up side by side. The tier is your own judgement, not a price.</p>
+            <div className="grid sm:grid-cols-3 gap-3">
+              <div>
+                <label htmlFor="f-brand" className="field-label">Brand</label>
+                <input {...fieldProps('brand')} className="field" maxLength={60} placeholder="Logitech" value={form.brand} onChange={e => set('brand', e.target.value)} />
+                {err('brand')}
+              </div>
+              <div>
+                <label htmlFor="f-productType" className="field-label">Product type</label>
+                <input {...fieldProps('productType')} className="field" maxLength={40} list="product-types" placeholder="Mouse" value={form.productType} onChange={e => set('productType', e.target.value)} />
+                <datalist id="product-types">{Object.keys(SPEC_TEMPLATES).map(t => <option key={t} value={t} />)}</datalist>
+                {err('productType')}
+              </div>
+              <div>
+                <label htmlFor="f-tier" className="field-label">Tier</label>
+                <select {...fieldProps('tier')} className="field" value={form.tier} onChange={e => set('tier', e.target.value as Form['tier'])}>
+                  <option value="">Not set</option>
+                  {TIERS.map(t => <option key={t} value={t}>{TIER_LABELS[t]}</option>)}
+                </select>
+                {err('tier')}
+              </div>
             </div>
-            <p className="text-sm text-muted-fg mt-2">{form.specs.length} of {MAX_SPECS} rows</p>
-            {err('specs')}
-          </fieldset>
-          <h3 className="text-lg font-bold border-t border-line pt-4">Amazon destination</h3>
-          <div>
-            <label htmlFor="f-affiliateUrl" className="field-label">Amazon link</label>
-            <div className="relative">
-              <Link2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-fg" aria-hidden="true" />
-              <input {...fieldProps('affiliateUrl')} className="field !pl-9" inputMode="url" placeholder="https://www.amazon.in/dp/… or https://amzn.in/…"
-                value={form.affiliateUrl} onChange={e => set('affiliateUrl', e.target.value)} />
-            </div>
-            {linkOk === false && !errors.affiliateUrl && <p className="field-error">That doesn't look like an Amazon.com / Amazon.in link.</p>}
-            {err('affiliateUrl')}
-            <p className="text-sm text-muted-fg mt-1">Your configured Associates tag replaces any existing tag automatically. Short links are expanded before saving. Use the optional tag field below for another tracking ID from your own account.</p>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div><label htmlFor="f-affiliateTag" className="field-label">Your Associates tag override (optional)</label><input {...fieldProps('affiliateTag')} className="field" maxLength={64} value={form.affiliateTag} onChange={e => set('affiliateTag', e.target.value)} />{err('affiliateTag')}</div>
-            <div><label htmlFor="f-subId" className="field-label">Tracking sub-ID (optional)</label><input {...fieldProps('subId')} className="field" maxLength={64} value={form.subId} onChange={e => set('subId', e.target.value)} />{err('subId')}</div>
-          </div>
-          <p className="text-sm text-muted-fg">Leave the tag empty to use the configured store tag. Overrides apply to full Amazon URLs; short links retain their own tracking. Optional values accept letters, numbers, dots, dashes and underscores.</p>
-          <h3 className="text-lg font-bold border-t border-line pt-4">Display details</h3>
-          <p className="text-sm text-muted-fg">Ratings and review counts are owner supplied, not live Amazon data. They are retained for management and sorting, and not displayed as public ratings.</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <fieldset className="min-w-0" aria-describedby={errors.specs ? 'e-specs' : 'specs-hint'}>
+              <legend className="field-label">Specs to compare</legend>
+              <p id="specs-hint" className="text-sm text-muted-fg">One fact per row, with the same names across finds of one type (for example “Weight” and “99 g”). Rows without a value are not saved.</p>
+              {form.specs.length > 0 && (
+                <ul className="mt-3 space-y-2">
+                  {form.specs.map((s, i) => (
+                    <li key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2">
+                      <input className="field" aria-label={`Spec ${i + 1} name`} maxLength={SPEC_NAME_MAX} placeholder="Name" value={s.name} aria-invalid={errors.specs ? true : undefined} onChange={e => setSpec(i, { name: e.target.value })} />
+                      <input className="field" aria-label={`Spec ${i + 1} value`} maxLength={SPEC_VALUE_MAX} placeholder="Value" value={s.value} onChange={e => setSpec(i, { value: e.target.value })} />
+                      <button type="button" className="btn !px-3" aria-label={`Remove spec ${i + 1}${s.name ? `: ${s.name}` : ''}`} onClick={() => setForm(f => ({ ...f, specs: f.specs.filter((_, j) => j !== i) }))}><X className="w-4 h-4" aria-hidden="true" /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex flex-wrap gap-2 mt-3">
+                <button type="button" className="btn !min-h-9 !text-sm" disabled={form.specs.length >= MAX_SPECS} onClick={() => setForm(f => ({ ...f, specs: [...f.specs, { name: '', value: '' }] }))}><Plus className="w-4 h-4" aria-hidden="true" /> Add a row</button>
+                {missingUsual > 0 && <button type="button" className="btn !min-h-9 !text-sm" onClick={() => addSpecs(usualRows)}>Add the usual rows for {form.productType.trim()}</button>}
+                {missingFetched > 0 && <button type="button" className="btn !min-h-9 !text-sm" onClick={() => addSpecs(fetchedSpecs)}>Add {missingFetched} fetched {missingFetched === 1 ? 'spec' : 'specs'}</button>}
+              </div>
+              <p className="text-sm text-muted-fg mt-2">{form.specs.length} of {MAX_SPECS} rows</p>
+              {err('specs')}
+            </fieldset>
+          </EditorSection>
+          <EditorSection title="Amazon destination" initiallyOpen={false}>
             <div>
-              <label htmlFor="f-rating" className="field-label">Rating</label>
-              <input {...fieldProps('rating')} type="number" min={0} max={5} step={0.1} className="field" value={form.rating} onChange={e => set('rating', e.target.value)} />
-              {err('rating')}
+              <label htmlFor="f-affiliateUrl" className="field-label">Amazon link</label>
+              <div className="relative">
+                <Link2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-fg" aria-hidden="true" />
+                <input {...fieldProps('affiliateUrl')} className="field !pl-9" inputMode="url" placeholder="https://www.amazon.in/dp/… or https://amzn.in/…"
+                  value={form.affiliateUrl} onChange={e => set('affiliateUrl', e.target.value)} />
+              </div>
+              {linkOk === false && !errors.affiliateUrl && <p className="field-error">That doesn't look like an Amazon.com / Amazon.in link.</p>}
+              {err('affiliateUrl')}
+              <p className="text-sm text-muted-fg mt-1">Your configured Associates tag replaces any existing tag automatically. Short links are expanded before saving. Use the optional tag field below for another tracking ID from your own account.</p>
             </div>
-            <div>
-              <label htmlFor="f-reviewCount" className="field-label">Reviews</label>
-              <input {...fieldProps('reviewCount')} type="number" min={0} step={1} className="field" value={form.reviewCount} onChange={e => set('reviewCount', e.target.value)} />
-              {err('reviewCount')}
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div><label htmlFor="f-affiliateTag" className="field-label">Your Associates tag override (optional)</label><input {...fieldProps('affiliateTag')} className="field" maxLength={64} value={form.affiliateTag} onChange={e => set('affiliateTag', e.target.value)} />{err('affiliateTag')}</div>
+              <div><label htmlFor="f-subId" className="field-label">Tracking sub-ID (optional)</label><input {...fieldProps('subId')} className="field" maxLength={64} value={form.subId} onChange={e => set('subId', e.target.value)} />{err('subId')}</div>
             </div>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div>
-              <label htmlFor="f-badge" className="field-label">Badge (optional)</label>
-              <input {...fieldProps('badge')} className="field" maxLength={40} placeholder="Use a factual label" value={form.badge} onChange={e => set('badge', e.target.value)} />
-              {err('badge')}
+            <p className="text-sm text-muted-fg">Leave the tag empty to use the configured store tag. Overrides apply to full Amazon URLs; short links retain their own tracking. Optional values accept letters, numbers, dots, dashes and underscores.</p>
+          </EditorSection>
+          <EditorSection title="Display details" initiallyOpen={false}>
+            <p className="text-sm text-muted-fg">Ratings and review counts are owner supplied, not live Amazon data. They are retained for management and sorting, and not displayed as public ratings.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="f-rating" className="field-label">Rating</label>
+                <input {...fieldProps('rating')} type="number" min={0} max={5} step={0.1} className="field" value={form.rating} onChange={e => set('rating', e.target.value)} />
+                {err('rating')}
+              </div>
+              <div>
+                <label htmlFor="f-reviewCount" className="field-label">Reviews</label>
+                <input {...fieldProps('reviewCount')} type="number" min={0} step={1} className="field" value={form.reviewCount} onChange={e => set('reviewCount', e.target.value)} />
+                {err('reviewCount')}
+              </div>
             </div>
-            <div>
-              <label htmlFor="f-status" className="field-label">Status</label>
-              <select {...fieldProps('status')} className="field" value={form.status} onChange={e => set('status', e.target.value as Form['status'])}>
-                <option value="published" disabled={assistance !== null}>Published</option>
-                <option value="draft">Draft (hidden)</option>
-                <option value="archived">Archived</option>
-              </select>
-              {err('status')}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="f-badge" className="field-label">Badge (optional)</label>
+                <input {...fieldProps('badge')} className="field" maxLength={40} placeholder="Use a factual label" value={form.badge} onChange={e => set('badge', e.target.value)} />
+                {err('badge')}
+              </div>
+              <div>
+                <label htmlFor="f-sortOrder" className="field-label">Sort order</label>
+                <input {...fieldProps('sortOrder')} type="number" step={1} className="field" value={form.sortOrder} onChange={e => set('sortOrder', e.target.value)} />
+                {err('sortOrder')}
+              </div>
             </div>
-            <div>
-              <label htmlFor="f-sortOrder" className="field-label">Sort order</label>
-              <input {...fieldProps('sortOrder')} type="number" step={1} className="field" value={form.sortOrder} onChange={e => set('sortOrder', e.target.value)} />
-              {err('sortOrder')}
-            </div>
-          </div>
-          <label className="flex items-center gap-3 min-h-11 font-bold text-sm cursor-pointer">
-            <input type="checkbox" className="w-5 h-5 accent-[var(--primary)]" checked={form.featured} onChange={e => set('featured', e.target.checked)} />
-            Feature in the curiosity board and catalog
-          </label>
-          {product && <ProductIdForArticles id={product.id} />}
+            <label className="flex items-center gap-3 min-h-11 font-bold text-sm cursor-pointer">
+              <input type="checkbox" className="w-5 h-5 accent-[var(--primary)]" checked={form.featured} onChange={e => set('featured', e.target.checked)} />
+              Feature in the curiosity board and catalog
+            </label>
+            {product && <ProductIdForArticles id={product.id} />}
+          </EditorSection>
           {errors._ && <p role="alert" className="field-error">{errors._}</p>}
           {assistance && <div className="space-y-2">
             <p className="text-sm text-muted-fg">This assisted product will be saved as a draft. Open the saved draft to review and publish it.</p>
@@ -396,9 +398,18 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
               I wrote this content or have permission to reuse it, and may use the selected image on this affiliate website.
             </label>{err('contentAuthorized')}
           </div>}
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
-            <button type="button" className="btn" disabled={saving || uploadRef.current} onClick={requestClose}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={saving || (upload !== null && upload.pct >= 0)}>
+          <div>
+            <label htmlFor="f-status" className="field-label">Status</label>
+            <select {...fieldProps('status')} className="field" value={form.status} onChange={e => set('status', e.target.value as Form['status'])}>
+              <option value="published" disabled={assistance !== null}>Published</option>
+              <option value="draft">Draft (hidden)</option>
+              <option value="archived">Archived</option>
+            </select>
+            {err('status')}
+          </div>
+          <div className="flex flex-wrap justify-end gap-3 pt-2">
+            <button type="button" className="btn !px-4" disabled={saving || uploadRef.current} onClick={requestClose}>Cancel</button>
+            <button type="submit" className="btn btn-primary !px-4" disabled={saving || (upload !== null && upload.pct >= 0)}>
               {saving ? 'Saving…' : assistance ? 'Save draft' : 'Save product'}
             </button>
           </div>
@@ -432,5 +443,21 @@ function ProductIdForArticles({ id }: { id: string }) {
       </div>
       <p className="text-sm text-muted-fg mt-1">List it under <code>products:</code> in an article to show this find as a card. See content/articles/README.md.</p>
     </div>
+  );
+}
+
+/** Native disclosures keep unsaved fields mounted, including file selections. */
+function EditorSection({ title, initiallyOpen, children }: {
+  title: string; initiallyOpen: boolean; children: ReactNode;
+}) {
+  const [expanded] = useState(() => initiallyOpen || window.matchMedia('(min-width: 768px)').matches);
+  return (
+    <details open={expanded} className="editor-section group min-w-0 border-b border-line pb-2">
+      <summary className="flex min-h-11 items-center justify-between gap-2 cursor-pointer list-none text-lg font-bold">
+        {title}
+        <ChevronDown aria-hidden="true" className="size-5 shrink-0 group-open:rotate-180" />
+      </summary>
+      <div className="min-w-0 space-y-4 pt-2 pb-3">{children}</div>
+    </details>
   );
 }

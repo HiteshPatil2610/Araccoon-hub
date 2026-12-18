@@ -119,7 +119,7 @@ export function Analytics() {
           )}
         </div>
         {!data && <p className="text-sm text-muted-fg">{loading ? 'Loading daily counts…' : 'Daily counts unavailable.'}</p>}
-        {data && <details className="mt-3"><summary className="cursor-pointer font-bold py-3">Daily counts as a table</summary><div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Daily counts"><table className="w-full text-sm"><caption className="text-left">Dates in {data.range.timezone}</caption><thead><tr><th scope="col">Date</th><th scope="col">Clicks</th><th scope="col">Recorded conversions</th></tr></thead><tbody>{data.byDay.map(d => <tr key={d.date}><th scope="row">{d.date}</th><td className="text-center">{d.clicks}</td><td className="text-center">{d.conversions}</td></tr>)}</tbody></table></div></details>}
+        {data && <details className="mt-3"><summary className="cursor-pointer font-bold py-3">Daily counts as a table</summary><div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Daily counts"><table className="report-table w-full text-sm"><caption className="text-left">Dates in {data.range.timezone}</caption><thead><tr><th scope="col">Date</th><th scope="col">Clicks</th><th scope="col" className="break-words">Conversions</th></tr></thead><tbody>{data.byDay.map(d => <tr key={d.date}><th scope="row" className="whitespace-nowrap">{d.date}</th><td className="text-center">{d.clicks}</td><td className="text-center">{d.conversions}</td></tr>)}</tbody></table></div></details>}
       </section>
 
       {data && (
@@ -131,15 +131,27 @@ export function Analytics() {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-2 gap-6 mt-6">
-        <section className="panel p-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Top products table">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+        <section className="panel p-4 min-w-0 @container" aria-label="Top products">
           <h2 className="text-[30px] mb-3">Top products</h2>
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-sm uppercase tracking-wider"><th className="py-1">Product</th><th className="text-right">Clicks</th><th className="text-right">Conv.</th><th className="text-right">Rate</th></tr></thead>
+          <ul className="@[28rem]:hidden divide-y divide-line text-sm">
+            {data?.topProducts.map(p => (
+              <li key={p.reportKey} className="py-3">
+                <p className="font-bold [overflow-wrap:anywhere]">{p.title}{!p.productId && ' (deleted)'}</p>
+                <dl className="grid grid-cols-[1fr_auto_1fr] gap-2 mt-2 tabular-nums">
+                  <div><dt className="text-xs text-muted-fg">Clicks</dt><dd>{p.clicks}</dd></div>
+                  <div><dt className="text-xs text-muted-fg">Conversions</dt><dd>{p.conversions}</dd></div>
+                  <div className="text-right"><dt className="text-xs text-muted-fg">Rate</dt><dd>{p.conversionRate}%</dd></div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden @[28rem]:table report-table w-full text-sm">
+            <thead><tr className="text-left text-sm uppercase tracking-wider"><th className="py-1">Product</th><th className="text-right">Clicks</th><th className="text-right" aria-label="Conversions">Conv.</th><th className="text-right">Rate</th></tr></thead>
             <tbody>
               {data?.topProducts.map(p => (
                 <tr key={p.reportKey} className="border-t border-line">
-                  <td className="py-2 pr-2 font-bold truncate max-w-[14rem]">{p.title}{!p.productId && <span className="text-muted-fg"> (deleted)</span>}</td>
+                  <td className="py-2 pr-2 font-bold [overflow-wrap:anywhere] max-w-[14rem]">{p.title}{!p.productId && <span className="text-muted-fg"> (deleted)</span>}</td>
                   <td className="text-right">{p.clicks}</td><td className="text-right">{p.conversions}</td><td className="text-right">{p.conversionRate}%</td>
                 </tr>
               ))}
@@ -173,16 +185,26 @@ export function Analytics() {
         </section>
       </div>
 
-      <section className="panel p-4 mt-6 overflow-x-auto" role="region" aria-label="Recent activity table" tabIndex={0}>
+      <section className="panel p-4 mt-6 min-w-0 @container" aria-label="Recent activity">
         <h2 className="text-[30px] mb-3">Recent activity — latest 50 recorded clicks</h2><p className="text-sm text-muted-fg mb-3">Across retained history, independent of the selected report period. Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
-        <table className="w-full text-sm min-w-[640px]">
+        <ul className="@[42rem]:hidden divide-y divide-line text-sm [overflow-wrap:anywhere]">
+          {data?.recentClicks.map(c => (
+            <li key={c.id} className="py-3">
+              <time dateTime={c.occurredAt} className="text-xs text-muted-fg">{new Date(c.occurredAt).toLocaleString()}</time>
+              <p className="font-bold my-1">{c.productTitle}</p>
+              <p>{c.device} · {c.country ?? '—'}</p>
+              <p className="text-muted-fg">From {c.utmSource ?? c.referrer}</p>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden @[42rem]:table report-table w-full text-sm">
           <thead><tr className="text-left text-sm uppercase tracking-wider"><th className="py-1">Time</th><th>Product</th><th>Device</th><th>Country</th><th>From</th></tr></thead>
           <tbody>
             {data?.recentClicks.map(c => (
               <tr key={c.id} className="border-t border-line">
                 <td className="py-1.5 whitespace-nowrap">{new Date(c.occurredAt).toLocaleString()}</td>
-                <td className="font-bold truncate max-w-[16rem]">{c.productTitle}</td>
-                <td>{c.device}</td><td>{c.country ?? '—'}</td><td className="truncate max-w-[10rem]">{c.utmSource ?? c.referrer}</td>
+                <td className="font-bold [overflow-wrap:anywhere] max-w-[16rem]">{c.productTitle}</td>
+                <td>{c.device}</td><td>{c.country ?? '—'}</td><td className="[overflow-wrap:anywhere] max-w-[10rem]">{c.utmSource ?? c.referrer}</td>
               </tr>
             ))}
           </tbody>

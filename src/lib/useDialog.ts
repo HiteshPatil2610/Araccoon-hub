@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 // Shared behavior for the existing dialog shells, including background isolation.
 export function useDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !ref.current) return;
     const dialog: HTMLDivElement = ref.current;
     const previous = document.activeElement as HTMLElement | null;
@@ -22,7 +22,7 @@ export function useDialog(open: boolean, onClose: () => void) {
     }
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]'))
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, summary, [tabindex]'))
       .filter(el => !el.hasAttribute('disabled') && el.tabIndex >= 0 && el.getClientRects().length > 0);
     (dialog.querySelector<HTMLElement>('[data-initial-focus]') || focusable()[0] || dialog).focus();
     const handleKey = (event: KeyboardEvent) => {
