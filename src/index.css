@@ -129,9 +129,10 @@
 }
 
 @layer base {
-  /* Anchor jumps and keyboard focus stop below the fixed nav (WCAG 2.4.11). */
-  html { color-scheme: light; font-synthesis: none; scroll-padding-top: var(--nav-height); }
-  html.dark { color-scheme: dark; }
+  /* Anchor jumps and keyboard focus stop below the fixed nav (WCAG 2.4.11).
+     The site has its own theme switch; don't let browser Auto Dark recolor its light palette. */
+  html { color-scheme: only light; font-synthesis: none; scroll-padding-top: var(--nav-height); }
+  html.dark { color-scheme: only dark; }
   body {
     margin: 0;
     font-family: var(--font-sans);
