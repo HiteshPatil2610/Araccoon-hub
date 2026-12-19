@@ -52,23 +52,59 @@ async function assertTheme(page: Page, dark: boolean) {
   });
 }
 
-async function assertMatchingEnds(page: Page) {
-  const paths = page.locator('#hero-title path');
-  const touch = await page.context().newCDPSession(page);
+const wordmark = '#hero-title path';
+const wordmarkHeight = (page: Page, i: number) => page.locator(wordmark).nth(i).evaluate(el => el.getBoundingClientRect().height);
+const pose = (page: Page) => page.locator(wordmark).evaluateAll(paths => paths.map(path => path.getAttribute('d')));
+const letters = (paths: (string | null)[]) => paths.filter((_, i) => i !== 4 && i !== 5);
+
+async function assertPhoneWordmark(page: Page) {
   const { width, height } = page.viewportSize()!;
-  async function stretch(index: number, x: number) {
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: width * x, y: height * .22 }] });
-    await page.waitForTimeout(950); // Let the damped letter reach its stop before lifting.
-    const bottom = await paths.nth(index).evaluate(el => el.getBoundingClientRect().bottom);
-    const opposite = await paths.nth(9 - index).evaluate(el => el.getBoundingClientRect().bottom);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    assert.ok(bottom > opposite + 10, 'The touched letter should extend independently');
-    return bottom;
+  assert.equal(await page.getByRole('button', { name: /^(Stretch|Follow)$/ }).count(), 0);
+  assert.equal(await page.locator('.stretch-hero').getAttribute('data-static'), 'true');
+  // The stacked phone layout keeps R and B equally extended and well past their resting height.
+  if (width < height) {
+    assert.ok(Math.abs(await wordmarkHeight(page, 0) - await wordmarkHeight(page, 9)) <= 1);
+    assert.ok(await wordmarkHeight(page, 0) > height * .24 * 233 / 370 + 8);
   }
-  const r = await stretch(0, .06);
-  const b = await stretch(9, .94);
+  const before = await pose(page);
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: width * .08, y: height * .23 }] });
+  await page.waitForFunction(eyes => [4, 5].every((i, k) =>
+    document.querySelectorAll('#hero-title path')[i]?.getAttribute('d') !== eyes[k]), before.slice(4, 6));
+  assert.deepEqual(letters(await pose(page)), letters(before));
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await touch.detach();
-  assert.ok(Math.abs(r - b) <= 1, `R and B should stop together at full extension (R ${r}, B ${b})`);
+  await page.waitForFunction(eyes => [4, 5].every((i, k) =>
+    document.querySelectorAll('#hero-title path')[i]?.getAttribute('d') === eyes[k]), before.slice(4, 6));
+  assert.deepEqual(await pose(page), before);
+}
+
+async function assertDesktopWordmark(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  const stretch = page.getByRole('button', { name: 'Stretch', exact: true });
+  const follow = page.getByRole('button', { name: 'Follow', exact: true });
+  await stretch.waitFor();
+  // With no pointer in the hero, Follow doesn't have an idle wave.
+  const rest = await pose(page);
+  await page.waitForTimeout(220);
+  assert.deepEqual(await pose(page), rest);
+  await page.mouse.move(width * .08, height * .3);
+  await page.waitForFunction(d => document.querySelector('#hero-title path')?.getAttribute('d') !== d, rest[0]);
+  await stretch.click();
+  await follow.waitFor();
+  await page.waitForFunction(rest => {
+    const paths = document.querySelectorAll('#hero-title path');
+    return paths[0]?.getAttribute('d') !== rest[0] && paths[9]?.getAttribute('d') !== rest[9];
+  }, rest);
+  const stretched = await pose(page);
+  await page.mouse.move(width * .08, height * .34);
+  await page.waitForFunction(eyes => [4, 5].every((i, k) =>
+    document.querySelectorAll('#hero-title path')[i]?.getAttribute('d') !== eyes[k]), stretched.slice(4, 6));
+  assert.deepEqual(letters(await pose(page)), letters(stretched));
+  await follow.click();
+  await stretch.waitFor();
+  await page.mouse.move(width * .9, height * .34);
+  await page.waitForFunction(d => document.querySelector('#hero-title path')?.getAttribute('d') !== d, stretched[0]);
 }
 
 async function assertFinishedHero(page: Page) {
@@ -92,7 +128,7 @@ test('responsive catalog and owner hub', async t => {
   const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
   t.after(() => browser.close());
 
-  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1024, 768], [1440, 900]] as const) {
+  for (const [width, height] of [[320, 568], [375, 812], [390, 844], [844, 390], [1024, 768], [1440, 900]] as const) {
     await t.test(`${width} × ${height}`, async sub => {
       // A failed edit must not leave later viewport cases with a hidden fixture.
       await ctx.db.query("UPDATE products SET status = 'published' WHERE id = $1", [product.body.id]);
@@ -116,7 +152,6 @@ test('responsive catalog and owner hub', async t => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.waitForFunction(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
         await assertFinishedHero(page);
-        await assertMatchingEnds(page);
         await page.emulateMedia({ reducedMotion: 'reduce' });
       } else {
         await page.locator('.cd-hero__blackout--lifted').waitFor({ state: 'attached' });
@@ -141,21 +176,8 @@ test('responsive catalog and owner hub', async t => {
       await assertFinishedHero(page);
       await page.reload();
       await assertFinishedHero(page);
-      if (width === 320) assert.equal(await button('Pause wordmark animation').count(), 0);
-      if (width === 390) await assertMatchingEnds(page);
-      if (width === 390 || width === 1440) {
-        await button('Pause wordmark animation').click();
-        await button('Resume wordmark animation').waitFor();
-        const pose = () => page.locator('#hero-title path').evaluateAll(paths => paths.map(path => path.getAttribute('d')));
-        const frozen = await pose();
-        await page.mouse.move(width * .8, height * .32);
-        await page.waitForTimeout(180);
-        assert.deepEqual(await pose(), frozen);
-        await page.reload();
-        await button('Resume wordmark animation').click();
-        const resumed = await pose();
-        await page.waitForFunction(before => [...document.querySelectorAll('#hero-title path')].some((path, i) => path.getAttribute('d') !== before[i]), resumed);
-      }
+      if (width < 1024) await assertPhoneWordmark(page);
+      if (width === 1440) await assertDesktopWordmark(page);
       await button('Browse the finds').click();
       await page.locator('.product-card__badge').waitFor();
       if (width === 1440) {

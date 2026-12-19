@@ -1,3 +1,4 @@
+.cd-nav .wordmark-mode-btn { width: auto; min-width: 5.1em; padding-inline: .75em; border-radius: 999px; font-size: .85rem; font-weight: 600; }
 .cd-nav.cd-nav--minimal { height: clamp(48px, 12dvh, var(--nav-height)); }
 .cd-nav--minimal .cd-nav__inner { display: flex; justify-content: space-between; padding-inline: max(3.5vw, 50vw - 105dvh); }
 .cd-nav--minimal .cd-nav__center { display: none; }

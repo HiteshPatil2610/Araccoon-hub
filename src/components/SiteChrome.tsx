@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Moon, Pause, Play, Sun, X } from 'lucide-react';
+import { Moon, Sun, X } from 'lucide-react';
 import { useTheme } from '../lib/theme';
 import { HERO_CUES, SectionLabel, useHeroEntrance, usePrefersReducedMotion } from './cine';
 import { useSiteText } from '../lib/siteText';
@@ -52,7 +52,7 @@ export function SectionLink({ section: id, className, children }: { section: str
  * Fixed nav. Sections marked data-nav-tone="dark" (the black hero) get a dark
  * nav with white type; everything else follows the page theme.
  */
-export function Navbar({ wavePaused, onToggleWave }: { wavePaused?: boolean; onToggleWave?: () => void }) {
+export function Navbar({ wordmarkStretched, onToggleWordmark }: { wordmarkStretched?: boolean; onToggleWordmark?: () => void }) {
   const introReady = useHeroEntrance();
   const reducedMotion = usePrefersReducedMotion();
   const [introDone, setIntroDone] = useState(false);
@@ -77,7 +77,6 @@ export function Navbar({ wavePaused, onToggleWave }: { wavePaused?: boolean; onT
   }, []);
 
   const minimal = section.onStorefront && overDark;
-  const waveLabel = wavePaused ? 'Resume wordmark animation' : 'Pause wordmark animation';
   return (
     <header className={`cd-nav ${minimal ? 'cd-nav--minimal' : ''} ${overDark ? 'cd-nav--over-dark' : ''} ${introEnabled ? 'cd-nav--intro' : ''} ${introEnabled && introReady ? 'cd-nav--intro-shown' : ''}`} style={{ '--nav-entry-delay': `${HERO_CUES.nav}ms` } as CSSProperties}
       onFocusCapture={() => setIntroDone(true)} onAnimationEnd={e => { if (e.animationName === 'hero-nav-arrive') setIntroDone(true); }} data-morph-root>
@@ -89,10 +88,9 @@ export function Navbar({ wavePaused, onToggleWave }: { wavePaused?: boolean; onT
         <div className="flex gap-2 justify-self-end items-center" data-morph="move">
           {!minimal && <SectionLink section="finds" className="hidden sm:inline-flex min-h-11 items-center font-semibold">Browse</SectionLink>}
           <StashNavButton showLabel />
-          {minimal && onToggleWave && !reducedMotion && (
-            <button type="button" className="icon-btn" onClick={onToggleWave} aria-controls="hero-title"
-              aria-label={waveLabel} title={waveLabel}>
-              {wavePaused ? <Play size={17} aria-hidden /> : <Pause size={17} aria-hidden />}
+          {minimal && onToggleWordmark && !reducedMotion && (
+            <button type="button" className="icon-btn wordmark-mode-btn" onClick={onToggleWordmark} aria-controls="hero-title">
+              {wordmarkStretched ? 'Follow' : 'Stretch'}
             </button>
           )}
           <button type="button" onClick={toggle} className="icon-btn" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
