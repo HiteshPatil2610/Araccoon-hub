@@ -20,9 +20,9 @@ export function SiteTextEditor() {
   const [saving, setSaving] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
 
-  const apply = (next: SiteTextState) => {
+  const apply = (next: SiteTextState, draft = next.values) => {
     setState(next);
-    setForm(next.values);
+    setForm(draft);
     replaceLive(next.values);
   };
 
@@ -39,7 +39,11 @@ export function SiteTextEditor() {
     setSaving(true);
     setErrors({});
     try {
-      apply(await api.updateSiteText(patch));
+      const next = await api.updateSiteText(patch);
+      // Resetting one field must not erase drafts in other fields.
+      const draft = { ...next.values };
+      for (const key of changed) if (form && !(key in patch)) draft[key] = form[key];
+      apply(next, draft);
       toast('success', message);
     } catch (e) {
       if (e instanceof HttpError && Object.keys(e.fields).length) {

@@ -34,12 +34,20 @@ export function Products() {
   const busyRef = useRef(false);
   const duplicating = useRef(new Set<string>());
 
+  const requestId = useRef(0);
+  const loading = useRef(false);
   const load = useCallback(async () => {
+    const id = ++requestId.current;
+    loading.current = true;
     setError('');
     try {
-      setProducts(await api.adminProducts());
+      const rows = await api.adminProducts();
+      if (id === requestId.current) setProducts(rows);
     } catch (e) {
+      if (id !== requestId.current) return;
       setError(e instanceof Error ? e.message : 'Could not load products.');
+    } finally {
+      if (id === requestId.current) loading.current = false;
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -48,12 +56,12 @@ export function Products() {
     const q = search.trim().toLowerCase();
     return (products ?? []).filter(p =>
       (tab === 'all' || p.status === tab) && (!onlyBroken || !p.linkHealthy) && (!onlyGone || p.listing.status === 'gone') &&
-      (!q || `${p.title} ${p.category} ${p.description}`.toLowerCase().includes(q)));
+      (!q || `${p.title} ${p.category} ${p.description} ${p.brand ?? ''} ${p.productType ?? ''}`.toLowerCase().includes(q)));
   }, [products, tab, search, onlyBroken, onlyGone]);
 
   const results = usePagination(visible, 50, JSON.stringify([tab, search, onlyBroken, onlyGone]));
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => { setSelected(new Set()); }, [tab, search, onlyBroken, onlyGone, results.page]);
+  useEffect(() => { setSelected(new Set()); }, [tab, search, onlyBroken, onlyGone, results.page, products]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: products?.length ?? 0 };
@@ -91,10 +99,9 @@ export function Products() {
   };
 
   const saved = (p: Product) => {
-    setProducts(list => {
-      const rest = (list ?? []).filter(x => x.id !== p.id);
-      return editing ? (list ?? []).map(x => (x.id === p.id ? p : x)) : [p, ...rest];
-    });
+    setProducts(list => editing ? (list ?? []).map(x => (x.id === p.id ? p : x)) : [p, ...(list ?? [])]);
+    // Supersede an older fetch, or ask the server for the new sort order.
+    if (loading.current || !products || (editing && (editing.sortOrder !== p.sortOrder || editing.featured !== p.featured))) void load();
     toast('success', editing ? 'Product saved.' : 'Product added.');
   };
 
@@ -119,6 +126,7 @@ export function Products() {
     try {
       const copy = await api.duplicateProduct(p.id);
       setProducts(list => [copy, ...(list ?? [])]);
+      if (loading.current || !products) void load();
       toast('success', 'Duplicated as a draft.');
     } catch (e) {
       toast('error', e instanceof Error ? e.message : 'Could not duplicate.');

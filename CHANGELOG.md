@@ -11,6 +11,8 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 
 ### Fixed
 
+- Owner Hub now detects conflicting product saves, keeps listing checks for unchanged links, preserves unrelated drafts during site text resets and uses the report calendar for manual conversions and CSV exports.
+
 - R and B now reach the same maximum depth on portrait phones while continuing to move independently.
 
 ### Changed

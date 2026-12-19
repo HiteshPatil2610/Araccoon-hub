@@ -71,7 +71,8 @@ export const manualConversionSchema = z.strictObject({
   amountCents: z.number().int().min(0).max(100_000_000).optional(),
   note: text(200).optional(),
   occurredAt: z.iso.datetime().optional(),
-});
+  reportDay: z.iso.date().refine(day => !day.startsWith('0000-')).optional(),
+}).refine(v => !(v.occurredAt && v.reportDay), 'Supply either a report date or a timestamp.');
 
 export const webhookConversionSchema = z.strictObject({
   eventId: z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/),
