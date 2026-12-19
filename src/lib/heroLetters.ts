@@ -1,12 +1,26 @@
+// The two O's are the brand logo's eyes (design/logo/spec.md), drawn with the hero's own strokes:
+// a flat lid at the O's rest middle, the socket shifting 2 : 4 toward the gaze, and a pupil at eye
+// level that follows it. The lid stays put while the letter stretches, so the eye opens wider.
+export const EYE = { lid: 116, shift: 68 / 6, pupil: 9, clearance: 3 };
+const fix = (n: number) => Math.round(n * 100) / 100;
+export function eye(h: number, gaze = 1) {
+  const g = Math.max(-1, Math.min(1, gaze)), p = EYE.pupil;
+  const x0 = fix(34 + g * EYE.shift), cx = fix(x0 + 16 + g * (16 - p - EYE.clearance)), cy = EYE.lid + p + EYE.clearance;
+  return `M0 50A50 50 0 0 1 100 50V${h - 50}a50 50 0 0 1 -100 0Z`
+    + `M${x0} ${EYE.lid}H${fix(x0 + 32)}V${h - 50}a16 16 0 0 1 -32 0Z`
+    + `M${fix(cx - p)} ${cy}a${p} ${p} 0 1 0 ${2 * p} 0a${p} ${p} 0 1 0 ${-2 * p} 0Z`;
+}
+// Gaze from a horizontal position across the wordmark (0–1): the eyes sit near .485.
+export const gazeAt = (x: number) => Math.max(-1, Math.min(1, (x - .485) / .25));
+
 // Freeze the top curves and crossbars at rest height. Only the lower strokes move.
-export function glyph(c: string, h: number, right = h) {
+export function glyph(c: string, h: number, right = h, gaze = 1) {
   const rest = 233;
   const m = rest * .51, b = h - 50, q = rest * .644;
   const arch = 'M0 50A50 50 0 0 1 100 50', base = `V${b}a50 50 0 0 1 -100 0`;
-  const inner = `M34 50a16 16 0 0 1 32 0V${b}a16 16 0 0 1 -32 0Z`;
   const bowl = (start: number, end: number) => `M34 ${start}H50Q66 ${start} 66 ${start+17}V${end-17}Q66 ${end} 50 ${end}H34Z`;
   switch (c) {
-    case 'O': return arch+base+'Z'+inner;
+    case 'O': return eye(h, gaze);
     case 'C': return arch+`V84H66V50a16 16 0 0 0 -32 0V${b}a16 16 0 0 0 32 0V${h-84}H100`+base+'Z';
     case 'U': return 'M0 0H34V'+b+'a16 16 0 0 0 32 0V0H100'+base+'Z';
     case 'H': return `M0 0H34V${m-17}H66V0H100V${right}H66V${m+17}H34V${h}H0Z`;
