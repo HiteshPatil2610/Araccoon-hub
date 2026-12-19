@@ -439,21 +439,6 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
 /* The silhouette is the black opening's own colour (#0A0A0A), so it only shows where the dot and disc pass behind it. */
 .cd-hero__figure > img { opacity: 0; filter: brightness(0) invert(.04); }
 .cd-hero__art--shown .cd-hero__figure > img { opacity: 1; filter: brightness(1) invert(0); transition: opacity 200ms linear var(--mascot-delay), filter var(--colour-fill) cubic-bezier(.45, 0, .55, 1) var(--colour-delay); }
-/* A second copy of the artwork, masked to the two eyes: lit from the first frame, gone once the face has its colour. */
-.cd-hero__eyes { position: absolute; inset: 0; filter: drop-shadow(0 0 .5em rgba(232, 146, 42, .55)); }
-.cd-hero__eyes img {
-  --eye-ry: 2.7%;
-  position: absolute; inset: 0; filter: brightness(1.15);
-  /* The fade-in lives on the image so it cannot hold back the wrapper's fade-out transition. */
-  animation: hero-eyes-in 400ms ease-out backwards;
-  -webkit-mask-image: radial-gradient(ellipse 4% var(--eye-ry) at 41.4% 27.6%, #000 70%, transparent), radial-gradient(ellipse 4% var(--eye-ry) at 58.3% 24.5%, #000 70%, transparent);
-  mask-image: radial-gradient(ellipse 4% var(--eye-ry) at 41.4% 27.6%, #000 70%, transparent), radial-gradient(ellipse 4% var(--eye-ry) at 58.3% 24.5%, #000 70%, transparent);
-}
-.cd-hero__art--shown .cd-hero__eyes { opacity: 0; visibility: hidden; transition: opacity 500ms linear var(--eyes-out-delay), visibility 0s linear calc(var(--eyes-out-delay) + 500ms); }
-.cd-hero__art--shown .cd-hero__eyes img { animation: hero-eyes-in 400ms ease-out backwards, hero-eyes-blink 140ms ease-in-out var(--blink-delay); }
-@keyframes hero-eyes-in { from { opacity: 0; } }
-@property --eye-ry { syntax: '<percentage>'; inherits: false; initial-value: 2.7%; }
-@keyframes hero-eyes-blink { 50% { --eye-ry: .3%; } }
 .cd-hero__foot { position: relative; z-index: 8; min-height: 190px; max-width: var(--page-max); margin: 0 auto; padding: 56px var(--page-gutter) 40px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 28px; pointer-events: none; }
 .cd-hero__foot > :first-child { max-width: min(480px, 22vw); }
 .cd-hero__foot > :last-child { gap: clamp(16px, 1.8vw, 36px); }
@@ -724,7 +709,7 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
   .btn:active:not(:disabled) { transform: none; }
   .poster-title__reveal, .character-stagger__letter, .cd-hero__disc-fill, .cd-hero__art { opacity: 1 !important; transform: none !important; }
   .cd-hero__figure > img { opacity: 1 !important; filter: none !important; }
-  .cd-hero__eyes, .cd-hero__blackout, .cd-hero__glow { display: none; }
+  .cd-hero__blackout, .cd-hero__glow { display: none; }
   .cd-hero__disc-fill { animation: none !important; }
   .poster-title__glyph { animation: none !important; }
   .cd-nav--intro::before,

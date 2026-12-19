@@ -7,6 +7,9 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 ### Added
 
 - New brand logo: two half-closed eyes made from the hero's tall O letters, looking right, on a crimson gradient tile. It appears in the header and owner hub (`BrandLogo`), as favicons (16, 32, 48) and as the Apple touch icon. Files are in `public/brand/`; the design, spec and generator are in `design/logo/` (`node design/logo/final.mjs`).
+- The hero eyes look up and down as well as sideways, and each eye now aims at the pointer itself (measured on screen), so they converge on it and stay level when it is level. While idle they drift up and down as the wave sweeps.
+- New hero entrance: only the OO eyes open the hero, round on screen and blinking once in the dark. Then RACC and N HUB slide in from both sides and squeeze the eyes into the tall OO while they turn to look right, before the dot, disc and mascot reveal. The mascot's own glowing-eyes layer is removed. Returning visitors and reduced motion still see the finished hero at once.
+- The hero wordmark's OO are now the logo's eyes: a flat lid at the O's rest middle, a pupil at eye level, and each socket shifting 2 : 4 toward the gaze. The eyes look right at rest and for reduced motion, follow the idle wave and the pointer, and open wider as the letters stretch.
 - `public/favicon.svg`, which the Organization structured data and the QA fixtures already linked to, so it no longer returns 404.
 
 ### Fixed
