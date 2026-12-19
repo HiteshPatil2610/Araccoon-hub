@@ -48,7 +48,10 @@ export async function checkListings(db: Db, transport: typeof fetch, limit = LIN
   for (const row of rows) {
     const status = await checkListing(row.affiliate_url, transport);
     // Guarded by the URL it was checked against: an edit made meanwhile keeps its fresh, unchecked state.
-    await db.query('UPDATE products SET link_status = $2, link_checked_at = now() WHERE id = $1 AND affiliate_url = $3', [row.id, status, row.affiliate_url]);
+    const { rowCount } = await db.query(
+      "UPDATE products SET link_status = $2, link_checked_at = now() WHERE id = $1 AND affiliate_url = $3 AND status = 'published'",
+      [row.id, status, row.affiliate_url]);
+    if (!rowCount) continue;
     result.checked++;
     result[status]++;
   }

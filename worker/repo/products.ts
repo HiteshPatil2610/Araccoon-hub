@@ -109,15 +109,25 @@ export async function insertProduct(db: Db, input: ProductInput): Promise<Row> {
   return rows[0]!;
 }
 
-export async function updateProduct(db: Db, id: string, patch: Partial<ProductInput>): Promise<Row | undefined> {
+// The owner API exposes millisecond timestamps. Advance the version even for
+// two writes in the same millisecond, including bulk publish/archive.
+export const nextProductVersion = "greatest(now(), updated_at + interval '1 millisecond')";
+
+export async function updateProduct(db: Db, id: string, patch: Partial<ProductInput>, version: Date): Promise<Row | undefined> {
   const keys = (Object.keys(patch) as (keyof ProductInput)[]).filter(k => patch[k] !== undefined);
   if (!keys.length) return getProduct(db, id);
   const sets = keys.map((k, i) => `${COLUMNS[k]} = $${i + 2}`);
-  // A changed destination has not been checked yet; the old result must not carry over.
-  if (keys.includes('affiliateUrl')) sets.push('link_status = NULL', 'link_checked_at = NULL');
+  // Full form saves include the URL even when only the title changed.
+  const url = keys.indexOf('affiliateUrl');
+  if (url >= 0) {
+    for (const col of ['link_status', 'link_checked_at']) {
+      sets.push(`${col} = CASE WHEN affiliate_url = $${url + 2} THEN ${col} ELSE NULL END`);
+    }
+  }
   const { rows } = await db.query<Row>(
-    `UPDATE products SET ${sets.join(', ')}, updated_at = now() WHERE id = $1 RETURNING *`,
-    [id, ...keys.map(k => param(k, patch[k]))]
+    `UPDATE products SET ${sets.join(', ')}, updated_at = ${nextProductVersion}
+     WHERE id = $1 AND date_trunc('milliseconds', updated_at) = $${keys.length + 2}::timestamptz RETURNING *`,
+    [id, ...keys.map(k => param(k, patch[k])), version]
   );
   return rows[0];
 }

@@ -15,15 +15,16 @@ adminAnalyticsRoutes.use('*', requireOwner());
 const ownerKey = (c: Ctx) => c.get('session')!.ownerId;
 const rangeQuery = z.object({ days: z.coerce.number().int().min(1).max(730).default(30) });
 
-/** The last `days` local dates (oldest first) in the reporting timezone. */
-function dayKeys(timeZone: string, days: number): string[] {
-  const keys: string[] = [];
-  for (let back = 0; keys.length < days; back += 12) {
-    const key = reportDate(timeZone, new Date(Date.now() - back * 3600_000));
-    if (!keys.includes(key)) keys.push(key);
-  }
-  return keys.reverse();
+// Treat the local date as a calendar label. Convert only the range boundaries
+// to actual instants in Postgres, including 23- and 25-hour days.
+function dayKeys(timeZone: string, days: number, through = reportDate(timeZone)): string[] {
+  const today = Date.parse(through + 'T00:00:00Z');
+  return Array.from({ length: days }, (_, i) =>
+    new Date(today - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10));
 }
+
+const inRange = `occurred_at >= ($2::date::timestamp AT TIME ZONE $1::text)
+             AND occurred_at < (($3::date + 1)::timestamp AT TIME ZONE $1::text)`;
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : 0);
 
@@ -36,8 +37,6 @@ adminAnalyticsRoutes.get('/', async (c) => {
   const keys = dayKeys(tz, days);
   const from = keys[0]!;
   const to = keys[keys.length - 1]!;
-  // Range = local dates [from, to]; previous period = the same length before it.
-  const inRange = `occurred_at >= ($2::text::date - 1)::timestamptz AND to_char(occurred_at AT TIME ZONE $1::text, 'YYYY-MM-DD') BETWEEN $2::text AND $3::text`;
   const params = [tz, from, to];
 
   const [totals, prev, byDayClicks, byDayConv, top, breakdown, recent] = await Promise.all([
@@ -47,9 +46,8 @@ adminAnalyticsRoutes.get('/', async (c) => {
               (SELECT count(*) FROM conversions WHERE ${inRange}) AS conversions`, params),
     db.query<{ n: string }>(
       `SELECT count(*) AS n FROM clicks WHERE NOT is_owner
-         AND occurred_at >= ($2::text::date - $3::int - 1)::timestamptz
-         AND to_char(occurred_at AT TIME ZONE $1::text, 'YYYY-MM-DD')
-             BETWEEN to_char($2::text::date - $3::int, 'YYYY-MM-DD') AND to_char($2::text::date - 1, 'YYYY-MM-DD')`,
+         AND occurred_at >= (($2::date - $3::int)::timestamp AT TIME ZONE $1::text)
+         AND occurred_at < ($2::date::timestamp AT TIME ZONE $1::text)`,
       [tz, from, days]),
     db.query<{ d: string; n: string }>(
       `SELECT to_char(occurred_at AT TIME ZONE $1::text, 'YYYY-MM-DD') AS d, count(*) AS n FROM clicks
@@ -128,10 +126,14 @@ const toClickRecord = (r: RecentRow): ClickRecord => ({
 const EXPORT_MAX_ROWS = 50_000;
 adminAnalyticsRoutes.get('/export', async (c) => {
   await limit(c, 'owner-export', ownerKey(c), 10, 60);
-  const { days } = rangeQuery.parse(c.req.query());
+  // Pin the last day to the report on screen if midnight passed since it loaded.
+  const { days, through } = rangeQuery.extend({ through: z.iso.date().optional() }).parse(c.req.query());
+  if (through && Date.parse(through) - (days - 1) * 86_400_000 < Date.parse('0001-01-01')) fail(400, 'Invalid report range.');
+  const tz = c.get('deps').config.reportTimezone;
+  const keys = dayKeys(tz, days, through);
   const { rows } = await c.get('db').query<RecentRow>(
-    `SELECT * FROM clicks WHERE NOT is_owner AND occurred_at >= now() - make_interval(days => $1)
-      ORDER BY occurred_at DESC LIMIT $2`, [days, EXPORT_MAX_ROWS + 1]
+    `SELECT * FROM clicks WHERE NOT is_owner AND ${inRange}
+      ORDER BY occurred_at DESC, id DESC LIMIT $4`, [tz, keys[0], keys.at(-1), EXPORT_MAX_ROWS + 1]
   );
   const truncated = rows.length > EXPORT_MAX_ROWS;
   const header = ['Click ID', 'Time (UTC)', 'Product', 'Category', 'Device', 'Country', 'Referrer', 'UTM source', 'UTM medium', 'UTM campaign'];
@@ -141,7 +143,7 @@ adminAnalyticsRoutes.get('/export', async (c) => {
   ]);
   await audit(c, 'analytics.export', 'success', `${days}d:${lines.length}`);
   c.header('Content-Type', 'text/csv; charset=utf-8');
-  c.header('Content-Disposition', `attachment; filename="araccoon_clicks_${days}d_${new Date().toISOString().slice(0, 10)}.csv"`);
+  c.header('Content-Disposition', `attachment; filename="araccoon_clicks_${days}d_${keys.at(-1)}.csv"`);
   c.header('X-Export-Rows', String(lines.length));
   if (truncated) c.header('X-Export-Truncated', 'true');
   return c.body(`﻿${serializeCsv([header, ...lines])}`);
@@ -169,8 +171,9 @@ adminAnalyticsRoutes.post('/conversions', async (c) => {
   }
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO conversions (product_id, product_title, click_id, occurred_at, source, amount_cents, note)
-     VALUES ($1, $2, $3, coalesce($4::timestamptz, now()), 'manual', $5, $6) RETURNING id`,
-    [products[0].id, products[0].title, input.clickId ?? null, input.occurredAt ?? null, input.amountCents ?? null, input.note ?? null]
+     VALUES ($1, $2, $3, coalesce($4::timestamptz, (($7::date + time '12:00') AT TIME ZONE $8::text), now()), 'manual', $5, $6) RETURNING id`,
+    [products[0].id, products[0].title, input.clickId ?? null, input.occurredAt ?? null, input.amountCents ?? null, input.note ?? null,
+      input.reportDay ?? null, c.get('deps').config.reportTimezone]
   );
   await audit(c, 'conversion.manual', 'success', rows[0]!.id);
   return c.json({ id: rows[0]!.id }, 201);

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { ApiError, body, fail, limit, type AppEnv, type Ctx } from '../app';
 import { requireOwner } from '../auth/sessions';
 import { audit } from '../lib/audit';
-import { countImageRefs, getProduct, insertProduct, listProducts, toProduct, updateProduct } from '../repo/products';
+import { countImageRefs, getProduct, insertProduct, listProducts, nextProductVersion, toProduct, updateProduct } from '../repo/products';
 import { bulkActionSchema, productInputSchema, productPatchSchema, type ProductPatch } from '../../shared/schemas';
 import { prepareAffiliateLink } from '../lib/affiliateLinks';
 import { checkListings } from '../lib/linkCheck';
@@ -81,15 +81,21 @@ adminProductRoutes.post('/', async (c) => {
   return c.json(toProduct(row, c.get('deps').config.allowedHosts), 201);
 });
 
+const editSchema = productPatchSchema.extend({ expectedUpdatedAt: z.iso.datetime().optional() });
+
 adminProductRoutes.patch('/:id', async (c) => {
   await limit(c, 'owner-write', ownerKey(c), 60, 60);
   const before = await getProduct(c.get('db'), c.req.param('id'));
   if (!before) fail(404, 'Product not found.');
-  const patch = await checkProduct(c, await body(c, productPatchSchema), before);
-  const row = await updateProduct(c.get('db'), before.id, patch);
-  if (before.image_public_id && before.image_public_id !== row!.image_public_id) await releaseImage(c, before.image_public_id);
+  const { expectedUpdatedAt, ...input } = await body(c, editSchema);
+  const conflict = 'This product changed since you opened it. Copy your edits, then close the editor, reload Products and reopen it.';
+  if (expectedUpdatedAt && Date.parse(expectedUpdatedAt) !== before.updated_at.getTime()) fail(409, conflict);
+  const patch = await checkProduct(c, input, before);
+  const row = await updateProduct(c.get('db'), before.id, patch, before.updated_at);
+  if (!row) fail(409, conflict);
+  if (before.image_public_id && before.image_public_id !== row.image_public_id) await releaseImage(c, before.image_public_id);
   await audit(c, 'product.update', 'success', before.id);
-  return c.json(toProduct(row!, c.get('deps').config.allowedHosts));
+  return c.json(toProduct(row, c.get('deps').config.allowedHosts));
 });
 
 // Runs one batch of the listing check now (the daily job does the same); a few runs cover a small catalog.
@@ -136,13 +142,13 @@ adminProductRoutes.post('/bulk', async (c) => {
       'DELETE FROM products WHERE id = ANY($1) RETURNING image_public_id', [ids]
     );
     affected = rows.length;
-    for (const r of rows) await releaseImage(c, r.image_public_id);
+    for (const id of new Set(rows.map(row => row.image_public_id))) await releaseImage(c, id);
   } else {
     const set = {
       publish: "status = 'published'", draft: "status = 'draft'", archive: "status = 'archived'",
       feature: 'featured = true', unfeature: 'featured = false',
     }[action];
-    affected = (await db.query(`UPDATE products SET ${set}, updated_at = now() WHERE id = ANY($1)`, [ids])).rowCount;
+    affected = (await db.query(`UPDATE products SET ${set}, updated_at = ${nextProductVersion} WHERE id = ANY($1)`, [ids])).rowCount;
   }
   await audit(c, `product.bulk_${action}`, 'success', `${affected} product(s)`);
   return c.json({ affected });

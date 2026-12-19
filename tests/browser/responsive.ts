@@ -274,6 +274,19 @@ test('responsive catalog and owner hub', async t => {
       await button('Dismiss').click();
       await button('Dismiss').waitFor({ state: 'hidden' });
       await button('Live 1').waitFor();
+      if (width === 1440) {
+        await button('Live 1').click();
+        await edit.click();
+        await status.selectOption('draft');
+        const other = await owner.patch('/api/admin/products/' + product.body.id, { featured: true });
+        assert.equal(other.status, 200);
+        await button('Save product').click();
+        await dialog.getByText(/This product changed since/).waitFor();
+        assert.equal(await status.inputValue(), 'draft');
+        await button('Cancel').click();
+        await button('Discard changes').click();
+        await dialog.waitFor({ state: 'hidden' });
+      }
       await navigate('Collections');
       await button('New collection').click();
       await dialog.getByLabel('Add a find').fill('Concrete');
@@ -288,8 +301,29 @@ test('responsive catalog and owner hub', async t => {
         await page.getByRole('region', { name, exact: true }).getByText(title, { exact: true }).filter({ visible: true }).waitFor();
       }
       await fits(page);
+      if (width === 1440) {
+        await button('Record conversion').click();
+        await dialog.locator('#c-a').fill('1.999');
+        await button('Save conversion').click();
+        await dialog.getByText(/up to two decimal places/).waitFor();
+        await dialog.locator('#c-a').fill('0.25');
+        await button('Save conversion').click();
+        await dialog.waitFor({ state: 'hidden' });
+        await page.getByText(/commission 0\.25/).waitFor();
+      }
       await navigate('Site text');
       await button('Save changes').waitFor();
+      if (width === 1440) {
+        await page.locator('#st-heroBlurb').fill('A temporary test introduction');
+        await button('Save changes').click();
+        await button('Reset to default').waitFor();
+        const footer = page.locator('#st-footerIdea');
+        await footer.fill('An unsaved footer');
+        await button('Reset to default').click();
+        await button('Reset to default').waitFor({ state: 'hidden' });
+        assert.equal(await footer.inputValue(), 'An unsaved footer');
+        await button('Discard').click();
+      }
       await fits(page);
       await navigate('Activity');
       await page.getByRole('main').getByRole('listitem').first().waitFor();

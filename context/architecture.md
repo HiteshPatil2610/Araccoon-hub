@@ -8,6 +8,8 @@ Display groups are derived in src/lib/discovery.ts. Existing stored categories, 
 
 ## Runtime
 
+The Owner Hub sends the product's updatedAt as expectedUpdatedAt on edit. The Worker checks that version and guards the database update against changes during validation. Product edits and bulk mutations advance the timestamp by at least one millisecond. A conflict returns 409 and leaves the draft in the editor. Listing checks do not change the edit version.
+
 - React 19, React Router, Vite 8, Tailwind 4; Bebas Neue and Archivo are bundled locally via @fontsource.
 - Cloudflare Worker serves static assets and the Hono API, and renders the public pages (see below). PostgreSQL is reached through Hyperdrive. The owner bundle and Recharts load on owner routes.
 - `src/lib/api.ts` is the HTTP boundary; shared types and Zod schemas live in `shared/`. The server remains authoritative for validation and authorization.
@@ -97,7 +99,7 @@ Migration 11 saves the original product ID as the foreign key is cleared on dele
 
 Reports support 7/30/90-day UI selections backed by server queries, calendar dates in the configured timezone, previous-period comparisons, recorded conversion events and daily anonymous identities. `generatedAt` is report construction time. The response now includes the existing configured `retentionDays`; it adds no new data collection.
 
-The recent table is the latest 50 retained clicks across history, independent of report selection. Conversion management loads the latest 200 records. The existing CSV endpoint exports a **rolling** selected number of days, up to 50,000 rows, with ISO/UTC timestamps and spreadsheet formula protection. This differs from the calendar-date report boundary and is labelled explicitly. No full-period recent-table search or new reporting API was invented.
+The recent table is the latest 50 retained clicks across history, independent of report selection. Conversion management loads the latest 200 records. The dashboard and CSV use the reporting timezone from local midnight through the start of the next day, excluding that end boundary. The client passes the report's final date as through to keep exports consistent across midnight. CSV keeps UTC timestamps, spreadsheet formula protection and the 50,000-row cap. Manual conversions accept either a reportDay at local noon in the configured timezone or an explicit occurredAt timestamp. Omitting both records the current instant.
 
 ## Verification tooling
 
