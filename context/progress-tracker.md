@@ -1,10 +1,22 @@
 # Progress tracker
 
+**19 Dec 2026 — chain-reaction phone preview (local only).** Switch the last two eyes: the B impact produces ><, and the final R produces XX. Each impact now compresses and displaces the landed characters in a short travelling wave across both sides of the OO. Spacing tracks the actual compressed glyph widths, and the wordmark returns to its original geometry before the phone stretch. Typecheck, 142 unit tests and a production build passed. No production changes.
+
+**19 Dec 2026 — letter-by-letter phone preview (local only).** Keep the existing Curious-to-Blink opening, then alternate eight arrivals from the right and left. Each impact sends a short ripple through the row and holds a different approved expression. The final Squeeze opens into the signature OO before the original disc reveal and static phone stretch. Typecheck, 141 unit tests and production build passed. Captured at 390 × 844; checked narrower, landscape and reduced-motion layouts and touch gaze. Not deployed; no physical device tested.
+
+**19 Dec 2026 — expression-set phone preview (local only).** Test the approved Curious, Blink and Squeeze artwork in the existing eyes-first reveal before the wordmark becomes the signature OO. The temporary poses end before the static phone stretch; touch gaze and reduced motion stay unchanged. Verified a production build, 141 unit tests, a 390 × 844 Chromium recording with all three poses and touch gaze, plus 320 × 568, 844 × 390 and reduced-motion checks. Not deployed; no physical device tested.
+
 ## Current phase (3 November 2026)
 
 Feature-complete for the public (source-available) release; preparing first production deployment.
 
 ### Latest changes
+
+19 Dec 2026 — Reworked the first-visit raccoon peek. The eyes open from black with staggered almond-shaped lids. All the letters enter from beyond the frame; the outer letters catch their neighbours first, passing the push through the rows and into the eyes. Eye width follows the adjacent letter edge under pressure, and the original gap before HUB opens as the wordmark settles. The final wordmark, phone Stretch and desktop Follow/Stretch are unchanged. Unit checks cover first-frame visibility, outside-in packing, edge contact, and layout-safe stops. Chromium checks cover visible contact and the smooth phone stretch. Updated the design filmstrip and recorded the opening at 390 × 844. No physical-phone or production deployment.
+
+19 Dec 2026 — Refined the existing eyes-first intro after visual feedback. Wider curved eyes glance sideways, blink into a slim lid and give a tiny recoil. The lettering accelerates and eases instead of rushing at the start, the phone stretch stays within its original safe stops, and the crimson disc has one brief spring. The final layout, eye tracking, desktop Stretch/Follow and the reduced-motion path are unchanged. Typecheck, production build, 218 unit/integration tests and Chromium checks across six viewport sizes were run against disposable fixtures. Recorded the opening at 390 × 844. No physical-phone or production rollout verification.
+
+19 Dec 2026 — Tuned the existing eyes-first opening without replacing it. Live Chromium at 390 × 844 reproduced an abrupt jump from the restored letter shape to full phone stretch before the lights lifted. The existing blink, letter squeeze, crimson dot, and mascot now play in a tighter sequence; a 360 ms handoff eases the phone wordmark into the same full stretch. Desktop Follow/Stretch, gaze tracking, repeat-visit behavior and reduced motion remain in place. Typecheck, production build, 217 unit/integration tests, and Chromium checks across six viewports passed with the built client and disposable PostgreSQL. Recorded the updated phone opening. Physical phone and production rollout were not verified.
 
 19 Dec 2026 — Simplified the hero wordmark: phones, including landscape touch layouts, stay fully stretched after the intro; desktop Follow defaults on and Stretch extends the letters to their layout-safe limits. The OO gaze tracks independently in both modes. Removed the idle letter wave; mobile touch only redraws the eyes once the wordmark is laid out, and motion frames stop at rest or offscreen. Verified typecheck, production build, 216 tests against disposable PostgreSQL, and Chromium browser coverage at 320, 375, 390, 844, 1024 and 1440 px with the built client and test API. The dev Worker could not start because this runner blocks interface discovery; real phones and production are unverified.
 

@@ -39,7 +39,7 @@
 /* The OO eyes open the entrance in the dark (StretchHero draws the squeeze), so the letters stay light until the lights lift. */
 .stretch-hero[data-entry="waiting"] .wordmark { fill: #fffdf8; }
 @media (prefers-reduced-motion: no-preference) {
-  .stretch-hero[data-entry="playing"] .wordmark { animation: wordmark-ink 900ms cubic-bezier(.45, 0, .55, 1) var(--lights-delay) backwards; }
+  .stretch-hero[data-entry="playing"] .wordmark { animation: wordmark-ink var(--lights-fade) cubic-bezier(.45, 0, .55, 1) var(--lights-delay) backwards; }
   .stretch-hero[data-entry="playing"] :is(p,button) { animation: wordmark-enter .35s var(--cta-delay) backwards; }
   @keyframes wordmark-ink { from { fill: #fffdf8; } }
   @keyframes wordmark-enter { from { opacity: 0; } to { opacity: 1; } }
