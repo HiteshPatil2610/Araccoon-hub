@@ -24,22 +24,32 @@ export function eye(h: number, gaze = 1, gazeY = 0) {
     + `M${x0} ${lid}H${fix(x0 + 32)}V${fix(arc)}a16 16 0 0 1 -32 0Z`
     + `M${fix(cx - p)} ${fix(cy)}a${p} ${p} 0 1 0 ${2 * p} 0a${p} ${p} 0 1 0 ${-2 * p} 0Z`;
 }
-/** One eye during the hero entrance, in its own box (x 0…w, y 0…h). `s` runs 0 → 1 as the letters squeeze it:
-    at 0 it is a circle on screen (sx, sy are the wordmark's px-per-unit, so units are corrected for its stretch),
-    at 1 it is exactly `eye(233, gaze)`. `blink` 0…1 drops the lid over the window. */
-export function introEye({ s, sx, sy, gaze, blink = 0, start = 130 }: { s: number; sx: number; sy: number; gaze: number; blink?: number; start?: number }) {
+/** An almond shape at the opening, then the exact wordmark O at full compression. */
+export function introEye({ s, sx, sy, gaze, blink = 0, start = 152 }: {
+  s: number; sx: number; sy: number; gaze: number; blink?: number; start?: number;
+}) {
+  if (s >= 1) return { d: eye(233, gaze), w: 100, h: 233 };
   const lerp = (a: number, b: number) => a + (b - a) * s, k = sx / sy;
-  const w0 = start, h0 = Math.min(233, start * k), w = lerp(w0, 100), h = lerp(h0, 233);
-  const rx = w / 2, ry = lerp(h0 / 2, 50);
-  const wallX = lerp(34 * w0 / 100, 34), wallY = lerp(34 * w0 / 100 * k, 34);
+  const blinkAmount = unit(Math.max(0, blink));
+  const w0 = start, h0 = Math.min(233, start * .72 * k) * (1 - .9 * blinkAmount);
+  const w = lerp(w0, 100), h = lerp(h0, 233);
+  const ry = lerp(h0 / 2, 50);
+  const wallX = lerp(.22 * w0, 34), wallY = lerp(.22 * h0, 34);
   const cw = w - 2 * wallX, crx = cw / 2, cry = ry - wallY;
-  const lid0 = lerp(h0 / 2, EYE.lid), bottom = h - ry, winBottom = bottom + cry;
-  const lid = lid0 + Math.max(0, Math.min(1, blink)) * (winBottom - lid0);
-  const g = Math.max(-1, Math.min(1, gaze)), x0 = wallX + g * (2 * wallX) / 6, mid = x0 + crx;
-  const prx = lerp(EYE.pupil * w0 / 100, EYE.pupil), pry = lerp(EYE.pupil * w0 / 100 * k, EYE.pupil);
-  const cx = mid + g * (crx - prx - EYE.clearance), cy = lid0 + pry + EYE.clearance;
+  const lid0 = lerp(.34 * h0, EYE.lid), bottom = h - ry, winBottom = bottom + cry;
+  const lid = lid0 + blinkAmount * (winBottom - lid0);
+  const g = unit(gaze), x0 = wallX + g * (2 * wallX) / 6, mid = x0 + crx;
+  const prx = lerp(.12 * w0, EYE.pupil), pry = lerp(.135 * h0, EYE.pupil);
+  const cx = mid + g * Math.max(0, crx - prx - EYE.clearance);
+  const cy = lid0 + pry + lerp(Math.min(EYE.clearance, h0 * .033), EYE.clearance);
   const f = fix;
-  let d = `M0 ${f(ry)}A${f(rx)} ${f(ry)} 0 0 1 ${f(w)} ${f(ry)}V${f(bottom)}A${f(rx)} ${f(ry)} 0 0 1 0 ${f(bottom)}Z`;
+  // Sharper side corners distinguish the opening eyes from rounded badges. These
+  // control points converge to the wordmark O's semicircular caps during the squeeze.
+  const cornerX = lerp(.115 * w, 0), shoulder = lerp(.30 * w, .22386 * w), cornerY = ry * lerp(.25, .44772);
+  let d = `M0 ${f(ry)}C${f(cornerX)} ${f(cornerY)} ${f(shoulder)} 0 ${f(w / 2)} 0`
+    + `S${f(w - cornerX)} ${f(cornerY)} ${f(w)} ${f(ry)}V${f(bottom)}`
+    + `C${f(w - cornerX)} ${f(h - cornerY)} ${f(w - shoulder)} ${f(h)} ${f(w / 2)} ${f(h)}`
+    + `S${f(cornerX)} ${f(h - cornerY)} 0 ${f(bottom)}Z`;
   // The window is the counter below the lid; once the lid passes into the bottom curve it is cut by a chord.
   if (lid <= bottom) d += `M${f(x0)} ${f(lid)}H${f(x0 + cw)}V${f(bottom)}A${f(crx)} ${f(cry)} 0 0 1 ${f(x0)} ${f(bottom)}Z`;
   else if (lid < winBottom - .3) {
@@ -52,25 +62,75 @@ export function introEye({ s, sx, sy, gaze, blink = 0, start = 130 }: { s: numbe
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const easeOut = (v: number) => 1 - (1 - v) ** 3;
+const smoothStep = (v: number) => v * v * (3 - 2 * v);
 export const INTRO_END = HERO_CUES.squeeze + HERO_CUES.squeezeLength;
 
-/** Every letter at `t` ms into the entrance: path data and its offset in wordmark units. Only the OO eyes are
-    on stage at first (round, blinking once); the other letters slide in from both sides, and the nearest ones
-    squeeze the eyes into the tall OO while they turn to look right. At INTRO_END the wordmark is at rest. */
+/** After the squeeze, land the phone letters at their safe heights without a visible snap. */
+export function introStretchHeights(t: number, limits: readonly number[]) {
+  const p = clamp01((t - INTRO_END) / HERO_CUES.phoneSettle);
+  // Smoothstep is flat at either end, so the slide and the later stationary pose join cleanly.
+  const settle = smoothStep(p);
+  return limits.map(cap => 233 + (cap - 233) * settle);
+}
+
+
+const OPEN_WIDTH = 152;
+const INNER_INSET = 12;
+const PRESS_GAP = 2;
+
+/**
+ * The lead reaches the eye first and waits. Trailing gaps close back-to-front,
+ * so its final push comes from the rest of the row catching up, not from a second independent move.
+ */
+function packLetters(p: number, offstage: number, contact: number, hitAt: number) {
+  const frontLoad = hitAt + .075;
+  const duration = 1 - frontLoad;
+  const close = (depth: number) => smoothStep(clamp01((p - frontLoad + (depth - 1) * .065) / duration));
+  const lead = p < hitAt
+    ? offstage + (contact - offstage) * smoothStep(p / hitAt)
+    : contact * (1 - close(1));
+  const room = [0];
+  for (let depth = 1; depth <= 3; depth++) {
+    room.push(room[depth - 1]! + 42 * (1 - close(depth)));
+  }
+  return { lead, room };
+}
+
+/** Each eye's width is driven by the actual advancing edge of its neighbour, not a separate clock. */
 export function introFrame(t: number, sx: number, sy: number) {
   const p = clamp01((t - HERO_CUES.squeeze) / HERO_CUES.squeezeLength);
-  // The eyes give way only once the letters reach them: over the last tenth of the letters' travel, linearly,
-  // which keeps a gap between the C, the eyes and the N at every frame (2 units, the letter gap, at the end).
-  const travel = easeOut(p), s = clamp01((travel - .9) / .1);
-  const bt = (t - HERO_CUES.blink) / HERO_CUES.blinkLength, blink = bt > 0 && bt < 1 ? Math.sin(Math.PI * bt) : 0;
+  const leftOuter = offset(4) + 100 - INNER_INSET - OPEN_WIDTH;
+  const rightOuter = offset(5) + INNER_INSET + OPEN_WIDTH;
+  const leftBank = packLetters(p, -(offset(3) + 260), leftOuter - PRESS_GAP - (offset(3) + 100), .57);
+  const rightBank = packLetters(p, 1050 - offset(6) + 160, rightOuter + PRESS_GAP - offset(6), .65);
+  const cEdge = offset(3) + 100 + leftBank.lead;
+  const nEdge = offset(6) + rightBank.lead;
+  const glance = -.24 + 1.24 * smoothStep(clamp01((t - 265) / 370));
   return Array.from(WORD, (c, i) => {
     if (c === 'O') {
-      const e = introEye({ s, sx, sy, gaze: s, blink });
-      return { d: e.d, x: fix(offset(i) + 50 + (i === 4 ? -1 : 1) * 24 * (1 - s) - e.w / 2), y: fix((233 - e.h) / 2) };
+      const left = i === 4;
+      const restOuter = left ? offset(4) : offset(5) + 100;
+      const openOuter = left ? leftOuter : rightOuter;
+      const outer = left ? Math.max(openOuter, cEdge + PRESS_GAP) : Math.min(openOuter, nEdge - PRESS_GAP);
+      const s = clamp01((outer - openOuter) / (restOuter - openOuter));
+      const revealT = t - (left ? 38 : 116);
+      const open = smoothStep(clamp01(revealT / 245));
+      const opacity = fix(smoothStep(clamp01(revealT / 94)));
+      const bt = clamp01((t - HERO_CUES.blink - (left ? 0 : 18)) / HERO_CUES.blinkLength);
+      const blink = Math.max(1 - open, Math.sin(Math.PI * bt) ** 2);
+      const flinch = (left ? -.54 : .2) * Math.sin(Math.PI * s);
+      const e = introEye({ s, sx, sy, gaze: glance + flinch, blink });
+      // A very small staggered lift on entry; once touched, the horizontal shove
+      // and the eye lengthening under pressure are the only motion of the outlines.
+      const lift = Math.min(13, 4 / Math.max(sy, .001)) * (1 - open);
+      return { d: e.d, x: fix(left ? outer : outer - e.w), y: fix((233 - e.h) / 2 + lift), width: e.w, opacity };
     }
-    const away = i < 4 ? -(offset(3) + 260) : 1050 - offset(6) + 160;
-    return { d: glyph(c, 233) ?? '', x: fix(offset(i) + away * (1 - travel)), y: 0 };
+    // Keep N and H together under load; release the normal HUB word space on the settle.
+    const builtInWordSpace = i >= 7 ? 32 * (1 - smoothStep(clamp01((p - .84) / .16))) : 0;
+    const x = i < 4
+      ? offset(i) + leftBank.lead - leftBank.room[3 - i]!
+      : offset(i) + rightBank.lead + rightBank.room[i - 6]! - builtInWordSpace;
+    return { d: glyph(c, 233) ?? '', x: fix(x), y: 0, width: 100, opacity: 1 };
   });
 }
 

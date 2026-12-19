@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EYE, EYE_AIM_Y, eye, gazeToward, glyph, heights, INTRO_END, introEye, introFrame, offset, stops } from '../../src/lib/heroLetters';
+import { HERO_CUES } from '../../src/lib/heroCues';
+import { EYE, EYE_AIM_Y, eye, gazeToward, glyph, heights, INTRO_END, introEye, introFrame, introStretchHeights, offset, stops } from '../../src/lib/heroLetters';
 
 test('stacked hero end letters share a maximum but move independently', () => {
   const edge = new Float32Array(1050).fill(950);
@@ -57,15 +58,15 @@ test('the socket shifts 2 : 4 toward the gaze and the pupil stays inside the win
   assert.ok(Math.abs(parts(eye(233, -1)).x0 - 22.67) < .01);
 });
 
-test('the entrance eye starts round on screen and lands exactly on the OO eye', () => {
+test('the entrance eye starts wide on screen and lands exactly on the OO eye', () => {
   const sx = 1.4, sy = .9;
   const start = introEye({ s: 0, sx, sy, gaze: 0 });
-  assert.ok(Math.abs(start.w * sx - start.h * sy) < 1e-9, 'a circle in pixels despite the stretched wordmark');
+  assert.ok(Math.abs(.72 * start.w * sx - start.h * sy) < 1e-9, 'a consistently wide eye despite the stretched wordmark');
   const end = introEye({ s: 1, sx, sy, gaze: 1 });
   assert.equal(end.w, 100);
   assert.equal(end.h, 233);
   // Same geometry as the resting eye: outline, window and pupil at the same coordinates.
-  assert.ok(end.d.startsWith('M0 50A50 50 0 0 1 100 50V183A50 50 0 0 1 0 183Z'));
+  assert.equal(end.d, eye(233, 1));
   assert.ok(eye(233, 1).includes('M45.33 116H77.33') && end.d.includes('M45.33 116H77.33'), 'window shifted right, lid at 116');
   assert.ok(eye(233, 1).includes('M56.33 128') && end.d.includes('M56.33 128'), 'pupil at eye level, looking right');
 });
@@ -75,19 +76,62 @@ test('a full blink hides the window and the pupil', () => {
   const shut = introEye({ s: 0, sx: 1, sy: 1, gaze: 0, blink: 1 });
   assert.equal(open.d.split('M').length - 1, 3, 'outline, window and pupil');
   assert.equal(shut.d.split('M').length - 1, 1, 'outline only');
+  assert.ok(shut.h < open.h * .4, 'the closed eyelid folds into a slim shape');
   const half = introEye({ s: 0, sx: 1, sy: 1, gaze: 0, blink: .5 });
   assert.equal(half.d.split('M').length - 1, 2, 'the lid has covered the pupil but not the window');
+});
+
+test('the eyes open out of darkness one after the other', () => {
+  const [left, right] = introFrame(0, .34, .55).slice(4, 6);
+  assert.equal(left!.opacity, 0);
+  assert.equal(right!.opacity, 0);
+  const halfway = introFrame(105, .34, .55);
+  assert.ok(halfway[4]!.opacity > 0 && halfway[5]!.opacity === 0);
+  const open = introFrame(410, .34, .55);
+  assert.equal(open[4]!.opacity, 1);
+  assert.equal(open[5]!.opacity, 1);
+});
+
+test('the arriving C and N determine exactly when each eye compresses', () => {
+  const rest = introFrame(0, .34, .55);
+  let leftFirst = -1, rightFirst = -1;
+  for (let t = 0; t <= INTRO_END; t += 5) {
+    const f = introFrame(t, .34, .55);
+    const l = f[4]!, r = f[5]!;
+    if (l.width < rest[4]!.width) {
+      if (leftFirst === -1) leftFirst = t;
+      assert.ok(Math.abs(l.x - (f[3]!.x + 100) - 2) < .025);
+    } else assert.equal(l.x, rest[4]!.x);
+    if (r.width < rest[5]!.width) {
+      if (rightFirst === -1) rightFirst = t;
+      assert.ok(Math.abs(f[6]!.x - r.x - r.width - 2) < .025);
+    }
+  }
+  assert.ok(leftFirst > HERO_CUES.squeeze && rightFirst > leftFirst);
+});
+
+test('outside letters catch up first and every gap returns to the final wordmark spacing', () => {
+  const early = introFrame(HERO_CUES.squeeze + HERO_CUES.squeezeLength * .62, .34, .55);
+  const later = introFrame(HERO_CUES.squeeze + HERO_CUES.squeezeLength * .72, .34, .55);
+  const gap = (frame: typeof early, a: number, b: number) => frame[b]!.x - frame[a]!.x - frame[a]!.width;
+  assert.ok(gap(early, 0, 1) < gap(early, 1, 2) && gap(early, 1, 2) < gap(early, 2, 3), 'R and A catch their neighbours before C pushes');
+  assert.ok(gap(later, 8, 9) < gap(later, 7, 8) && gap(later, 7, 8) < gap(later, 6, 7), 'B and U catch up before the right bank pushes');
+  const end = introFrame(INTRO_END, .34, .55);
+  assert.equal(gap(end, 6, 7), 34, 'release the word space before HUB');
+  for (let t = 0; t <= INTRO_END; t += 10) {
+    const f = introFrame(t, .34, .55);
+    for (const a of [0, 1, 2, 6, 7, 8]) assert.ok(gap(f, a, a + 1) >= 1.98);
+  }
 });
 
 test('during the entrance the letters never overlap the eyes, and it ends at rest', () => {
   for (const [sx, sy] of [[1.07, 1.08], [1.4, .9], [.8, 1.3]] as const) {
     for (let t = 0; t <= INTRO_END; t += 10) {
       const f = introFrame(t, sx, sy);
-      const width = (i: number) => Number(f[i]!.d.match(/A[\d.]+ [\d.]+ 0 0 1 ([\d.]+)/)![1]);
-      const leftEye = f[4]!.x, rightEyeEnd = f[5]!.x + width(5);
+      const leftEye = f[4]!.x, rightEyeEnd = f[5]!.x + f[5]!.width;
       assert.ok(f[3]!.x + 100 <= leftEye + 1e-6, `C clears the left eye at ${t} ms`);
       assert.ok(rightEyeEnd <= f[6]!.x + 1e-6, `N clears the right eye at ${t} ms`);
-      assert.ok(leftEye + width(4) <= f[5]!.x + 1e-6, `the eyes do not overlap at ${t} ms`);
+      assert.ok(leftEye + f[4]!.width <= f[5]!.x + 1e-6, `the eyes do not overlap at ${t} ms`);
     }
     const end = introFrame(INTRO_END, sx, sy);
     end.forEach((l, i) => assert.equal(l.x, offset(i), `letter ${i} at rest`));
@@ -150,4 +194,17 @@ test('a stretched eye looking down keeps the pupil near eye level', () => {
   const tall = windowOf(eye(520, 0, 1)), rest = windowOf(eye(233, 0, 1));
   assert.ok(tall.py - tall.lid <= EYE.drop + EYE.pupil + EYE.clearance + .01);
   assert.ok(Math.abs(tall.py - rest.py) < 15, 'about the same drop as at rest height');
+});
+
+
+test('the phone stretch joins the finished squeeze and settles exactly at every safe stop', () => {
+  const caps = [400, 300, 233, 289, 340, 320, 398, 381, 279, 400, 355, 340];
+  assert.deepEqual(introStretchHeights(INTRO_END, caps), caps.map(() => 233));
+  const a = introStretchHeights(INTRO_END + 120, caps);
+  const b = introStretchHeights(INTRO_END + 240, caps);
+  caps.forEach((cap, i) => {
+    assert.ok(233 <= a[i]! && a[i]! <= b[i]! && b[i]! <= cap);
+    if (cap > 233) assert.ok(233 < a[i]! && a[i]! < b[i]! && b[i]! < cap);
+  });
+  assert.deepEqual(introStretchHeights(INTRO_END + HERO_CUES.phoneSettle, caps), caps);
 });

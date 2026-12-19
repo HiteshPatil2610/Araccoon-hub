@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { HERO_CUES, HeroBlackout, HeroDisc, useHeroEntrance, usePrefersReducedMotion } from './cine';
 import { HeroMascot } from './HeroMascot';
-import { gazeToward, glyph, heights, INTRO_END, introFrame, offset, stops, WORD } from '../lib/heroLetters';
+import { gazeToward, glyph, heights, INTRO_END, introFrame, introStretchHeights, offset, stops, WORD } from '../lib/heroLetters';
 import './stretchHero.css';
 
 // Sample only the artwork on layout changes. The pointer loop never reads pixels.
@@ -84,10 +84,21 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
     kick.current = schedule;
     function drawIntro(t: number) {
       const box = introBox ??= svg.getBoundingClientRect();
-      introFrame(t, box.width / 1050, box.height / 370).forEach(({ d, x, y }, i) => {
-        paths[i]!.setAttribute('d', d);
-        paths[i]!.setAttribute('transform', `translate(${x} ${y})`);
+      introFrame(t, box.width / 1050, box.height / 370).forEach(({ d, x, y, opacity }, i) => {
+        const path = paths[i]!;
+        const transform = `translate(${x} ${y})`;
+        if (path.getAttribute('d') !== d) path.setAttribute('d', d);
+        if (path.getAttribute('transform') !== transform) path.setAttribute('transform', transform);
+        if (opacity < 1) {
+          const value = String(opacity);
+          if (path.getAttribute('opacity') !== value) path.setAttribute('opacity', value);
+        } else if (path.hasAttribute('opacity')) path.removeAttribute('opacity');
       });
+    }
+    function refreshLayout() {
+      layout = measure(root, image, svg);
+      if (pointer) pointerRect = svg.getBoundingClientRect();
+      dirty = false;
     }
     function tick(now: number) {
       frame = 0;
@@ -95,21 +106,37 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
       if (intro) {
         if (entry === 'playing' && introStart === null) introStart = now;
         const t = introStart === null ? 0 : now - introStart;
-        if (!reduced && entry !== 'done' && t < INTRO_END) {
-          drawIntro(t);
-          if (introStart !== null) schedule();
-          return;
+        if (!reduced && entry !== 'done') {
+          if (t < INTRO_END) {
+            drawIntro(t);
+            if (introStart !== null) schedule();
+            return;
+          }
+          if (stretched && t < INTRO_END + HERO_CUES.phoneSettle) {
+            if (dirty) refreshLayout();
+            const settling = introStretchHeights(t, layout.limits);
+            paths.forEach((path, i) => {
+              const d = glyph(WORD[i]!, settling[i]!, settling[i + 4]);
+              const transform = `translate(${offset(i)} 0)`;
+              if (d && path.getAttribute('d') !== d) path.setAttribute('d', d);
+              if (path.getAttribute('transform') !== transform) path.setAttribute('transform', transform);
+              current[i] = settling[i]!;
+            });
+            current[10] = settling[10]!;
+            current[11] = settling[11]!;
+            schedule();
+            return;
+          }
         }
         intro = false;
-        paths.forEach((path, i) => path.setAttribute('transform', `translate(${offset(i)} 0)`));
+        paths.forEach((path, i) => {
+          path.setAttribute('transform', `translate(${offset(i)} 0)`);
+          path.removeAttribute('opacity');
+        });
       }
       const fixed = stretched || reduced;
       const needsLayout = dirty;
-      if (needsLayout) {
-        layout = measure(root, image, svg);
-        if (pointer) pointerRect = svg.getBoundingClientRect();
-        dirty = false;
-      }
+      if (needsLayout) refreshLayout();
 
       const dt = last ? Math.min(.05, Math.max(.008, (now - last) / 1000)) : 1 / 60;
       last = now;
@@ -211,7 +238,7 @@ export function StretchHero({ description, onBrowse, stretched }: { stretched: b
   const ref = useWordmark(reduced, stretched, entry);
   return (
     <section ref={ref} id="top" data-static={stretched || reduced || undefined} className="stretch-hero" data-nav-tone="dark" aria-labelledby="hero-title"
-      data-entry={entry} style={{ '--lights-delay': `${HERO_CUES.lights}ms`, '--cta-delay': `${HERO_CUES.cta}ms` } as CSSProperties}>
+      data-entry={entry} style={{ '--lights-delay': `${HERO_CUES.lights}ms`, '--lights-fade': `${HERO_CUES.lightsFade}ms`, '--cta-delay': `${HERO_CUES.cta}ms` } as CSSProperties}>
       <HeroBlackout />
       <div className="stretch-portrait">
         <HeroDisc />
