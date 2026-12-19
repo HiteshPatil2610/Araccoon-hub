@@ -67,6 +67,17 @@ export function useLayoutMorph() {
     function update(gridChange: boolean) {
       const next = measure();
       const bounds = gridChange && catalog?.getBoundingClientRect();
+      // Last holds layout destinations. During a reversal the visitor still sees
+      // the previous transform, so sample that offset before replacing the motion.
+      const painted = new Map<HTMLElement, { transform: DOMMatrixReadOnly; opacity: number }>();
+      for (const el of running.keys()) {
+        if (!next.has(el) || !catalog?.contains(el)) continue;
+        const style = getComputedStyle(el);
+        if (style.transform !== 'none') {
+          painted.set(el, { transform: new DOMMatrixReadOnly(style.transform), opacity: Number(style.opacity) });
+        }
+      }
+      for (const [el, animation] of running) if (!next.has(el)) animation.cancel();
       let stagger = 0;
       for (const [el, now] of next) {
         const was = last.get(el);
@@ -81,18 +92,19 @@ export function useLayoutMorph() {
           }
         }
         if (!was) continue;
-        const dx = (was.x + was.w / 2) - (now.x + now.w / 2);
-        const dy = (was.y + was.h / 2) - (now.y + now.h / 2);
+        const interrupted = painted.get(el);
+        const dx = (interrupted?.transform.e ?? 0) + (was.x + was.w / 2) - (now.x + now.w / 2);
+        const dy = (interrupted?.transform.f ?? 0) + (was.y + was.h / 2) - (now.y + now.h / 2);
         const mode = el.dataset.morph;
         const sy = gridChange || mode === 'move' ? 1 : was.h / now.h;
         const sx = gridChange || mode === 'move' ? 1 : mode === 'type' ? sy : was.w / now.w;
         const jumped = Math.abs(dx) > JUMP_PX || Math.abs(dy) > JUMP_PX || Math.abs(sx - 1) > JUMP_SCALE || Math.abs(sy - 1) > JUMP_SCALE;
-        if (!jumped) continue;
+        if (!jumped && !interrupted) continue;
         const distance = Math.hypot(dx, dy);
         const fraction = gridChange ? Math.min(1, 64 / distance) : 1;
         const from = 'translate(' + dx * fraction + 'px,' + dy * fraction + 'px) scale(' + sx + ',' + sy + ')';
-        play(el, [{ transform: from, opacity: fraction < 1 ? .55 : 1 }, { transform: 'none', opacity: 1 }],
-          gridChange ? 260 : DURATION);
+        play(el, [{ transform: from, opacity: interrupted?.opacity ?? (fraction < 1 ? .55 : 1) }, { transform: 'none', opacity: 1 }],
+          gridChange ? Math.min(260, 160 + distance * 1.6) : DURATION);
       }
       last = next;
     }

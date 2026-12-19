@@ -64,7 +64,9 @@ test('responsive catalog and owner hub', async t => {
   t.after(() => ctx.close());
   const { browser: owner } = await ctx.setupOwner();
   const title = 'Concrete wallpaper '.repeat(10) + 'wall tiles';
-  const product = await owner.post('/api/admin/products', { ...VALID_PRODUCT, title });
+  // Distinct fields survive copy deduplication and exercise the long-description disclosure.
+  const description = Array.from({ length: 8 }, (_, i) => 'Panel ' + (i + 1) + ': Textured concrete finish for section ' + i).join('\n');
+  const product = await owner.post('/api/admin/products', { ...VALID_PRODUCT, title, description });
   assert.equal(product.status, 201);
   await ctx.db.query(`INSERT INTO clicks (product_id, product_title, category, device, destination_url, referrer)
     SELECT id, title, category, 'Mobile', affiliate_url, repeat('a', 80) FROM products`);
@@ -119,9 +121,31 @@ test('responsive catalog and owner hub', async t => {
       await assertFinishedHero(page);
       await page.reload();
       await assertFinishedHero(page);
+      if (width === 320) assert.equal(await button('Pause wordmark animation').count(), 0);
+      if (width === 390 || width === 1440) {
+        await button('Pause wordmark animation').click();
+        await button('Resume wordmark animation').waitFor();
+        const pose = () => page.locator('#hero-title path').evaluateAll(paths => paths.map(path => path.getAttribute('d')));
+        const frozen = await pose();
+        await page.mouse.move(width * .8, height * .32);
+        await page.waitForTimeout(180);
+        assert.deepEqual(await pose(), frozen);
+        await page.reload();
+        await button('Resume wordmark animation').click();
+        const resumed = await pose();
+        await page.waitForFunction(before => [...document.querySelectorAll('#hero-title path')].some((path, i) => path.getAttribute('d') !== before[i]), resumed);
+      }
       await button('Browse the finds').click();
       await page.locator('.product-card__badge').waitFor();
       if (width === 1440) {
+        // Wait for the Browse scroll before hovering so automation doesn't scroll
+        // the card footer into view and leave the bookmark behind the fixed nav.
+        await page.waitForFunction(() => {
+          const heading = document.querySelector('#catalog-heading')!;
+          const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
+            + parseFloat(getComputedStyle(heading).scrollMarginTop);
+          return Math.abs(heading.getBoundingClientRect().top - top) < 2;
+        });
         const image = page.locator('.product-card__photo img').first();
         await button(/^Quick view: Concrete/).hover();
         await page.waitForFunction(() => getComputedStyle(document.querySelector('.product-card__photo img')!).transform !== 'none');
@@ -152,6 +176,16 @@ test('responsive catalog and owner hub', async t => {
       const contentMotion = await dialog.locator('.quick-view__body').evaluate(el => getComputedStyle(el).animationName);
       assert.equal(contentMotion, width === 320 ? 'none' : 'content-in');
       assert.ok(await dialog.locator(':scope > div').last().evaluate(el => el.clientHeight) > Math.min(400, height * 0.55));
+      const disclosure = dialog.locator('.quick-view__details');
+      await disclosure.locator('summary').press('Enter');
+      await disclosure.locator('summary').press('Space');
+      await disclosure.locator('summary').press('Enter');
+      await page.waitForFunction(() => {
+        const el = document.querySelector<HTMLDetailsElement>('.quick-view__details');
+        return el?.open && el.offsetHeight > el.querySelector('summary')!.offsetHeight && !el.getAnimations().length;
+      });
+      await disclosure.locator('summary').press('Enter');
+      assert.equal(await disclosure.evaluate(el => el.hasAttribute('open')), false);
       await button('Show full title').click();
       assert.equal(await dialog.getByRole('heading', { name: title }).count(), 1);
       await fits(page);

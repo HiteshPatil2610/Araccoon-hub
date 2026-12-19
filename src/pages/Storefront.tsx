@@ -32,6 +32,13 @@ type Sort = keyof typeof sorts;
 const withCopy = (list: PublicProduct[] | null) => list?.map(displayProduct) ?? null;
 
 export function Storefront() {
+  const [wavePaused, setWavePaused] = useState(() => {
+    try { return sessionStorage.getItem('wave-paused') === '1'; } catch { return false; }
+  });
+  const toggleWave = () => {
+    setWavePaused(!wavePaused);
+    try { sessionStorage.setItem('wave-paused', wavePaused ? '0' : '1'); } catch { /* Private browsing. */ }
+  };
   const [params, setParams] = useSearchParams();
   const category = params.get('category') ?? 'All';
   const tierParam = params.get('tier');
@@ -187,10 +194,10 @@ export function Storefront() {
   return (
     <HeroEntrance>
     <div className="cd-storefront relative min-h-screen flex flex-col">
-      <Navbar />
+      <Navbar wavePaused={wavePaused} onToggleWave={toggleWave} />
 
       <main className="relative flex-1" id="main" tabIndex={-1}>
-        <StretchHero description={text.heroBlurb} onBrowse={toCatalog} />
+        <StretchHero paused={wavePaused} description={text.heroBlurb} onBrowse={toCatalog} />
 
         <section id="finds" data-nav-tone="light" data-morph-root className="cd-catalog relative max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)] pt-10 pb-20 scroll-mt-20">
           <div className="browse-head">

@@ -4,6 +4,8 @@ Updated 17 November 2026. The Cine Daily design system (handoff bundle in the re
 
 ## Motion
 
+The hero navigation includes a wordmark pause control while motion is enabled. Store this choice for the tab session. Keep the wordmark still under reduced motion. During filter changes use the current painted offset for interrupted movement. Quick View keeps native details and summary behavior, with a reversible size transition in supporting browsers.
+
 Keep the hero as the main animation. Pause its wave offscreen and resume after interaction. Use interactions.css for control feedback and useLayoutMorph for visible grid changes. Keep movement short and respect prefers-reduced-motion, including changes during the session. Quick View opens from its trigger on desktop and rises as a sheet on mobile.
 
 ## December 18 storefront update
