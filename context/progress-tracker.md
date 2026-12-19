@@ -6,6 +6,8 @@ Feature-complete for the public (source-available) release; preparing first prod
 
 ### Latest changes
 
+19 Dec 2026 — Matched R and B maximum extension across the stacked phone and tablet layouts. The tighter artwork or neighbor limit applies to both ends. Added asymmetric geometry coverage and full-extension touch checks at 320 × 568 and 390 × 844. Both phone checks, typecheck, build and 202 tests passed.
+
 19 Dec 2026 — Applied the local premium-ui-motion skill. Added a tab-scoped pause control for the wordmark, adjusted interrupted grid movement and enhanced Quick View disclosures. Tested the production build with seven local product fixtures, rapid filter changes and keyboard reversals. Production and physical devices remain unverified.
 
 19 Dec 2026 — Refined motion across the storefront and owner hub on improve-browsing. The hero resumes after interaction, visible products ease into place when results change, and Quick View, filters, saves and Stash have coordinated transitions. Typecheck, build, 201 unit tests and the Edge suite passed across five viewport sizes. Also checked rapid filtering and reduced motion with seven local product fixtures.
