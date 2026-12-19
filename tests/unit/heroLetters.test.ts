@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EYE, EYE_AIM_Y, eye, gazeAt, gazeToward, glyph, idleGazeY, heights, INTRO_END, introEye, introFrame, offset, stops } from '../../src/lib/heroLetters';
+import { EYE, EYE_AIM_Y, eye, gazeToward, glyph, heights, INTRO_END, introEye, introFrame, offset, stops } from '../../src/lib/heroLetters';
 
 test('stacked hero end letters share a maximum but move independently', () => {
   const edge = new Float32Array(1050).fill(950);
@@ -55,13 +55,6 @@ test('the socket shifts 2 : 4 toward the gaze and the pupil stays inside the win
     assert.equal(py - EYE.pupil - lid, EYE.clearance);
   }
   assert.ok(Math.abs(parts(eye(233, -1)).x0 - 22.67) < .01);
-});
-
-test('the gaze follows the wave across the wordmark and is clamped', () => {
-  assert.equal(gazeAt(.485), 0);
-  assert.equal(gazeAt(0), -1);
-  assert.equal(gazeAt(1), 1);
-  assert.ok(gazeAt(.6) > 0 && gazeAt(.4) < 0);
 });
 
 test('the entrance eye starts round on screen and lands exactly on the OO eye', () => {
@@ -149,9 +142,7 @@ test('each eye aims at the pointer itself, on any screen shape', () => {
   }
 });
 
-test('idle eyes drift up and down, and level gaze draws the resting eye', () => {
-  const drift = Array.from({ length: 60 }, (_, i) => idleGazeY(i / 5));
-  assert.ok(Math.max(...drift) > .6 && Math.min(...drift) < -.6);
+test('level gaze draws the resting eye', () => {
   assert.equal(eye(233, 1, 0), eye(233, 1));
 });
 

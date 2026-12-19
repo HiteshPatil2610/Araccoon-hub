@@ -74,8 +74,6 @@ export function introFrame(t: number, sx: number, sy: number) {
   });
 }
 
-// Gaze from a horizontal position across the wordmark (0–1): the eyes sit near .485.
-export const gazeAt = (x: number) => Math.max(-1, Math.min(1, (x - .485) / .25));
 // Where each eye aims, in wordmark units: the window just under the lid at rest.
 export const EYE_AIM_Y = 140;
 /** Gaze of eye `i` (4 or 5) toward a point (ux, uy) in wordmark units, measured in screen pixels (sx, sy are
@@ -87,9 +85,6 @@ export function gazeToward(i: number, ux: number, uy: number, sx: number, sy: nu
   const k = Math.min(1, len / (160 * sx)) * Math.SQRT2 / len;
   return { gx: unit(dx * k), gy: unit(dy * k) };
 }
-// While idle the eyes drift up and down on their own, slower rhythm, so with the sweep they trace a loop.
-export const idleGazeY = (elapsed: number) => .7 * Math.sin(elapsed * Math.PI / 2.7);
-
 // Freeze the top curves and crossbars at rest height. Only the lower strokes move.
 export function glyph(c: string, h: number, right = h, gaze = 1, gazeY = 0) {
   const rest = 233;
