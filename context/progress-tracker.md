@@ -1,5 +1,11 @@
 # Progress tracker
 
+**19 Dec 2026 — chain-reaction phone preview (local only).** Switch the last two eyes: the B impact produces ><, and the final R produces XX. Each impact now compresses and displaces the landed characters in a short travelling wave across both sides of the OO. Spacing tracks the actual compressed glyph widths, and the wordmark returns to its original geometry before the phone stretch. Typecheck, 142 unit tests and a production build passed. No production changes.
+
+**19 Dec 2026 — letter-by-letter phone preview (local only).** Keep the existing Curious-to-Blink opening, then alternate eight arrivals from the right and left. Each impact sends a short ripple through the row and holds a different approved expression. The final Squeeze opens into the signature OO before the original disc reveal and static phone stretch. Typecheck, 141 unit tests and production build passed. Captured at 390 × 844; checked narrower, landscape and reduced-motion layouts and touch gaze. Not deployed; no physical device tested.
+
+**19 Dec 2026 — expression-set phone preview (local only).** Test the approved Curious, Blink and Squeeze artwork in the existing eyes-first reveal before the wordmark becomes the signature OO. The temporary poses end before the static phone stretch; touch gaze and reduced motion stay unchanged. Verified a production build, 141 unit tests, a 390 × 844 Chromium recording with all three poses and touch gaze, plus 320 × 568, 844 × 390 and reduced-motion checks. Not deployed; no physical device tested.
+
 ## Current phase (3 November 2026)
 
 Feature-complete for the public (source-available) release; preparing first production deployment.

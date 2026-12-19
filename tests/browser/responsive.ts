@@ -52,7 +52,7 @@ async function assertTheme(page: Page, dark: boolean) {
   });
 }
 
-const wordmark = '#hero-title path';
+const wordmark = '#hero-title .wordmark > path';
 const wordmarkHeight = (page: Page, i: number) => page.locator(wordmark).nth(i).evaluate(el => el.getBoundingClientRect().height);
 const pose = (page: Page) => page.locator(wordmark).evaluateAll(paths => paths.map(path => path.getAttribute('d')));
 const letters = (paths: (string | null)[]) => paths.filter((_, i) => i !== 4 && i !== 5);
@@ -70,12 +70,12 @@ async function assertPhoneWordmark(page: Page) {
   const touch = await page.context().newCDPSession(page);
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: width * .08, y: height * .23 }] });
   await page.waitForFunction(eyes => [4, 5].every((i, k) =>
-    document.querySelectorAll('#hero-title path')[i]?.getAttribute('d') !== eyes[k]), before.slice(4, 6));
+    document.querySelectorAll('#hero-title .wordmark > path')[i]?.getAttribute('d') !== eyes[k]), before.slice(4, 6));
   assert.deepEqual(letters(await pose(page)), letters(before));
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await touch.detach();
   await page.waitForFunction(eyes => [4, 5].every((i, k) =>
-    document.querySelectorAll('#hero-title path')[i]?.getAttribute('d') === eyes[k]), before.slice(4, 6));
+    document.querySelectorAll('#hero-title .wordmark > path')[i]?.getAttribute('d') === eyes[k]), before.slice(4, 6));
   assert.deepEqual(await pose(page), before);
 }
 
@@ -89,32 +89,42 @@ async function assertDesktopWordmark(page: Page) {
   await page.waitForTimeout(220);
   assert.deepEqual(await pose(page), rest);
   await page.mouse.move(width * .08, height * .3);
-  await page.waitForFunction(d => document.querySelector('#hero-title path')?.getAttribute('d') !== d, rest[0]);
+  await page.waitForFunction(d => document.querySelector('#hero-title .wordmark > path')?.getAttribute('d') !== d, rest[0]);
   await stretch.click();
   await follow.waitFor();
   await page.waitForFunction(rest => {
-    const paths = document.querySelectorAll('#hero-title path');
+    const paths = document.querySelectorAll('#hero-title .wordmark > path');
     return paths[0]?.getAttribute('d') !== rest[0] && paths[9]?.getAttribute('d') !== rest[9];
   }, rest);
   const stretched = await pose(page);
   await page.mouse.move(width * .08, height * .34);
   await page.waitForFunction(eyes => [4, 5].every((i, k) =>
-    document.querySelectorAll('#hero-title path')[i]?.getAttribute('d') !== eyes[k]), stretched.slice(4, 6));
+    document.querySelectorAll('#hero-title .wordmark > path')[i]?.getAttribute('d') !== eyes[k]), stretched.slice(4, 6));
   assert.deepEqual(letters(await pose(page)), letters(stretched));
   await follow.click();
   await stretch.waitFor();
   await page.mouse.move(width * .9, height * .34);
-  await page.waitForFunction(d => document.querySelector('#hero-title path')?.getAttribute('d') !== d, stretched[0]);
+  await page.waitForFunction(d => document.querySelector('#hero-title .wordmark > path')?.getAttribute('d') !== d, stretched[0]);
 }
 
 async function assertPhoneIntroSettles(page: Page) {
-  const { sizes, squeeze } = await page.evaluate(() => new Promise<{ sizes: number[]; squeeze: boolean[] }>(resolve => {
+  const { sizes, squeeze, reactions, compressed } = await page.evaluate(() => new Promise<{ sizes: number[]; squeeze: boolean[]; reactions: string[]; compressed: number[] }>(resolve => {
     const sizes: number[] = [];
     const squeeze = [false, false];
-    const stopAt = performance.now() + 3500;
+    const reactions = new Set<string>();
+    const compressed = new Set<number>();
+    const stopAt = performance.now() + 8300;
     const timer = window.setInterval(() => {
-      const paths = document.querySelectorAll<SVGPathElement>('#hero-title path');
+      const paths = document.querySelectorAll<SVGPathElement>('#hero-title .wordmark > path');
       sizes.push(paths[0]!.getBBox().height);
+      paths.forEach((path, index) => {
+        const text = path.getAttribute('transform') ?? '';
+        const scale = Number(/scale\(([0-9.]+)/.exec(text)?.[1] ?? 1);
+        if (scale < .95 && Number(path.getAttribute('opacity') ?? 1) > .5) compressed.add(index);
+      });
+      for (const el of document.querySelectorAll<SVGPathElement>('.intro-expression:not([display="none"]) [data-eye-pose]')) {
+        if (Number(el.getAttribute('opacity') ?? 1) >= .9) reactions.add(el.dataset.eyePose!);
+      }
       for (const [k, eyeIndex, letterIndex] of [[0, 4, 3], [1, 5, 6]] as const) {
         if (squeeze[k]) continue;
         const eye = paths[eyeIndex]!, width = eye.getBBox().width;
@@ -125,10 +135,14 @@ async function assertPhoneIntroSettles(page: Page) {
       }
       if (getComputedStyle(document.querySelector('.cd-hero__action')!).opacity === '1' || performance.now() > stopAt) {
         clearInterval(timer);
-        resolve({ sizes, squeeze });
+        resolve({ sizes, squeeze, reactions: [...reactions], compressed: [...compressed] });
       }
     }, 16);
   }));
+  for (const name of ['peek-right', 'peek-left', 'surprised', 'grumpy', 'side-eye', 'worried', 'dizzy', 'squeeze']) {
+    assert.ok(reactions.includes(name), 'reaction is readable: ' + name);
+  }
+  assert.deepEqual(compressed.sort((a, b) => a - b), [0, 1, 2, 3, 6, 7, 8, 9]);
   assert.ok(squeeze.every(Boolean), 'both eyes visibly narrow while touching their closest letter');
   const start = 233;
   const end = sizes.at(-1)!;
@@ -189,7 +203,7 @@ test('responsive catalog and owner hub', async t => {
         assert.match(await page.locator('.cd-hero__disc-fill').evaluate(el => getComputedStyle(el).animationName), /hero-dot-drop/);
         if (width === 390) await assertPhoneIntroSettles(page);
       }
-      assert.equal(await page.locator('#hero-title path').count(), 10);
+      assert.equal(await page.locator('#hero-title .wordmark > path').count(), 10);
       assert.equal(await page.locator('header a[href="/articles"]').count(), 0);
       if (width === 320 || width === 390) {
         const wasDark = width === 390;

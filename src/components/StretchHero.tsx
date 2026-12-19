@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { HERO_CUES, HeroBlackout, HeroDisc, useHeroEntrance, usePrefersReducedMotion } from './cine';
 import { HeroMascot } from './HeroMascot';
-import { gazeToward, glyph, heights, INTRO_END, introFrame, introStretchHeights, offset, stops, WORD } from '../lib/heroLetters';
+import { gazeToward, glyph, INTRO_EXPRESSIONS, heights, INTRO_END, introFrame, introStretchHeights, offset, stops, WORD } from '../lib/heroLetters';
 import './stretchHero.css';
 
 // Sample only the artwork on layout changes. The pointer loop never reads pixels.
@@ -65,7 +65,13 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
     const root = ref.current!;
     const svg = root.querySelector('svg.wordmark') as SVGSVGElement;
     const image = root.querySelector<HTMLImageElement>('.cd-hero__figure > img')!;
-    const paths = svg.querySelectorAll('path');
+    const paths = svg.querySelectorAll<SVGPathElement>(':scope > path');
+    const expressions = svg.querySelectorAll<SVGGElement>('.intro-expression');
+    const expressionPaths = [...expressions].map(group => Array.from(group.querySelectorAll('path')));
+    const show = (path: SVGPathElement, opacity: number) => {
+      if (opacity === 1) path.removeAttribute('opacity');
+      else if (path.getAttribute('opacity') !== String(opacity)) path.setAttribute('opacity', String(opacity));
+    };
     let frame = 0, last = 0;
     let visible = true, dirty = true;
     let layout: ReturnType<typeof measure>;
@@ -84,15 +90,21 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
     kick.current = schedule;
     function drawIntro(t: number) {
       const box = introBox ??= svg.getBoundingClientRect();
-      introFrame(t, box.width / 1050, box.height / 370).forEach(({ d, x, y, opacity }, i) => {
+      introFrame(t, box.width / 1050, box.height / 370).forEach(({ d, x, y, opacity, inkOpacity, expressions: poses, scaleX = 1, scaleY = 1 }, i) => {
         const path = paths[i]!;
-        const transform = `translate(${x} ${y})`;
+        const squash = scaleX !== 1 || scaleY !== 1 ? ` scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)})` : '';
+        const transform = `translate(${x} ${y})${squash}`;
         if (path.getAttribute('d') !== d) path.setAttribute('d', d);
         if (path.getAttribute('transform') !== transform) path.setAttribute('transform', transform);
-        if (opacity < 1) {
-          const value = String(opacity);
-          if (path.getAttribute('opacity') !== value) path.setAttribute('opacity', value);
-        } else if (path.hasAttribute('opacity')) path.removeAttribute('opacity');
+        show(path, inkOpacity ?? opacity);
+        poses?.forEach(({ opacity: alpha, transform: pose }, cue) => {
+          const extra = expressionPaths[i - 4]![cue]!;
+          show(extra, alpha);
+          if (alpha > 0) {
+            const transform = extra.hasAttribute('data-mirror') ? pose + ' translate(100 0) scale(-1 1)' : pose;
+            if (extra.getAttribute('transform') !== transform) extra.setAttribute('transform', transform);
+          }
+        });
       });
     }
     function refreshLayout() {
@@ -112,6 +124,7 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
             if (introStart !== null) schedule();
             return;
           }
+          expressions.forEach(group => { if (!group.hasAttribute('display')) group.setAttribute('display', 'none'); });
           if (stretched && t < INTRO_END + HERO_CUES.phoneSettle) {
             if (dirty) refreshLayout();
             const settling = introStretchHeights(t, layout.limits);
@@ -120,6 +133,7 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
               const transform = `translate(${offset(i)} 0)`;
               if (d && path.getAttribute('d') !== d) path.setAttribute('d', d);
               if (path.getAttribute('transform') !== transform) path.setAttribute('transform', transform);
+              path.removeAttribute('opacity');
               current[i] = settling[i]!;
             });
             current[10] = settling[10]!;
@@ -129,6 +143,7 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
           }
         }
         intro = false;
+        expressions.forEach(group => group.setAttribute('display', 'none'));
         paths.forEach((path, i) => {
           path.setAttribute('transform', `translate(${offset(i)} 0)`);
           path.removeAttribute('opacity');
@@ -248,6 +263,16 @@ export function StretchHero({ description, onBrowse, stretched }: { stretched: b
         <span className="sr-only">Raccoon Hub: desk gear, everyday tech, and useful home finds.</span>
         <svg className="wordmark" viewBox="0 0 1050 370" preserveAspectRatio="none" aria-hidden="true">
           {Array.from(WORD, (c, i) => <path key={i} transform={`translate(${offset(i)} 0)`} fillRule="evenodd" d={glyph(c, 233)} />)}
+          {EYES.map((eye, k) => (
+            <g key={'intro-' + eye} className="intro-expression" pointerEvents="none">
+              {INTRO_EXPRESSIONS.map(({name, sides, stroke}) => {
+                const shape = sides[k]!;
+                return <g key={name}><path opacity="0" data-eye-pose={name} d={shape.d} fillRule="evenodd"
+                  style={stroke ? { fill: 'none', stroke: '#fffdf8', strokeWidth: 17, strokeLinecap: 'round', strokeLinejoin: 'round' } : undefined}
+                  data-mirror={shape.mirror ? '' : undefined} /></g>;
+              })}
+            </g>
+          ))}
         </svg>
       </h1>
       <p>{description}</p>

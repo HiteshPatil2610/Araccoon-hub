@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HERO_CUES as C } from '../../src/lib/heroCues';
+import { HERO_CUES as C, HERO_MORPH, LETTER_BEATS } from '../../src/lib/heroCues';
 
 const TITLE_LETTERS = 'Raccoon'.length;
 const LETTER_DURATION = 1400; // .poster-title__reveal in src/index.css
@@ -12,9 +12,9 @@ test('the disc grows from where the dot landed, after a short rest', () => {
 });
 
 test('the logo eyes are alone, blink, and are squeezed by the letters before the dot', () => {
-  assert.ok(C.blink >= 120 && C.blink + C.blinkLength <= C.squeeze, 'one blink while the eyes are alone');
-  assert.ok(C.squeezeLength >= 400 && C.squeezeLength <= 900);
-  assert.ok(C.squeeze + C.squeezeLength <= C.dot, 'the OO are formed before the dot drops');
+  assert.ok(C.blink >= 120 && C.blink + C.blinkLength <= LETTER_BEATS[0].start, 'one blink while the eyes are alone');
+  assert.ok(HERO_MORPH.start >= LETTER_BEATS.at(-1)!.hit + 280);
+  assert.ok(HERO_MORPH.end <= C.dot, 'the OO are formed before the dot drops');
   assert.ok(C.colour + 300 <= C.lights + C.lightsFade, 'the mascot is colouring as the lights lift');
 });
 
@@ -34,6 +34,6 @@ test('the recurring title wave waits for the whole entrance', () => {
   assert.ok(C.wave >= C.badge + 800);
 });
 
-test('the actions are usable within three seconds', () => {
-  assert.ok(C.cta + 350 <= 3000);
+test('the actions are usable within eight seconds even with individual reaction beats', () => {
+  assert.ok(C.cta + 350 <= 8000);
 });

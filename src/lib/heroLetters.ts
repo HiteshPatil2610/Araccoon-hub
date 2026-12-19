@@ -1,4 +1,4 @@
-import { HERO_CUES } from './heroCues';
+import { HERO_CUES, HERO_MORPH, LETTER_BEATS } from './heroCues';
 
 // The two O's are the brand logo's eyes (design/logo/spec.md), drawn with the hero's own strokes:
 // a flat lid at the O's rest middle, the socket shifting 2 : 4 toward the gaze, and a pupil at eye
@@ -63,7 +63,7 @@ export function introEye({ s, sx, sy, gaze, blink = 0, start = 152 }: {
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smoothStep = (v: number) => v * v * (3 - 2 * v);
-export const INTRO_END = HERO_CUES.squeeze + HERO_CUES.squeezeLength;
+export const INTRO_END = HERO_MORPH.end;
 
 /** After the squeeze, land the phone letters at their safe heights without a visible snap. */
 export function introStretchHeights(t: number, limits: readonly number[]) {
@@ -74,63 +74,117 @@ export function introStretchHeights(t: number, limits: readonly number[]) {
 }
 
 
-const OPEN_WIDTH = 152;
-const INNER_INSET = 12;
-const PRESS_GAP = 2;
+// Approved vector expressions, in their own 100-unit eye coordinates.
+export const INTRO_EXPRESSIONS: ReadonlyArray<{
+  name: string; stroke: boolean; sides: readonly { d: string; mirror?: boolean }[];
+}> = [
+  { name: 'curious', stroke: false, sides: [{ d: 'M8 119C8 94 26 75 50 75C75 75 92 94 92 119V151C92 176 75 195 50 195C26 195 8 176 8 151Z M39 115a19 19 0 1 0 38 0a19 19 0 1 0 -38 0Z' }, { d: 'M8 119C8 94 26 75 50 75C75 75 92 94 92 119V151C92 176 75 195 50 195C26 195 8 176 8 151Z M39 115a19 19 0 1 0 38 0a19 19 0 1 0 -38 0Z' }] },
+  { name: 'blink', stroke: true, sides: [{ d: 'M17 129 Q50 167 83 129' }, { d: 'M17 129 Q50 167 83 129' }] },
+  { name: 'peek-right', stroke: false, sides: [{ d: 'M8 152V140C8 115 26 96 50 96C74 96 92 115 92 140V152Z M52 134a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z' }, { d: 'M8 152V140C8 115 26 96 50 96C74 96 92 115 92 140V152Z M52 134a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z' }] },
+  { name: 'peek-left', stroke: false, sides: [{ d: 'M4 135C4 106 23 87 50 87C77 87 96 106 96 135C96 164 77 183 50 183C23 183 4 164 4 135Z M14 135a20 20 0 1 0 40 0a20 20 0 1 0 -40 0Z' }, { d: 'M4 135C4 106 23 87 50 87C77 87 96 106 96 135C96 164 77 183 50 183C23 183 4 164 4 135Z M14 135a20 20 0 1 0 40 0a20 20 0 1 0 -40 0Z' }] },
+  { name: 'surprised', stroke: false, sides: [{ d: 'M2 135C2 105 21 85 50 85C79 85 98 105 98 135C98 165 79 185 50 185C21 185 2 165 2 135Z M37 135a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z' }, { d: 'M2 135C2 105 21 85 50 85C79 85 98 105 98 135C98 165 79 185 50 185C21 185 2 165 2 135Z M37 135a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z' }] },
+  { name: 'grumpy', stroke: false, sides: [{ d: 'M9 105L91 130C91 156 74 176 51 176C27 176 9 158 9 135Z M34 142a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z' }, { d: 'M9 105L91 130C91 156 74 176 51 176C27 176 9 158 9 135Z M34 142a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z', mirror: true }] },
+  { name: 'side-eye', stroke: false, sides: [{ d: 'M9 125H91V137C91 160 74 176 50 176C26 176 9 160 9 137Z M22 146a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z' }, { d: 'M9 115C9 101 17 93 32 93H53C75 93 91 110 91 132V134H9Z M22 114a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z' }] },
+  { name: 'worried', stroke: false, sides: [{ d: 'M9 149C14 119 47 97 82 96C92 112 94 135 85 154C74 175 49 183 28 172C18 167 13 159 9 149Z M38 143a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z' }, { d: 'M9 149C14 119 47 97 82 96C92 112 94 135 85 154C74 175 49 183 28 172C18 167 13 159 9 149Z M38 143a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z', mirror: true }] },
+  { name: 'dizzy', stroke: true, sides: [{ d: 'M27 108L73 162 M73 108L27 162' }, { d: 'M22 111L68 165 M68 111L22 165' }] },
+  { name: 'squeeze', stroke: true, sides: [{ d: 'M22 113L77 135L22 157' }, { d: 'M78 113L23 135L78 157' }] },
+];
 
-/**
- * The lead reaches the eye first and waits. Trailing gaps close back-to-front,
- * so its final push comes from the rest of the row catching up, not from a second independent move.
- */
-function packLetters(p: number, offstage: number, contact: number, hitAt: number) {
-  const frontLoad = hitAt + .075;
-  const duration = 1 - frontLoad;
-  const close = (depth: number) => smoothStep(clamp01((p - frontLoad + (depth - 1) * .065) / duration));
-  const lead = p < hitAt
-    ? offstage + (contact - offstage) * smoothStep(p / hitAt)
-    : contact * (1 - close(1));
-  const room = [0];
-  for (let depth = 1; depth <= 3; depth++) {
-    room.push(room[depth - 1]! + 42 * (1 - close(depth)));
-  }
-  return { lead, room };
+const OPEN_WIDTH = 152;
+const OUTER_TRAVEL = 64;
+const PRESS_GAP = 2;
+const ease = (v: number) => smoothStep(clamp01(v));
+
+type Beat = typeof LETTER_BEATS[number];
+const arrivals = new Map<number, Beat>(LETTER_BEATS.map(beat => [beat.index, beat]));
+const side = (index: number) => index < 4 ? -1 : 1;
+export const LETTER_RIPPLE_STEP = 17;
+
+function impact(t: number) {
+  // Fast compression, a small overshoot, then ease out instead of an idle bounce.
+  if (t < 0 || t >= 230) return 0;
+  const p = t / 230;
+  return Math.sin(p * Math.PI * 2.35) * (1 - p) ** 2;
 }
 
-/** Each eye's width is driven by the actual advancing edge of its neighbour, not a separate clock. */
 export function introFrame(t: number, sx: number, sy: number) {
-  const p = clamp01((t - HERO_CUES.squeeze) / HERO_CUES.squeezeLength);
-  const leftOuter = offset(4) + 100 - INNER_INSET - OPEN_WIDTH;
-  const rightOuter = offset(5) + INNER_INSET + OPEN_WIDTH;
-  const leftBank = packLetters(p, -(offset(3) + 260), leftOuter - PRESS_GAP - (offset(3) + 100), .57);
-  const rightBank = packLetters(p, 1050 - offset(6) + 160, rightOuter + PRESS_GAP - offset(6), .65);
-  const cEdge = offset(3) + 100 + leftBank.lead;
-  const nEdge = offset(6) + rightBank.lead;
-  const glance = -.24 + 1.24 * smoothStep(clamp01((t - 265) / 370));
+  const beatIndex = LETTER_BEATS.findLastIndex(beat => t >= beat.hit);
+  const beat = LETTER_BEATS[beatIndex];
+  const previous = LETTER_BEATS[beatIndex - 1];
+  const morph = ease((t - HERO_MORPH.start) / (HERO_MORPH.end - HERO_MORPH.start));
+  const age = beat ? t - beat.hit : 0;
+  const settle = beat ? ease(age / 145) : 0;
+  const prior = previous?.pressure ?? 0;
+  const packed = beat ? prior + (beat.pressure - prior) * settle : 0;
+  const pressure = packed + (1 - packed) * morph;
+  const kick = beat ? impact(age) * (1 - morph) : 0;
+  const nudge = beat ? -side(beat.index) * 16 * kick : 0;
+  const oncoming = LETTER_BEATS[beatIndex + 1];
+  const glance = -.24 + 1.24 * ease((t - 265) / 370);
+  const blend = beat ? ease(age / 75) : 0;
+  // Travel from the impact point, through the OO, to the opposite bank.
+  // Build both banks out from the eyes using their actual, temporarily compressed widths.
+  const motion = Array.from(WORD, (_, i) => {
+    const cue = arrivals.get(i);
+    const strength = beat && cue && cue.hit <= beat.hit
+      ? impact(age - Math.abs(beat.index - i) * LETTER_RIPPLE_STEP) * (1 - morph) : 0;
+    const push = Math.max(0, strength), release = Math.max(0, -strength);
+    const scaleX = 1 - .147 * push + .043 * release;
+    const scaleY = 1 + .058 * push - .021 * release;
+    return { scaleX, scaleY, width: 100 * scaleX,
+      y: 116.5 * (1 - scaleY) - 9 * strength,
+      gap: PRESS_GAP - 1.35 * push + 8 * release };
+  });
+  const rail = Array<number>(10);
+  let edge = offset(4) - OUTER_TRAVEL * (1 - pressure) + nudge;
+  for (let i = 3; i >= 0; i--) {
+    const pos = motion[i]!;
+    edge -= pos.gap + pos.width;
+    rail[i] = edge;
+  }
+  edge = offset(5) + 100 + OUTER_TRAVEL * (1 - pressure) + nudge;
+  for (let i = 6; i <= 9; i++) {
+    const pos = motion[i]!;
+    edge += pos.gap + (i === 7 ? 32 * morph : 0);
+    rail[i] = edge;
+    edge += pos.width;
+  }
   return Array.from(WORD, (c, i) => {
-    if (c === 'O') {
-      const left = i === 4;
-      const restOuter = left ? offset(4) : offset(5) + 100;
-      const openOuter = left ? leftOuter : rightOuter;
-      const outer = left ? Math.max(openOuter, cEdge + PRESS_GAP) : Math.min(openOuter, nEdge - PRESS_GAP);
-      const s = clamp01((outer - openOuter) / (restOuter - openOuter));
-      const revealT = t - (left ? 38 : 116);
-      const open = smoothStep(clamp01(revealT / 245));
-      const opacity = fix(smoothStep(clamp01(revealT / 94)));
-      const bt = clamp01((t - HERO_CUES.blink - (left ? 0 : 18)) / HERO_CUES.blinkLength);
-      const blink = Math.max(1 - open, Math.sin(Math.PI * bt) ** 2);
-      const flinch = (left ? -.54 : .2) * Math.sin(Math.PI * s);
-      const e = introEye({ s, sx, sy, gaze: glance + flinch, blink });
-      // A very small staggered lift on entry; once touched, the horizontal shove
-      // and the eye lengthening under pressure are the only motion of the outlines.
-      const lift = Math.min(13, 4 / Math.max(sy, .001)) * (1 - open);
-      return { d: e.d, x: fix(left ? outer : outer - e.w), y: fix((233 - e.h) / 2 + lift), width: e.w, opacity };
+    if (c !== 'O') {
+      const cue = arrivals.get(i)!;
+      const flight = ease((t - cue.start) / (cue.hit - cue.start));
+      const outside = side(i) < 0 ? -132 : 1082;
+      const pictureX = outside + (rail[i]! - outside) * flight;
+      const { y, width, scaleX, scaleY } = motion[i]!;
+      return { d: glyph(c, 233) ?? '', x: fix(pictureX), y: fix(y),
+        width: fix(width), scaleX, scaleY, opacity: t < cue.start ? 0 : 1 };
     }
-    // Keep N and H together under load; release the normal HUB word space on the settle.
-    const builtInWordSpace = i >= 7 ? 32 * (1 - smoothStep(clamp01((p - .84) / .16))) : 0;
-    const x = i < 4
-      ? offset(i) + leftBank.lead - leftBank.room[3 - i]!
-      : offset(i) + rightBank.lead + rightBank.room[i - 6]! - builtInWordSpace;
-    return { d: glyph(c, 233) ?? '', x: fix(x), y: 0, width: 100, opacity: 1 };
+    const left = i === 4;
+    const revealT = t - (left ? 38 : 116);
+    const open = ease(revealT / 245);
+    const opacity = fix(ease(revealT / 94));
+    const bt = clamp01((t - HERO_CUES.blink - (left ? 0 : 18)) / HERO_CUES.blinkLength);
+    const blink = Math.max(1 - open, Math.sin(Math.PI * bt) ** 2);
+    const close = ease((blink - .39) / .49);
+    const lift = Math.min(13, 4 / Math.max(sy, .001)) * (1 - open);
+    const aim = glance + (oncoming ? side(oncoming.index) * .2 * ease((t - oncoming.start) / 240) : 0);
+    const e = introEye({ s: pressure, sx, sy, gaze: aim, start: OPEN_WIDTH });
+    const outer = offset(i) + (left ? -1 : 1) * OUTER_TRAVEL * (1 - pressure) + (left ? 0 : 100) + nudge;
+    const x = fix(left ? outer : outer - e.w);
+    const expressions = INTRO_EXPRESSIONS.map(({ name }) => {
+      const base = name === 'curious' ? (1 - close) * (beatIndex === 0 ? 1 - blend : Number(!beat))
+        : name === 'blink' ? close * Number(!beat) : 0;
+      const reaction = name === beat?.expression ? blend : name === previous?.expression ? 1 - blend : 0;
+      const kx = e.w * (reaction > 0 ? .0095 : .0081) * (1 - .09 * kick);
+      const height = name === 'curious' ? 1 - .72 * blink : name === 'blink' ? .52 + .48 * close : 1 + .24 * kick;
+      const ky = kx * sx / Math.max(sy, .001) * height;
+      const centerY = 116.5 + lift - 9 * kick;
+      const centerX = x + e.w / 2 + (reaction === 0 ? .035 * e.w * ease((t - 250) / 190) : 0);
+      return { opacity: fix((base + reaction) * (1 - morph) * opacity),
+        transform: `translate(${fix(centerX - kx * 50)} ${fix(centerY - ky * 135)}) scale(${kx} ${ky})` };
+    });
+    return { d: e.d, x, y: fix((233 - e.h) / 2 + lift), width: e.w,
+      opacity, inkOpacity: fix(morph * opacity), expressions };
   });
 }
 

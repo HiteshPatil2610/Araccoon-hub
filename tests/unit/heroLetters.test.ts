@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HERO_CUES } from '../../src/lib/heroCues';
-import { EYE, EYE_AIM_Y, eye, gazeToward, glyph, heights, INTRO_END, introEye, introFrame, introStretchHeights, offset, stops } from '../../src/lib/heroLetters';
+import { HERO_CUES, HERO_MORPH, LETTER_BEATS } from '../../src/lib/heroCues';
+import { EYE, EYE_AIM_Y, eye, gazeToward, glyph, heights, INTRO_END, INTRO_EXPRESSIONS, LETTER_RIPPLE_STEP, introEye, introFrame, introStretchHeights, offset, stops } from '../../src/lib/heroLetters';
 
 test('stacked hero end letters share a maximum but move independently', () => {
   const edge = new Float32Array(1050).fill(950);
@@ -92,35 +92,44 @@ test('the eyes open out of darkness one after the other', () => {
   assert.equal(open[5]!.opacity, 1);
 });
 
-test('the arriving C and N determine exactly when each eye compresses', () => {
-  const rest = introFrame(0, .34, .55);
-  let leftFirst = -1, rightFirst = -1;
-  for (let t = 0; t <= INTRO_END; t += 5) {
-    const f = introFrame(t, .34, .55);
-    const l = f[4]!, r = f[5]!;
-    if (l.width < rest[4]!.width) {
-      if (leftFirst === -1) leftFirst = t;
-      assert.ok(Math.abs(l.x - (f[3]!.x + 100) - 2) < .025);
-    } else assert.equal(l.x, rest[4]!.x);
-    if (r.width < rest[5]!.width) {
-      if (rightFirst === -1) rightFirst = t;
-      assert.ok(Math.abs(f[6]!.x - r.x - r.width - 2) < .025);
-    }
+test('the letters arrive right then left, each with its own readable reaction', () => {
+  assert.ok(INTRO_EXPRESSIONS.find(e => e.name === 'dizzy')?.sides.every(side => side.d.match(/M/g)?.length === 2));
+  const order = LETTER_BEATS.map(beat => beat.index);
+  assert.deepEqual(order, [6, 3, 7, 2, 8, 1, 9, 0]);
+  const gaps = LETTER_BEATS.slice(1).map((beat, i) => beat.start - LETTER_BEATS[i]!.start);
+  assert.ok(new Set(gaps).size > 5);
+  assert.equal(new Set(LETTER_BEATS.map(beat => beat.expression)).size, 8);
+  for (const [i, beat] of LETTER_BEATS.entries()) {
+    const before = introFrame(beat.start - 1, .34, .55);
+    const during = introFrame((beat.start + beat.hit) / 2, .34, .55);
+    assert.equal(before[beat.index]!.opacity, 0);
+    assert.equal(during[beat.index]!.opacity, 1);
+    assert.ok(beat.index < 4 ? during[beat.index]!.x > before[beat.index]!.x : during[beat.index]!.x < before[beat.index]!.x);
+    const release = LETTER_BEATS[i + 1]?.start ?? HERO_MORPH.start;
+    assert.ok(release - beat.hit >= 240, 'no new entrance cuts off the reaction');
+    const pose = INTRO_EXPRESSIONS.findIndex(e => e.name === beat.expression);
+    const hold = introFrame(release - 15, .34, .55);
+    assert.ok([4, 5].every(k => hold[k]!.expressions?.[pose]?.opacity === 1));
   }
-  assert.ok(leftFirst > HERO_CUES.squeeze && rightFirst > leftFirst);
 });
 
-test('outside letters catch up first and every gap returns to the final wordmark spacing', () => {
-  const early = introFrame(HERO_CUES.squeeze + HERO_CUES.squeezeLength * .62, .34, .55);
-  const later = introFrame(HERO_CUES.squeeze + HERO_CUES.squeezeLength * .72, .34, .55);
-  const gap = (frame: typeof early, a: number, b: number) => frame[b]!.x - frame[a]!.x - frame[a]!.width;
-  assert.ok(gap(early, 0, 1) < gap(early, 1, 2) && gap(early, 1, 2) < gap(early, 2, 3), 'R and A catch their neighbours before C pushes');
-  assert.ok(gap(later, 8, 9) < gap(later, 7, 8) && gap(later, 7, 8) < gap(later, 6, 7), 'B and U catch up before the right bank pushes');
+test('each incoming letter touches the rail and bumps the eyes', () => {
+  for (const beat of LETTER_BEATS) {
+    const touch = introFrame(beat.hit, .34, .55);
+    const i = beat.index;
+    const gap = i < 4 ? touch[i + 1]!.x - touch[i]!.x - 100 : touch[i]!.x - touch[i - 1]!.x - touch[i - 1]!.width;
+    assert.ok(Math.abs(gap - 2) < .025, 'touches the adjacent letter or eye');
+    const kick = introFrame(beat.hit + 32, .34, .55);
+    assert.ok(kick[i]!.y < touch[i]!.y);
+    assert.notEqual(kick[4]!.x + kick[4]!.width/2, touch[4]!.x + touch[4]!.width/2);
+  }
   const end = introFrame(INTRO_END, .34, .55);
-  assert.equal(gap(end, 6, 7), 34, 'release the word space before HUB');
-  for (let t = 0; t <= INTRO_END; t += 10) {
+  assert.equal(end[7]!.x - end[6]!.x - 100, 34, 'restore the HUB spacing');
+  for (let t = 0; t <= INTRO_END; t += 9) {
     const f = introFrame(t, .34, .55);
-    for (const a of [0, 1, 2, 6, 7, 8]) assert.ok(gap(f, a, a + 1) >= 1.98);
+    for (const a of [0, 1, 2, 6, 7, 8]) {
+      if (f[a]!.opacity && f[a + 1]!.opacity) assert.ok(f[a + 1]!.x - f[a]!.x - f[a]!.width >= .9);
+    }
   }
 });
 
@@ -129,7 +138,7 @@ test('during the entrance the letters never overlap the eyes, and it ends at res
     for (let t = 0; t <= INTRO_END; t += 10) {
       const f = introFrame(t, sx, sy);
       const leftEye = f[4]!.x, rightEyeEnd = f[5]!.x + f[5]!.width;
-      assert.ok(f[3]!.x + 100 <= leftEye + 1e-6, `C clears the left eye at ${t} ms`);
+      assert.ok(f[3]!.x + f[3]!.width <= leftEye + 1e-6, `C clears the left eye at ${t} ms`);
       assert.ok(rightEyeEnd <= f[6]!.x + 1e-6, `N clears the right eye at ${t} ms`);
       assert.ok(leftEye + f[4]!.width <= f[5]!.x + 1e-6, `the eyes do not overlap at ${t} ms`);
     }
@@ -207,4 +216,38 @@ test('the phone stretch joins the finished squeeze and settles exactly at every 
     if (cap > 233) assert.ok(233 < a[i]! && a[i]! < b[i]! && b[i]! < cap);
   });
   assert.deepEqual(introStretchHeights(INTRO_END + HERO_CUES.phoneSettle, caps), caps);
+});
+
+test('approved Curious, Blink and Squeeze cues hand off to the exact OO', () => {
+  const at = (t: number) => introFrame(t, .34, .55)[4]!;
+  assert.equal(at(0).expressions?.[0]?.opacity, 0);
+  assert.equal(at(315).expressions?.[0]?.opacity, 1);
+  assert.ok(at(507).expressions?.[1]?.opacity === 1);
+  const squeeze = INTRO_EXPRESSIONS.findIndex(p => p.name === 'squeeze');
+  const dizzy = INTRO_EXPRESSIONS.findIndex(p => p.name === 'dizzy');
+  assert.equal(at(5250).expressions?.[squeeze]?.opacity, 1);
+  assert.equal(at(5930).expressions?.[dizzy]?.opacity, 1);
+  assert.equal(at(INTRO_END).inkOpacity, 1);
+  assert.ok(at(INTRO_END).expressions?.every(pose => pose.opacity === 0));
+  assert.equal(at(INTRO_END).d, eye(233));
+});
+
+test('every landed letter squeezes and shifts in order after each hit, including across the eyes', () => {
+  for (const [n, beat] of LETTER_BEATS.entries()) {
+    const rest = introFrame(beat.hit, .34, .55);
+    for (const affected of LETTER_BEATS.slice(0, n + 1)) {
+      const i = affected.index;
+      const wave = Math.abs(i - beat.index) * LETTER_RIPPLE_STEP;
+      if (wave > 0) assert.equal(introFrame(beat.hit + wave - 1, .34, .55)[i]!.width, 100);
+      const pushed = introFrame(beat.hit + wave + 35, .34, .55)[i]!;
+      assert.ok(pushed.width < 94 && pushed.width >= 88);
+      assert.ok(Math.abs(pushed.y - rest[i]!.y) > 4);
+    }
+  }
+  const stable = introFrame(INTRO_END, .34, .55);
+  for (const [i, pose] of stable.entries()) {
+    assert.equal(pose.x, offset(i));
+    assert.equal(pose.width, 100);
+    assert.equal(pose.y, 0);
+  }
 });
