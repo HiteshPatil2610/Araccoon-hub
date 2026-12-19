@@ -213,11 +213,11 @@ export function Analytics() {
         {!data && !loading && <p>Recent activity unavailable.</p>}
       </section>
 
-      <section className="panel p-4 mt-6 border-danger">
-        <h2 className="text-[30px]">Danger zone</h2>
+      <details className="panel p-4 mt-6 border-danger">
+        <summary className="cursor-pointer py-3 font-semibold">Advanced · Reset analytics</summary>
         <p className="text-sm text-muted-fg mt-1">Clear all clicks and conversions (for example after testing). Products are not affected.</p>
         <button type="button" className="btn btn-danger mt-3" onClick={() => setResetOpen(true)}>Reset analytics…</button>
-      </section>
+      </details>
 
       <ConfirmDialog open={deletingConversion !== null} title={`Delete conversion for “${deletingConversion?.productTitle ?? ''}”?`} message={<>This removes this recorded conversion permanently.{deleteError && <p role="alert" className="field-error mt-3">{deleteError}</p>}</>} confirmLabel="Delete conversion" danger busy={deleting} onClose={() => { setDeletingConversion(null); setDeleteError(''); }} onConfirm={async () => { if (!deletingConversion || deleteLock.current) return; deleteLock.current = true; setDeleting(true); setDeleteError(''); try { await api.deleteConversion(deletingConversion.id); setDeletingConversion(null); await load(); } catch(e) { setDeleteError(e instanceof Error ? e.message : 'Could not delete conversion.'); } finally { deleteLock.current = false; setDeleting(false); } }} />
       <AddConversion open={adding} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); void load(); toast('success', 'Sale recorded.'); }} />

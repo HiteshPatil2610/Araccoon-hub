@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useToast } from './Toasts';
 import { Link } from 'react-router';
 import { Bookmark, Plus, X } from 'lucide-react';
 import type { PublicProduct } from '../../shared/types';
@@ -6,28 +7,39 @@ import { LIST_MAX, NAME_MAX, cleanName, uniqueName, useStashLists } from '../lib
 
 /**
  * The save button's behaviour, shared by product cards and Quick View: an unsaved find goes straight
- * into the list used last (one tap, like a wishlist heart) and the picker opens so it can go elsewhere too;
+ * into the list used last (one tap, like a wishlist heart) with Undo on cards and an inline picker inside the dialog;
  * a saved find opens the picker.
  */
-export function useSaveToList(product: PublicProduct) {
+export function useSaveToList(product: PublicProduct, inline = false) {
+  const toast = useToast();
   const stash = useStashLists();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
-  const inLists = stash.lists.filter(l => l.ids.includes(product.id));
+  const inLists = stash.byFind.get(product.id) ?? [];
   const press = () => {
     if (open) { setOpen(false); return; }
     const listId = stash.quickSave(product.id);
     const list = listId ? stash.lists.find(l => l.id === listId) : null;
     setStatus(list ? `Saved to “${list.name}”` : '');
-    setOpen(true);
+    if (list && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      trigger.current?.querySelector('svg')?.animate([
+        { transform: 'scale(.8)' }, { transform: 'scale(1.18)', offset: .45 }, { transform: 'none' },
+      ], { duration: 260, easing: 'ease-out' });
+    }
+    if (list && !inline) {
+      toast('success', 'Saved to “' + list.name + '”', {
+        label: 'Undo', run: () => stash.undoSave(list.id, product.id),
+        secondary: { label: 'Change list', run: () => { trigger.current?.focus(); setOpen(true); } },
+      });
+    } else setOpen(true);
   };
   return { saved: inLists.length > 0, inLists, open, close: () => setOpen(false), press, trigger, status };
 }
 
 /** Quick View's save pill and its picker, which opens on a row of its own under the pill. */
 export function QuickViewSave({ product }: { product: PublicProduct }) {
-  const save = useSaveToList(product);
+  const save = useSaveToList(product, true);
   const pickerId = useId();
   const label = !save.saved ? 'Save to a list' : save.inLists.length === 1 ? `In “${save.inLists[0]!.name}”` : `In ${save.inLists.length} lists`;
   return (

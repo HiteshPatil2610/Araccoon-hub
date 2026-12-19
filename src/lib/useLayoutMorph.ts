@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { usePrefersReducedMotion } from '../components/cine';
 
 /**
  * Smooths layout jumps when the viewport changes size (breakpoints, maximise/restore, rotating a phone).
@@ -15,7 +16,7 @@ interface Box { x: number; y: number; w: number; h: number }
 
 const JUMP_PX = 14;
 const JUMP_SCALE = 0.06;
-const DURATION = 560;
+const DURATION = 380;
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 
 function box(el: HTMLElement, root: HTMLElement): Box | null {
@@ -33,9 +34,10 @@ function box(el: HTMLElement, root: HTMLElement): Box | null {
 }
 
 export function useLayoutMorph() {
+  const reduced = usePrefersReducedMotion();
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof Element.prototype.animate !== 'function') return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    if (reduced || typeof window === 'undefined' || typeof Element.prototype.animate !== 'function') return;
+    const catalog = document.getElementById('finds');
     let last = new Map<HTMLElement, Box>();
     const running = new Map<HTMLElement, Animation>();
     let frame = 0;
@@ -51,52 +53,81 @@ export function useLayoutMorph() {
       return next;
     };
 
-    const onResize = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const next = measure();
-        if (!reduced.matches) {
-          for (const [el, now] of next) {
-            const was = last.get(el);
-            if (!was) {
-              // newly shown at this size (e.g. flanks, inline nav links): fade it in rather than pop
-              if (last.size) running.set(el, el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION, easing: EASE }));
-              continue;
-            }
-            const dx = (was.x + was.w / 2) - (now.x + now.w / 2);
-            const dy = (was.y + was.h / 2) - (now.y + now.h / 2);
-            const mode = el.dataset.morph;
-            const scaled = mode !== 'move';
-            const sy = scaled ? was.h / now.h : 1;
-            const sx = mode === 'type' ? sy : scaled ? was.w / now.w : 1;
-            const jumped = Math.abs(dx) > JUMP_PX || Math.abs(dy) > JUMP_PX || Math.abs(sx - 1) > JUMP_SCALE || Math.abs(sy - 1) > JUMP_SCALE;
-            if (!jumped) continue;
-            running.get(el)?.cancel();
-            const from = `translate(${dx}px, ${dy}px)` + (scaled ? ` scale(${sx}, ${sy})` : '');
-            const a = el.animate([{ transform: from }, { transform: 'translate(0, 0)' }], { duration: DURATION, easing: EASE, composite: 'add' });
-            running.set(el, a);
-            a.onfinish = a.oncancel = () => { if (running.get(el) === a) running.delete(el); };
+    function play(el: HTMLElement, frames: Keyframe[], duration: number, delay = 0) {
+      running.get(el)?.cancel();
+      const animation = el.animate(frames, { duration, delay, easing: EASE, fill: 'backwards' });
+      running.set(el, animation);
+      animation.onfinish = animation.oncancel = () => {
+        if (running.get(el) === animation) running.delete(el);
+      };
+    }
+
+    // Read all geometry together. Only animate products in view and never send
+    // cards flying across a long page when the sort order reverses.
+    function update(gridChange: boolean) {
+      const next = measure();
+      const bounds = gridChange && catalog?.getBoundingClientRect();
+      let stagger = 0;
+      for (const [el, now] of next) {
+        const was = last.get(el);
+        if (gridChange) {
+          if (!bounds || !catalog?.contains(el)) continue;
+          const top = bounds.top + now.y;
+          if (top >= window.innerHeight || top + now.h <= 0) continue;
+          if (!was) {
+            play(el, [{ opacity: .35, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+              240, Math.min(stagger++ * 24, 96));
+            continue;
           }
         }
-        last = next;
-      });
-    };
+        if (!was) continue;
+        const dx = (was.x + was.w / 2) - (now.x + now.w / 2);
+        const dy = (was.y + was.h / 2) - (now.y + now.h / 2);
+        const mode = el.dataset.morph;
+        const sy = gridChange || mode === 'move' ? 1 : was.h / now.h;
+        const sx = gridChange || mode === 'move' ? 1 : mode === 'type' ? sy : was.w / now.w;
+        const jumped = Math.abs(dx) > JUMP_PX || Math.abs(dy) > JUMP_PX || Math.abs(sx - 1) > JUMP_SCALE || Math.abs(sy - 1) > JUMP_SCALE;
+        if (!jumped) continue;
+        const distance = Math.hypot(dx, dy);
+        const fraction = gridChange ? Math.min(1, 64 / distance) : 1;
+        const from = 'translate(' + dx * fraction + 'px,' + dy * fraction + 'px) scale(' + sx + ',' + sy + ')';
+        play(el, [{ transform: from, opacity: fraction < 1 ? .55 : 1 }, { transform: 'none', opacity: 1 }],
+          gridChange ? 260 : DURATION);
+      }
+      last = next;
+    }
 
-    // first snapshot once fonts and images have settled; refresh it whenever the DOM changes shape
-    const snapshot = () => { last = measure(); };
-    const t = window.setTimeout(snapshot, 600);
-    void document.fonts?.ready.then(snapshot);
-    let idle = 0;
-    const mo = new MutationObserver(() => { clearTimeout(idle); idle = window.setTimeout(snapshot, 250); });
-    mo.observe(document.body, { childList: true, subtree: true });
+    const onResize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => update(false));
+    };
+    last = measure();
+    // A short, one-time handoff from the hero. Leave content visible if the
+    // observer never fires, and skip the entrance for deep links and Back.
+    const firstRow = catalog?.querySelector('.find-grid');
+    const entrance = new IntersectionObserver(([entry], self) => {
+      if (!entry?.isIntersecting) return;
+      self.disconnect();
+      if (entry.boundingClientRect.top < 0 || document.activeElement?.closest('.find-grid')) return;
+      let index = 0;
+      for (const card of entry.target.querySelectorAll<HTMLElement>('.product-card')) {
+        if (index === 6) break;
+        play(card, [{ opacity: .5, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 320, index++ * 28);
+      }
+    });
+    if (firstRow && firstRow.getBoundingClientRect().top >= innerHeight) entrance.observe(firstRow);
+    // Ignore toast timers, bookmark updates, dialog contents and search text.
+    const observer = new MutationObserver(records => {
+      if (records.some(r => r.target instanceof Element && r.target.matches('#finds, .find-grid'))) update(true);
+    });
+    if (catalog) observer.observe(catalog, { childList: true, subtree: true });
     window.addEventListener('resize', onResize);
     return () => {
-      clearTimeout(t);
-      clearTimeout(idle);
       cancelAnimationFrame(frame);
-      mo.disconnect();
+      entrance.disconnect();
+      observer.disconnect();
       window.removeEventListener('resize', onResize);
       running.forEach(a => a.cancel());
     };
-  }, []);
+  }, [reduced]);
 }

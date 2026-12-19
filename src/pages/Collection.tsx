@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import type { PublicCollection } from '../../shared/collections';
 import type { PublicProduct } from '../../shared/types';
-import { formatProductCopy } from '../../shared/productCopy';
+import { displayProduct } from '../lib/discovery';
 import { api, HttpError } from '../lib/api';
 import { initialData } from '../lib/initialData';
 import { useOutbound, type OutboundSource } from '../lib/outbound';
@@ -46,7 +46,7 @@ function CollectionView({ slug }: { slug: string }) {
   const [collection, retry] = useCollection(slug);
   const loaded = collection && typeof collection === 'object' ? collection : null;
   usePageMeta(loaded ? `${loaded.title} — Raccoon Hub` : 'Collection — Raccoon Hub', loaded?.description || undefined);
-  const products = useMemo(() => (loaded?.products ?? []).map(p => ({ ...p, ...formatProductCopy(p.title, p.description) })), [loaded]);
+  const products = useMemo(() => (loaded?.products ?? []).map(displayProduct), [loaded]);
   const outbound = useOutbound();
   const [quick, setQuick] = useState<PublicProduct | null>(null);
 
@@ -61,7 +61,7 @@ function CollectionView({ slug }: { slug: string }) {
           <button type="button" className="btn btn-primary" onClick={retry}>Try again</button>
         </div>
       ) : !loaded ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 mt-10" aria-busy="true" aria-label="Loading collection">
+        <div className="find-grid mt-10" aria-busy="true" aria-label="Loading collection">
           {Array.from({ length: 4 }, (_, i) => <div key={i} className="panel h-64 sm:h-96 !bg-muted" />)}
         </div>
       ) : (
@@ -73,9 +73,9 @@ function CollectionView({ slug }: { slug: string }) {
             <p className="mt-4 font-display text-2xl leading-none">[{String(products.length).padStart(2, '0')} {products.length === 1 ? 'find' : 'finds'}]</p>
           </header>
           <CompareFinds finds={products} onOpen={setQuick} />
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 mt-10">
-            {products.map((p, i) => (
-              <ProductCard key={p.id} product={p} index={i} onQuickView={setQuick} />
+          <div className="find-grid mt-10">
+            {products.map(p => (
+              <ProductCard key={p.id} product={p} onQuickView={setQuick} />
             ))}
           </div>
           <p className="mt-16 text-xs text-muted-fg">As an Amazon Associate, Raccoon Hub earns from qualifying purchases.</p>

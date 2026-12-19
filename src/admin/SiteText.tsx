@@ -7,6 +7,9 @@ import { useToast } from '../components/Toasts';
 import { SITE_TEXT_GROUPS, SITE_TEXT_KEYS, siteTextField, type SiteText, type SiteTextKey, type SiteTextPatch, type SiteTextState } from '../../shared/siteText';
 
 /** Owner editor for the short storefront copy (announcement, hero, footer, search snippet). */
+// Retain legacy overrides in storage for compatibility, but only expose rendered fields.
+const editable = SITE_TEXT_KEYS.filter(key => !key.startsWith('heroLine'));
+
 export function SiteTextEditor() {
   const toast = useToast();
   const replaceLive = useReplaceSiteText();
@@ -28,7 +31,7 @@ export function SiteTextEditor() {
   }, []); // load once
 
   const changed = useMemo(
-    () => (form && state ? SITE_TEXT_KEYS.filter(k => form[k].trim() !== state.values[k]) : []),
+    () => (form && state ? editable.filter(k => form[k].trim() !== state.values[k]) : []),
     [form, state],
   );
 
@@ -74,7 +77,7 @@ export function SiteTextEditor() {
           {SITE_TEXT_GROUPS.map(group => (
             <fieldset key={group} className="space-y-5">
               <legend className="eyebrow text-muted-fg mb-3">{group}</legend>
-              {SITE_TEXT_KEYS.filter(key => siteTextField(key).group === group).map(key => {
+              {editable.filter(key => siteTextField(key).group === group).map(key => {
                 const field = siteTextField(key);
                 const id = `st-${key}`;
                 const value = form[key];

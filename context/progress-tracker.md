@@ -6,6 +6,10 @@ Feature-complete for the public (source-available) release; preparing first prod
 
 ### Latest changes
 
+19 Dec 2026 — Refined motion across the storefront and owner hub on improve-browsing. The hero resumes after interaction, visible products ease into place when results change, and Quick View, filters, saves and Stash have coordinated transitions. Typecheck, build, 201 unit tests and the Edge suite passed across five viewport sizes. Also checked rapid filtering and reduced motion with seven local product fixtures.
+
+18 Dec 2026 — Compact discovery controls, shared cards, indexed browsing, one-tap bookmarks and lighter navigation. Added mobile sort and filter sheet, list comparisons, owner checks and a draft desk guide. Typecheck, production build, 201 tests and six Edge checks across five viewports passed. Local Vite on 5175 returned 15 finds. Verified desktop and phone catalog, light and dark themes, Quick View, one-tap save, Change list and Stash in a temporary Edge profile. Also checked seven public fixtures in the built client. No live data edits, purchase or deployment.
+
 18 Dec 2026 — Integrated the responsive wordmark, minimal storefront controls and saved theme toggle. Typecheck, all 198 tests, production build and all six responsive browser checks passed. Checked the built client with fixture data in Edge at desktop, tablet and phone sizes, including light/dark persistence and catalog focus. The dev server could not connect to its database. Production unverified.
 
 | Date | Change | Verification |

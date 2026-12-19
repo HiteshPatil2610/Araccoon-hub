@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, CheckCircle2, Dices, ExternalLink, Share2, X } from 'lucide-react';
+import { cardSummary, cardTitle, shelves } from '../lib/discovery';
+import { ArrowUpRight, Dices, ExternalLink, Share2 } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { ProductImage } from './ProductImage';
 import { storeLabel } from './ProductCard';
@@ -40,7 +40,6 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
   }, [quickId]);
   const share = (find: PublicProduct) => shareLink(`${window.location.origin}${findPath(find)}`, find.title, toast, 'Link copied. Paste it anywhere to share this find.');
   return (
-    <>
       <Dialog open={quick !== null} onClose={onCloseQuick} title="Quick view" wide animated>
         {quick && (
           <div ref={root}>
@@ -57,11 +56,16 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
                 <div className="cd-still aspect-square quick-view__frame">
                   <ProductImage key={quick.id} src={quick.imageUrl} title={quick.title} className="w-full h-full object-contain p-[8%]" />
                 </div>
-                <div>
-                  <button type="button" disabled={outbound.state?.status === 'opening'} className="btn btn-primary btn-bar" onClick={() => { void outbound.open(quick, from); onCloseQuick(); }}>
+                <div className="quick-view__buy">
+                  <button type="button" disabled={outbound.state?.status === 'opening'} className="btn btn-primary btn-bar" onClick={() => void outbound.open(quick, from)}>
                     View on {storeLabel(quick.store)} <ArrowUpRight className="w-4 h-4" />
                   </button>
-                  <p className="mt-2 text-xs text-muted-fg">Opens Amazon in a new tab. Prices are set by Amazon.</p>
+                  <div role="status" className="mt-2 text-xs text-muted-fg">
+                    {outbound.state?.product.id !== quick.id ? 'Prices on Amazon · Opens in a new tab' :
+                      outbound.state.status === 'blocked' && outbound.state.url ?
+                        <a className="btn" href={outbound.state.url} target="_blank" rel="noopener noreferrer">Popup blocked. Open Amazon <ExternalLink size={16} /></a> :
+                        outbound.state.status === 'opening' ? 'Opening Amazon…' : 'Opened in a new tab'}
+                  </div>
                 </div>
                 <div className="quick-view__actions">
                   <QuickViewSave key={quick.id} product={quick} />
@@ -69,14 +73,17 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
                   {surprise && onSurprise && <button type="button" className="btn" onClick={onSurprise}><Dices className="w-4 h-4" aria-hidden="true" /> Another one</button>}
                 </div>
               </div>
-              <div className="quick-view__body">
+              <div key={quick.id} className="quick-view__body">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <SectionLabel className="text-muted-fg">{quick.category}</SectionLabel>
+                  <SectionLabel className="text-muted-fg">{shelves(quick).join(' · ')}</SectionLabel>
                   {quick.badge && <span className="chip !bg-red !border-red !text-white">{quick.badge}</span>}
                   {quick.tier && <span className="chip">{TIER_LABELS[quick.tier]}</span>}
                 </div>
                 {(quick.brand || quick.productType) && (
                   <p className="mt-3 text-sm text-muted-fg">{[quick.brand, quick.productType].filter(Boolean).join(' · ')}</p>
+                )}
+                {(quick.description.length > 280 || quick.specs.length > 0) && (
+                  <p className="mt-3 text-sm font-semibold break-words">{cardSummary(quick)}</p>
                 )}
                 {quick.pickNote && (
                   <figure className="pick-note">
@@ -84,7 +91,12 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
                     <blockquote className="mt-2">{quick.pickNote}</blockquote>
                   </figure>
                 )}
-                <ProductDescription text={quick.description} className="mt-4" />
+                {quick.description.length > 280 ? (
+                  <details key={quick.id} className="mt-4">
+                    <summary className="cursor-pointer py-3 font-semibold">More details</summary>
+                    <ProductDescription text={quick.description} />
+                  </details>
+                ) : <ProductDescription text={quick.description} className="mt-4" />}
               </div>
             </div>
             {/* Outside the two columns, so the sticky image and actions never ride over it. */}
@@ -96,7 +108,7 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
                     <li key={p.id}>
                       <button type="button" className="quick-view__tile" onClick={() => show(p, true)}>
                         <span className="cd-still quick-view__tile-image"><ProductImage src={p.imageUrl} title={p.title} compact className="w-full h-full object-contain p-[10%]" /></span>
-                        <span className="quick-view__tile-title">{p.title}</span>
+                        <span className="quick-view__tile-title">{cardTitle(p.title)}</span>
                       </button>
                     </li>
                   ))}
@@ -106,31 +118,6 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
           </div>
         )}
       </Dialog>
-
-      <AnimatePresence>
-        {outbound.state && (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
-            role="status" className="fixed bottom-6 left-4 right-4 sm:left-auto sm:w-96 z-50 rounded-[var(--radius-l)] bg-ink-700 text-white shadow-[var(--shadow-card)] px-4 pb-4 pt-6">
-            {/* BookingCard notch medallion */}
-            <span className="absolute -top-[18px] left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-red border-[3px] border-ink-700 flex items-center justify-center" aria-hidden="true"><CheckCircle2 className="w-4 h-4" /></span>
-            <div className="flex items-start gap-3">
-              <div className="flex-1 min-w-0">
-                <p className="eyebrow text-[var(--cd-gray-300)]">
-                  {outbound.state.status === 'opening' ? 'Opening Amazon…' : outbound.state.status === 'opened' ? 'Opened in a new tab' : 'Your browser blocked the new tab'}
-                </p>
-                <p className="font-display text-2xl leading-none mt-2 truncate">{outbound.state.product.title}</p>
-                {outbound.state.status === 'blocked' && outbound.state.url && (
-                  <a href={outbound.state.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-bar mt-3">
-                    Open on Amazon <ExternalLink className="w-4 h-4" />
-                  </a>
-                )}
-              </div>
-              <button type="button" disabled={outbound.state.status === 'opening'} onClick={outbound.dismiss} aria-label="Dismiss" className="icon-btn !border-white/40"><X className="w-4 h-4" /></button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
   );
 }
 

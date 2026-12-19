@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { X } from 'lucide-react';
 import type { PublicProduct } from '../../shared/types';
-import { COMPARE_PARAM, MAX_COMPARE, comparable, compareRows, compareValue, parseCompare } from '../lib/compare';
+import { COMPARE_PARAM, MAX_COMPARE, comparisonCandidates, comparisonGroup, compareRows, compareValue, parseCompare } from '../lib/compare';
 import { ProductImage } from './ProductImage';
 
 /**
@@ -12,9 +12,14 @@ import { ProductImage } from './ProductImage';
 export function CompareFinds({ finds, onOpen }: { finds: readonly PublicProduct[]; onOpen: (find: PublicProduct) => void }) {
   const [params, setParams] = useSearchParams();
   const [onlyDifferences, setOnlyDifferences] = useState(false);
-  const candidates = useMemo(() => finds.filter(comparable), [finds]);
+  const candidates = useMemo(() => comparisonCandidates(finds), [finds]);
   const value = params.get(COMPARE_PARAM);
-  const picked = useMemo(() => parseCompare(value, finds), [value, finds]);
+  const picked = useMemo(() => {
+    const items = parseCompare(value, candidates);
+    if (!items[0]) return [];
+    const group = comparisonGroup(items[0]);
+    return items.filter(item => comparisonGroup(item) === group);
+  }, [value, candidates]);
   const rows = useMemo(() => compareRows(picked), [picked]);
 
   if (candidates.length < 2) return null;
@@ -34,7 +39,7 @@ export function CompareFinds({ finds, onOpen }: { finds: readonly PublicProduct[
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h2 id="compare-heading" className="text-4xl sm:text-5xl leading-none">Compare</h2>
-          <p className="mt-2 text-sm text-muted-fg">Pick two to four finds to see them side by side.</p>
+          <p className="mt-2 text-sm text-muted-fg">Pick two to four similar finds to see them side by side.</p>
         </div>
         {picked.length > 0 && <button type="button" className="btn btn-ghost !px-2" onClick={() => pick([])}>Clear</button>}
       </div>
@@ -43,7 +48,7 @@ export function CompareFinds({ finds, onOpen }: { finds: readonly PublicProduct[
         {candidates.map(find => {
           const on = picked.some(p => p.id === find.id);
           return (
-            <button key={find.id} type="button" aria-pressed={on} disabled={!on && full} onClick={() => toggle(find)} className={`btn ${on ? 'btn-mint' : ''}`}>
+            <button key={find.id} type="button" aria-pressed={on} disabled={!on && (full || (!!picked[0] && comparisonGroup(picked[0]) !== comparisonGroup(find)))} onClick={() => toggle(find)} className={`btn ${on ? 'btn-mint' : ''}`}>
               <span className="compare__pick">{find.title}</span>
             </button>
           );

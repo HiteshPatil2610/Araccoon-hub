@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 // The visitor's stash: named lists of saved finds ("Your stash", "Gift ideas", "Desk setup"…), like a
 // wishlist with collections. A find can sit in several lists. Everything lives only in this browser's
@@ -172,15 +172,37 @@ export function onFindSaved(notify: () => void) {
   return () => { saveListeners.delete(notify); };
 }
 
+function syncStorage(e: StorageEvent) {
+  if (e.key !== LISTS_KEY && e.key !== null) return;
+  current = parseLists(e.newValue);
+  listeners.forEach(notify => notify());
+}
+
 function subscribe(notify: () => void) {
+  if (!listeners.size) window.addEventListener('storage', syncStorage);
   listeners.add(notify);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key !== LISTS_KEY) return;
-    current = parseLists(e.newValue);
-    notify();
+  return () => {
+    listeners.delete(notify);
+    if (!listeners.size) window.removeEventListener('storage', syncStorage);
   };
-  window.addEventListener('storage', onStorage);
-  return () => { listeners.delete(notify); window.removeEventListener('storage', onStorage); };
+}
+
+// One membership index per immutable snapshot, shared by cards, lists and the header.
+const indexes = new WeakMap<StashState, { byFind: Map<string, StashList[]>; saved: Set<string> }>();
+function memberships(state: StashState) {
+  const cached = indexes.get(state);
+  if (cached) return cached;
+  const index = new Map<string, StashList[]>();
+  for (const list of state.lists) {
+    for (const id of list.ids) {
+      const lists = index.get(id);
+      if (lists) lists.push(list);
+      else index.set(id, [list]);
+    }
+  }
+  const result = { byFind: index, saved: new Set(index.keys()) };
+  indexes.set(state, result);
+  return result;
 }
 
 const SERVER = fresh();
@@ -188,12 +210,16 @@ const SERVER = fresh();
 /** The visitor's lists and every way to change them; every component using it stays in sync. */
 export function useStashLists() {
   const state = useSyncExternalStore(subscribe, read, () => SERVER);
-  const saved = useMemo(() => savedIds(state), [state]);
+  const { byFind, saved } = memberships(state);
   const toggle = useCallback((listId: string, findId: string) => write(toggleInList(read(), listId, findId)), []);
+  const undoSave = useCallback((listId: string, findId: string) => {
+    const now = read();
+    if (now.lists.some(l => l.id === listId && l.ids.includes(findId))) write(toggleInList(now, listId, findId));
+  }, []);
   /** Saves to the list used last, unless the find is already in a list. Returns that list's id. */
   const quickSave = useCallback((findId: string) => {
     const now = read();
-    if (savedIds(now).has(findId)) return null;
+    if (memberships(now).saved.has(findId)) return null;
     write(toggleInList(now, now.last, findId));
     return now.last;
   }, []);
@@ -213,5 +239,5 @@ export function useStashLists() {
     if (next) write(next);
     return next !== null;
   }, []);
-  return { lists: state.lists, last: state.last, saved, toggle, quickSave, create, rename, remove, restore };
+  return { lists: state.lists, last: state.last, byFind, saved, toggle, quickSave, undoSave, create, rename, remove, restore };
 }

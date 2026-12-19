@@ -2,6 +2,10 @@
 
 Updated 3 November 2026 (pages, site text and articles added; earlier sections from 3 October 2026).
 
+## Discovery update, December 18
+
+Display groups are derived in src/lib/discovery.ts. Existing stored categories, product titles, slugs and legacy filter URLs remain valid. The public search index is built in memory per catalog. Stash uses a shared membership map per immutable snapshot and one cross-tab storage listener. Comparison is shared across collections and personal lists, grouped by product type or matching category and spec keys. No database migration.
+
 ## Runtime
 
 - React 19, React Router, Vite 8, Tailwind 4; Bebas Neue and Archivo are bundled locally via @fontsource.

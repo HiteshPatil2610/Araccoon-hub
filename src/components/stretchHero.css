@@ -33,11 +33,11 @@
 }
 .stretch-hero button span { display: grid; place-items: center; border-radius: 50%; width: 2.56em; aspect-ratio: 1; background: var(--cd-red-500); color: white; flex: none; }
 .stretch-hero button svg { width: 55%; }
-.stretch-hero button:hover span { background: var(--cd-black); }
+@media (hover: hover) { .stretch-hero button:hover span { background: var(--cd-red-500); } }
 .stretch-hero[data-entry="waiting"] :is(h1,p,button) { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .stretch-hero[data-entry="playing"] h1 { animation: wordmark-enter .75s 1.75s backwards; }
-  .stretch-hero[data-entry="playing"] :is(p,button) { animation: wordmark-enter .65s 2.8s backwards; }
+  .stretch-hero[data-entry="playing"] h1 { animation: wordmark-enter .55s .95s backwards; }
+  .stretch-hero[data-entry="playing"] :is(p,button) { animation: wordmark-enter .35s 1.65s backwards; }
   @keyframes wordmark-enter { from { opacity: 0; } to { opacity: 1; } }
 }
 @media (max-width: 880px) {

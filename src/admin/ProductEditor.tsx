@@ -1,3 +1,4 @@
+import { cardTitle } from '../lib/discovery';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, Copy, ImagePlus, Link2, Plus, RefreshCw, X } from 'lucide-react';
 import { Dialog, ConfirmDialog } from '../components/Dialog';
@@ -24,7 +25,7 @@ type Form = {
 };
 
 const empty: Form = {
-  title: '', description: '', category: CATEGORIES[0], rating: '0', reviewCount: '0', imageUrl: '', imagePublicId: null,
+  title: '', description: '', category: '', rating: '0', reviewCount: '0', imageUrl: '', imagePublicId: null,
   affiliateUrl: '', badge: '', pickNote: '', featured: false, status: 'published', sortOrder: '0',
   affiliateTag: '', subId: '',
   brand: '', productType: '', tier: '', specs: [],
@@ -221,6 +222,17 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
   return (
     <><Dialog open={open && !discard} busy={saving || (upload !== null && upload.pct >= 0)} onClose={requestClose} title={product ? 'Edit product' : 'Add a product'} wide>
       <form ref={formRef} onSubmit={submit} noValidate className="grid min-w-0 md:grid-cols-[220px_minmax(0,1fr)] gap-3 md:gap-6" aria-busy={saving}>
+        <div className="md:col-span-2 empty:hidden">
+          {open && !product && <ProductImportPanel current={form} disabled={saving || (upload !== null && upload.pct >= 0)} draft={importDraft} setDraft={setImportDraft}
+            onApply={(preview, selected) => {
+              // The brand is a plain fact: fill it when the owner has not typed one.
+              setForm(f => ({ ...applyImportFields(f, preview, selected), brand: f.brand || (preview.details?.brand ?? '').trim().slice(0, 60) }));
+              setFetchedSpecs(preview.details?.specifications ?? []);
+              setAssistance({ provider: preview.provider === 'amazon-page' ? 'amazon-page' : 'owner-content', sourceUrl: preview.sourceUrl });
+              setContentAuthorized(false);
+              setErrors({});
+            }} />}
+        </div>
         <EditorSection title="Product image" initiallyOpen={false}>
           <div className="relative mx-auto max-w-48 md:max-w-none aspect-square rounded-[var(--radius-m)] border border-dashed border-line bg-muted overflow-hidden flex items-center justify-center">
             {upload?.preview || form.imageUrl ? (
@@ -250,23 +262,22 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
           <div className="panel p-3 mt-4 space-y-2" aria-label="Live product card preview">
             <p className="eyebrow">Card preview</p>
             <p className="text-sm text-muted-fg">{form.category}</p>
-            <h4 className="text-lg font-bold line-clamp-2">{form.title || 'Product title'}</h4>
+            <h4 className="text-lg font-bold line-clamp-2">{cardTitle(form.title) || 'Product title'}</h4>
             <p className="text-sm text-muted-fg line-clamp-2">{descriptionSummary(form.description) || 'Your description will appear here.'}</p>
-            <span className="btn btn-primary btn-bar">View on Amazon</span>
+            <span className="text-sm font-semibold">View details →</span>
+            <ul aria-label="Publishing checklist" className="text-sm space-y-1 border-t border-line pt-3">
+              {[
+                ['Image', form.imageUrl], ['Amazon link', form.affiliateUrl.trim()],
+                ['Short title', form.title.trim() && form.title.length <= 45],
+                ['Category', form.category], ['Description', form.description.trim()],
+                ['Personal note (optional)', form.pickNote.trim()],
+              ].map(([label, ready]) => <li key={String(label)}>{ready ? '✓' : '○'} {label}</li>)}
+            </ul>
           </div>
         </EditorSection>
 
         <div className="space-y-3 min-w-0">
           {Object.values(errors).some(Boolean) && <p role="alert" tabIndex={-1} className="field-error">Please review the highlighted fields. Your entries are still here.</p>}
-          {open && !product && <ProductImportPanel current={form} disabled={saving || (upload !== null && upload.pct >= 0)} draft={importDraft} setDraft={setImportDraft}
-            onApply={(preview, selected) => {
-              // The brand is a plain fact: fill it when the owner has not typed one.
-              setForm(f => ({ ...applyImportFields(f, preview, selected), brand: f.brand || (preview.details?.brand ?? '').trim().slice(0, 60) }));
-              setFetchedSpecs(preview.details?.specifications ?? []);
-              setAssistance({ provider: preview.provider === 'amazon-page' ? 'amazon-page' : 'owner-content', sourceUrl: preview.sourceUrl });
-              setContentAuthorized(false);
-              setErrors({});
-            }} />}
           <EditorSection title="Product details" initiallyOpen={true}>
             <div>
               <label htmlFor="f-title" className="field-label">Title</label>
@@ -274,7 +285,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
               {err('title')}
             </div>
             <div>
-              <label htmlFor="f-description" className="field-label">Why it's a good find</label>
+              <label htmlFor="f-description" className="field-label">Product description</label>
               <textarea {...fieldProps('description')} rows={3} className="field" maxLength={2000} value={form.description} onChange={e => set('description', e.target.value)} />
               <p className="mt-1 text-sm text-muted-fg">Use one spec per line, such as “Refresh rate: 200Hz”. Spec labels appear bold in Quick View.</p>
               {err('description')}
@@ -288,6 +299,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
               <div className="col-span-2">
                 <label htmlFor="f-category" className="field-label">Category</label>
                 <select {...fieldProps('category')} className="field" value={form.category} onChange={e => set('category', e.target.value)}>
+                  <option value="" disabled>Select a category</option>
                   {CATEGORIES.map(c => <option key={c}>{c}</option>)}
                 </select>
                 {err('category')}
