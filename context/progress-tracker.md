@@ -6,6 +6,8 @@ Feature-complete for the public (source-available) release; preparing first prod
 
 ### Latest changes
 
+19 Dec 2026 — Owner Hub reliability. Protected product saves from stale tabs and overlapping writes, retained listing results on unchanged links, deduplicated bulk image cleanup and preserved other drafts on single-field resets. Manual conversions and CSV now follow the report calendar. Type checking, production build, 209 tests and six Edge checks passed against disposable data. No production writes or migration.
+
 19 Dec 2026 — Matched R and B maximum extension across the stacked phone and tablet layouts. The tighter artwork or neighbor limit applies to both ends. Added asymmetric geometry coverage and full-extension touch checks at 320 × 568 and 390 × 844. Both phone checks, typecheck, build and 202 tests passed.
 
 19 Dec 2026 — Applied the local premium-ui-motion skill. Added a tab-scoped pause control for the wordmark, adjusted interrupted grid movement and enhanced Quick View disclosures. Tested the production build with seven local product fixtures, rapid filter changes and keyboard reversals. Production and physical devices remain unverified.

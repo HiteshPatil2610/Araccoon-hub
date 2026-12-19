@@ -135,7 +135,8 @@ describe('store: products, outbound links, analytics, exports, conversions', { s
     assert.ok(!('listing' in visitors.body[0]));
 
     // A new destination starts unchecked; an unrelated edit keeps the result.
-    assert.equal((await owner.patch(`/api/admin/products/${gone.id}`, { title: 'Gone renamed' })).body.listing.status, 'gone');
+    const edited = await owner.patch('/api/admin/products/' + gone.id, { title: 'Full save', affiliateUrl: gone.affiliateUrl });
+    assert.deepEqual(edited.body.listing, listing.Gone);
     assert.deepEqual((await owner.patch(`/api/admin/products/${gone.id}`, { affiliateUrl: 'https://www.amazon.in/dp/B0FIXED0001' })).body.listing, { status: null, checkedAt: null });
     void blocked; void moved;
   });
@@ -263,6 +264,8 @@ describe('store: products, outbound links, analytics, exports, conversions', { s
     assert.equal(s.range.timezone, 'Asia/Kolkata');
     assert.equal(s.byDay.length, 7);
     assert.equal(s.byDay.at(-1).date, today);
+    const csv = await owner.get('/api/admin/analytics/export?days=1');
+    assert.equal(csvRows(csv.text).length - 1, 1, 'exclude the minute before local midnight and owner traffic');
     assert.equal(s.byDay.at(-1).clicks, 1);
     assert.equal(s.byDay.at(-2).clicks, 1);
     assert.equal(s.totals.clicks, 2);

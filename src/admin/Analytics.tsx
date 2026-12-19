@@ -60,11 +60,11 @@ export function Analytics() {
   useEffect(() => { void load(); }, [load]);
 
   const exportCsv = async () => {
-    if (exportLock.current) return;
+    if (exportLock.current || !data) return;
     exportLock.current = true;
     setExporting(true);
     try {
-      const { blob, name, truncated } = await api.exportCsv(days);
+      const { blob, name, truncated } = await api.exportCsv(days, data.range.to);
       downloadBlob(blob, name);
       if (truncated) toast('error', 'Export was capped at 50,000 rows — choose a shorter range for the rest.');
     } catch (e) {
@@ -88,11 +88,11 @@ export function Analytics() {
             ))}
           </div>
           <button type="button" className="btn !px-3" onClick={load} aria-label="Refresh"><RefreshCw className="w-4 h-4" /></button>
-          <button type="button" className="btn btn-mint" onClick={exportCsv} disabled={exporting || !data || loading || data.range.days !== days}><Download className="w-4 h-4" /> {exporting ? 'Exporting…' : 'Export rolling period (CSV)'}</button>
+          <button type="button" className="btn btn-mint" onClick={exportCsv} disabled={exporting || !data || loading || data.range.days !== days}><Download className="w-4 h-4" /> {exporting ? 'Exporting…' : 'Export report (CSV)'}</button>
         </>} />
 
       <p className="text-sm text-muted-fg mb-4" role="status">{loading ? 'Refreshing report…' : data ? `Report generated ${new Date(data.generatedAt).toLocaleString()} · ${Intl.DateTimeFormat().resolvedOptions().timeZone}. Clicks are outbound activity, not purchases.` : 'Report unavailable.'}</p>
-      {data && <p className="text-sm text-muted-fg mb-4">Export covers the rolling last {days} days in UTC, up to 50,000 retained clicks. The report groups calendar dates in {data.range.timezone}; boundaries can differ. Retention: {data.retentionDays === undefined ? 'metadata unavailable' : `${data.retentionDays} days`}.</p>}
+      {data && <p className="text-sm text-muted-fg mb-4">Export covers the selected calendar dates in {data.range.timezone}, up to 50,000 retained clicks. CSV timestamps are in UTC. Retention: {data.retentionDays === undefined ? 'metadata unavailable' : `${data.retentionDays} days`}.</p>}
       {error && <div role="alert" className="panel p-4 mb-4"><p className="font-bold">{data ? 'Refresh failed. The previous report remains visible. ' : 'Analytics unavailable. '}{error}</p><button type="button" className="btn btn-sun mt-2" onClick={load}>Try again</button></div>}
 
       <div className="grid grid-cols-1 min-[440px]:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -172,7 +172,7 @@ export function Analytics() {
               <li key={c.id} className="flex items-center gap-3 text-sm border-t border-line pt-2">
                 <div className="flex-1 min-w-0">
                   <p className="font-bold truncate">{c.productTitle}</p>
-                  <p className="text-xs text-muted-fg">{new Date(c.occurredAt).toLocaleDateString()} · {c.source}{c.amountCents !== null ? ` · commission ${(c.amountCents / 100).toFixed(2)}` : ''}{c.note ? ` · ${c.note}` : ''}</p>
+                  <p className="text-xs text-muted-fg">{new Date(c.occurredAt).toLocaleDateString(undefined, { timeZone: data?.range.timezone })} · {c.source}{c.amountCents !== null ? ` · commission ${(c.amountCents / 100).toFixed(2)}` : ''}{c.note ? ` · ${c.note}` : ''}</p>
                 </div>
                 {c.source === 'manual' && (
                   <button type="button" className="btn btn-ghost !px-2" aria-label={`Delete conversion for ${c.productTitle}`} onClick={() => setDeletingConversion(c)}><Trash2 className="w-4 h-4" /></button>
@@ -219,43 +219,49 @@ export function Analytics() {
         <button type="button" className="btn btn-danger mt-3" onClick={() => setResetOpen(true)}>Reset analytics…</button>
       </details>
 
-      <ConfirmDialog open={deletingConversion !== null} title={`Delete conversion for “${deletingConversion?.productTitle ?? ''}”?`} message={<>This removes this recorded conversion permanently.{deleteError && <p role="alert" className="field-error mt-3">{deleteError}</p>}</>} confirmLabel="Delete conversion" danger busy={deleting} onClose={() => { setDeletingConversion(null); setDeleteError(''); }} onConfirm={async () => { if (!deletingConversion || deleteLock.current) return; deleteLock.current = true; setDeleting(true); setDeleteError(''); try { await api.deleteConversion(deletingConversion.id); setDeletingConversion(null); await load(); } catch(e) { setDeleteError(e instanceof Error ? e.message : 'Could not delete conversion.'); } finally { deleteLock.current = false; setDeleting(false); } }} />
-      <AddConversion open={adding} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); void load(); toast('success', 'Sale recorded.'); }} />
-      <ResetDialog open={resetOpen} onClose={() => setResetOpen(false)} onDone={() => { setResetOpen(false); void load(); toast('success', 'Analytics cleared.'); }} />
+      <ConfirmDialog open={deletingConversion !== null} title={`Delete conversion for “${deletingConversion?.productTitle ?? ''}”?`} message={<>This removes this recorded conversion permanently.{deleteError && <p role="alert" className="field-error mt-3">{deleteError}</p>}</>} confirmLabel="Delete conversion" danger busy={deleting} onClose={() => { setDeletingConversion(null); setDeleteError(''); }} onConfirm={async () => { if (!deletingConversion || deleteLock.current) return; deleteLock.current = true; setDeleting(true); setDeleteError(''); try { await api.deleteConversion(deletingConversion.id); setDeletingConversion(null); setConversions(rows => rows.filter(row => row.id !== deletingConversion.id)); await load(); } catch(e) { setDeleteError(e instanceof Error ? e.message : 'Could not delete conversion.'); } finally { deleteLock.current = false; setDeleting(false); } }} />
+      {adding && <AddConversion timezone={data?.range.timezone} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); void load(); toast('success', 'Sale recorded.'); }} />}
+      <ResetDialog open={resetOpen} onClose={() => setResetOpen(false)} onDone={() => { setResetOpen(false); setData(null); setConversions([]); void load(); toast('success', 'Analytics cleared.'); }} />
     </>
   );
 }
 
-function AddConversion({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+function AddConversion({ onClose, onSaved, timezone }: { timezone?: string; onClose: () => void; onSaved: () => void }) {
   const [products, setProducts] = useState<Product[]>([]);
   const busyRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [productId, setProductId] = useState('');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(() => timezone ? new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date()) : '');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
-    if (open) {
-      setError(''); setAmount(''); setNote(''); setDate(new Date().toISOString().slice(0, 10));
-      api.adminProducts().then(list => { setProducts(list); setProductId(list[0]?.id ?? ''); }).catch(e => setError(e.message));
-    }
-  }, [open]);
+    let active = true;
+    api.adminProducts().then(list => {
+      if (!active) return;
+      setProducts(list);
+      setProductId(list[0]?.id ?? '');
+    }).catch(e => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, []);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busyRef.current) return;
-    const cents = amount ? Math.round(Number(amount) * 100) : undefined;
-    if (cents !== undefined && (!Number.isFinite(cents) || cents < 0)) return setError('Enter a valid commission amount.');
+    if (!productId) return;
+    const value = amount.trim();
+    if (value && !/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return setError('Enter a non-negative commission with up to two decimal places.');
+    const cents = value ? Math.round(Number(value) * 100) : undefined;
+    if (cents !== undefined && cents > 100_000_000) return setError('Commission cannot exceed 1,000,000.00.');
     busyRef.current = true; setSaving(true);
     try {
-      await api.addConversion({ productId, amountCents: cents, note: note || undefined, occurredAt: date ? new Date(`${date}T12:00:00`).toISOString() : undefined });
+      await api.addConversion({ productId, amountCents: cents, note: note || undefined, reportDay: date || undefined });
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save.');
     } finally { busyRef.current = false; setSaving(false); }
   };
   return (
-    <Dialog open={open} busy={saving} onClose={onClose} title="Record a conversion">
+    <Dialog open busy={saving} onClose={onClose} title="Record a conversion">
       <form onSubmit={submit} className="space-y-4">
         <div><label htmlFor="c-p" className="field-label">Product</label>
           <select id="c-p" className="field" value={productId} onChange={e => setProductId(e.target.value)} required>

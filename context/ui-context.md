@@ -84,7 +84,7 @@ Product deletion names the exact product or selected count, focuses Cancel, prev
 
 Analytics is a refreshed snapshot, not “live.” Calendar period, timezone, generated time, retention metadata, visitor-day definition and recorded conversion meaning are explicit. Summary and conversion requests settle independently. Initial failures show unavailable values (dashes), not zero; refresh failures retain the previous report with a warning. Request sequencing prevents slow older periods overwriting newer selections.
 
-Charts have units and an accessible daily-count table; animation is disabled. Top products and recent activity switch from spaced tables to labeled lists when the panel is narrower than 28rem and 42rem respectively. Daily counts retain date, clicks and conversions in three columns. Recent activity and conversion records show their actual 50/200-record scopes. CSV remains the real server-backed rolling-period export, with its 50,000-row cap and difference from calendar dates disclosed. Spreadsheet protections were retained. Zero activity follows a successful response; it is never substituted for failed responses.
+Charts have units and an accessible daily-count table; animation is disabled. Top products and recent activity switch from spaced tables to labeled lists when the panel is narrower than 28rem and 42rem respectively. Daily counts retain date, clicks and conversions in three columns. Recent activity and conversion records show their actual 50/200-record scopes. CSV uses the report calendar dates with UTC timestamps and a 50,000-row cap. Spreadsheet protections were retained. Zero activity follows a successful response; it is never substituted for failed responses.
 
 ## Verification status
 

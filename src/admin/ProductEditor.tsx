@@ -197,7 +197,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
     setErrors({});
     try {
       const input: ProductInput = parsed.data;
-      onSaved(product ? await api.updateProduct(product.id, input) : assistance
+      onSaved(product ? await api.updateProduct(product, input) : assistance
         ? await api.createAssistedDraft(input, { ...assistance, contentAuthorized: true }) : await api.createProduct(input));
       onClose();
     } catch (err) {
@@ -277,7 +277,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
         </EditorSection>
 
         <div className="space-y-3 min-w-0">
-          {Object.values(errors).some(Boolean) && <p role="alert" tabIndex={-1} className="field-error">Please review the highlighted fields. Your entries are still here.</p>}
+          {!errors._ && Object.values(errors).some(Boolean) && <p role="alert" tabIndex={-1} className="field-error">Please review the highlighted fields. Your entries are still here.</p>}
           <EditorSection title="Product details" initiallyOpen={true}>
             <div>
               <label htmlFor="f-title" className="field-label">Title</label>
@@ -401,7 +401,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
             </label>
             {product && <ProductIdForArticles id={product.id} />}
           </EditorSection>
-          {errors._ && <p role="alert" className="field-error">{errors._}</p>}
+          {errors._ && <p role="alert" tabIndex={-1} className="field-error">{errors._}</p>}
           {assistance && <div className="space-y-2">
             <p className="text-sm text-muted-fg">This assisted product will be saved as a draft. Open the saved draft to review and publish it.</p>
             <label className="flex items-start gap-2 text-sm" htmlFor="f-contentAuthorized">

@@ -112,7 +112,7 @@ export const api = {
     return parsed.data;
   },
   createAssistedDraft: (product: ProductInput, source: OwnerContentSource) => request<Product>('POST', '/api/admin/product-imports/draft', { product, source }),
-  updateProduct: (id: string, b: ProductPatch) => request<Product>('PATCH', `/api/admin/products/${id}`, b),
+  updateProduct: (product: Product, patch: ProductPatch) => request<Product>('PATCH', `/api/admin/products/${product.id}`, { ...patch, expectedUpdatedAt: product.updatedAt }),
   deleteProduct: (id: string) => request<{ ok: true }>('DELETE', `/api/admin/products/${id}`, {}),
   duplicateProduct: (id: string) => request<Product>('POST', `/api/admin/products/${id}/duplicate`, {}),
   bulkProducts: (ids: string[], action: 'publish' | 'draft' | 'archive' | 'feature' | 'unfeature' | 'delete') =>
@@ -132,14 +132,14 @@ export const api = {
 
   // ---- owner: analytics
   analytics: (days: number) => request<AnalyticsSummary>('GET', `/api/admin/analytics?days=${days}`),
-  exportCsv: async (days: number) => {
-    const res = await fetch(`/api/admin/analytics/export?days=${days}`, { credentials: 'same-origin' });
+  exportCsv: async (days: number, through: string) => {
+    const res = await fetch(`/api/admin/analytics/export?days=${days}&through=${encodeURIComponent(through)}`, { credentials: 'same-origin' });
     if (!res.ok) throw new HttpError(res.status, 'Export failed.');
     const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `araccoon_clicks_${days}d.csv`;
     return { blob: await res.blob(), name, truncated: res.headers.get('x-export-truncated') === 'true' };
   },
   conversions: () => request<ConversionRow[]>('GET', '/api/admin/analytics/conversions'),
-  addConversion: (b: { productId: string; amountCents?: number; note?: string; occurredAt?: string }) => request<{ id: string }>('POST', '/api/admin/analytics/conversions', b),
+  addConversion: (b: { productId: string; amountCents?: number; note?: string; reportDay?: string }) => request<{ id: string }>('POST', '/api/admin/analytics/conversions', b),
   deleteConversion: (id: string) => request<{ ok: true }>('DELETE', `/api/admin/analytics/conversions/${id}`, {}),
   resetAnalytics: () => request<{ ok: true }>('POST', '/api/admin/analytics/reset', { confirm: 'RESET' }),
 
