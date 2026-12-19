@@ -107,6 +107,37 @@ async function assertDesktopWordmark(page: Page) {
   await page.waitForFunction(d => document.querySelector('#hero-title path')?.getAttribute('d') !== d, stretched[0]);
 }
 
+async function assertPhoneIntroSettles(page: Page) {
+  const { sizes, squeeze } = await page.evaluate(() => new Promise<{ sizes: number[]; squeeze: boolean[] }>(resolve => {
+    const sizes: number[] = [];
+    const squeeze = [false, false];
+    const stopAt = performance.now() + 3500;
+    const timer = window.setInterval(() => {
+      const paths = document.querySelectorAll<SVGPathElement>('#hero-title path');
+      sizes.push(paths[0]!.getBBox().height);
+      for (const [k, eyeIndex, letterIndex] of [[0, 4, 3], [1, 5, 6]] as const) {
+        if (squeeze[k]) continue;
+        const eye = paths[eyeIndex]!, width = eye.getBBox().width;
+        if (width < 146 && width > 105) {
+          const lid = eye.getBoundingClientRect(), letter = paths[letterIndex]!.getBoundingClientRect();
+          squeeze[k] = Math.abs(k === 0 ? lid.left - letter.right : letter.left - lid.right) < 2;
+        }
+      }
+      if (getComputedStyle(document.querySelector('.cd-hero__action')!).opacity === '1' || performance.now() > stopAt) {
+        clearInterval(timer);
+        resolve({ sizes, squeeze });
+      }
+    }, 16);
+  }));
+  assert.ok(squeeze.every(Boolean), 'both eyes visibly narrow while touching their closest letter');
+  const start = 233;
+  const end = sizes.at(-1)!;
+  assert.ok(end > start + 40, 'the R ends in the fully stretched phone pose');
+  const middle = sizes.filter(h => h > start + 2 && h < end - 2);
+  assert.ok(new Set(middle).size >= 3, 'the stretch passes through several visible intermediate heights');
+  assert.ok(sizes.every((height, i) => i === 0 || height + 1 >= sizes[i - 1]!), 'the letter settles without reversing');
+}
+
 async function assertFinishedHero(page: Page) {
   await page.locator('#hero-title').waitFor({ state: 'attached' });
   assert.equal(await page.locator('.cd-hero__blackout, .cd-hero__eyes, .cd-nav--intro, .cd-hero__meta--intro').count(), 0);
@@ -156,6 +187,7 @@ test('responsive catalog and owner hub', async t => {
       } else {
         await page.locator('.cd-hero__blackout--lifted').waitFor({ state: 'attached' });
         assert.match(await page.locator('.cd-hero__disc-fill').evaluate(el => getComputedStyle(el).animationName), /hero-dot-drop/);
+        if (width === 390) await assertPhoneIntroSettles(page);
       }
       assert.equal(await page.locator('#hero-title path').count(), 10);
       assert.equal(await page.locator('header a[href="/articles"]').count(), 0);
