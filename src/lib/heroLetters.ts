@@ -20,7 +20,7 @@ export const WORD = 'RACCOONHUB';
 export const offset = (index: number) => index * 102 + (index >= 7 ? 32 : 0);
 
 // The right legs of N and H have their own stops because of the ear and disc.
-export function stops(edge: Float32Array, left: number, sx: number, sy: number, floor: number, tablet: boolean) {
+export function stops(edge: Float32Array, left: number, sx: number, sy: number, floor: number, stacked: boolean) {
   function cap(i: number, from: number, to: number, round = false) {
     const origin = left + offset(i) * sx;
     let end = floor;
@@ -35,7 +35,7 @@ export function stops(edge: Float32Array, left: number, sx: number, sy: number, 
   limits[6] = cap(6, 0, 30);
   limits[7] = cap(7, 0, 34);
   limits.push(cap(6, 67, 100), cap(7, 66, 100));
-  if (tablet) {
+  if (stacked) {
     const near = Math.max(limits[1]!, limits[8]!);
     const shared = Math.min(limits[0]!, limits[9]!, near + Math.min(55 * sx / sy, .15 * (near - 233)));
     limits[0] = limits[9] = shared;

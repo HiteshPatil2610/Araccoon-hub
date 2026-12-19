@@ -52,6 +52,25 @@ async function assertTheme(page: Page, dark: boolean) {
   });
 }
 
+async function assertMatchingEnds(page: Page) {
+  const paths = page.locator('#hero-title path');
+  const touch = await page.context().newCDPSession(page);
+  const { width, height } = page.viewportSize()!;
+  async function stretch(index: number, x: number) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: width * x, y: height * .22 }] });
+    await page.waitForTimeout(950); // Let the damped letter reach its stop before lifting.
+    const bottom = await paths.nth(index).evaluate(el => el.getBoundingClientRect().bottom);
+    const opposite = await paths.nth(9 - index).evaluate(el => el.getBoundingClientRect().bottom);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.ok(bottom > opposite + 10, 'The touched letter should extend independently');
+    return bottom;
+  }
+  const r = await stretch(0, .06);
+  const b = await stretch(9, .94);
+  await touch.detach();
+  assert.ok(Math.abs(r - b) <= 1, `R and B should stop together at full extension (R ${r}, B ${b})`);
+}
+
 async function assertFinishedHero(page: Page) {
   await page.locator('#hero-title').waitFor({ state: 'attached' });
   assert.equal(await page.locator('.cd-hero__blackout, .cd-hero__eyes, .cd-nav--intro, .cd-hero__meta--intro').count(), 0);
@@ -97,6 +116,7 @@ test('responsive catalog and owner hub', async t => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.waitForFunction(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
         await assertFinishedHero(page);
+        await assertMatchingEnds(page);
         await page.emulateMedia({ reducedMotion: 'reduce' });
       } else {
         await page.locator('.cd-hero__blackout--lifted').waitFor({ state: 'attached' });
@@ -122,6 +142,7 @@ test('responsive catalog and owner hub', async t => {
       await page.reload();
       await assertFinishedHero(page);
       if (width === 320) assert.equal(await button('Pause wordmark animation').count(), 0);
+      if (width === 390) await assertMatchingEnds(page);
       if (width === 390 || width === 1440) {
         await button('Pause wordmark animation').click();
         await button('Resume wordmark animation').waitFor();

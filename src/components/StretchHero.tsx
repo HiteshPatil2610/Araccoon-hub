@@ -42,8 +42,9 @@ function measure(root: HTMLElement, image: HTMLImageElement, svg: SVGSVGElement)
       }
     }
   }
-  const tablet = matchMedia('(min-width:600px) and (max-aspect-ratio:19/20)').matches;
-  return { floor, left: box.left, width: box.width, limits: stops(edge, box.left - host.left, box.width / 1050, sy, floor, tablet) };
+  // Match the stacked hero layout on both phones and tablets.
+  const stacked = matchMedia('(max-aspect-ratio: 19/20)').matches;
+  return { floor, left: box.left, width: box.width, limits: stops(edge, box.left - host.left, box.width / 1050, sy, floor, stacked) };
 }
 
 function useWave(reduced: boolean, paused: boolean) {

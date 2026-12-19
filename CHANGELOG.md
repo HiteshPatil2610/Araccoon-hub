@@ -4,6 +4,10 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+
+- R and B now reach the same maximum depth on portrait phones while continuing to move independently.
+
 ### Changed
 
 - Added a pause and resume control for the wordmark, refined interrupted grid transitions and animated the native Quick View disclosure where supported.
