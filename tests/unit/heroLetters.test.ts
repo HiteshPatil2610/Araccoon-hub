@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EYE, EYE_AIM_Y, eye, gazeAt, gazeToward, glyph, idleGazeY, heights, INTRO_END, introEye, introFrame, offset, stops } from '../../src/lib/heroLetters';
+import { blinkCurve, EYE, EYE_AIM_Y, eye, gazeAt, gazeToward, glyph, idleGazeY, heights, INTRO_END, introEye, introFrame, offset, stops } from '../../src/lib/heroLetters';
 
 test('stacked hero end letters share a maximum but move independently', () => {
   const edge = new Float32Array(1050).fill(950);
@@ -159,4 +159,24 @@ test('a stretched eye looking down keeps the pupil near eye level', () => {
   const tall = windowOf(eye(520, 0, 1)), rest = windowOf(eye(233, 0, 1));
   assert.ok(tall.py - tall.lid <= EYE.drop + EYE.pupil + EYE.clearance + .01);
   assert.ok(Math.abs(tall.py - rest.py) < 15, 'about the same drop as at rest height');
+});
+
+test('the eyes wake closed in the dark, open as round lenses, and blink naturally', () => {
+  const at = (t: number) => introFrame(t, 1.07, 1.08)[4]!.d.split('M').length - 1;
+  assert.equal(at(0), 1, 'closed at first: outline only');
+  assert.equal(at(500), 3, 'open after waking: outline, opening and pupil');
+  // Quick to close, slower to open.
+  const shut = [...Array(101).keys()].map((i) => blinkCurve(i / 100));
+  const peak = shut.indexOf(Math.max(...shut));
+  assert.ok(peak > 25 && peak < 50, 'the lid is fully shut early in the blink');
+  assert.equal(blinkCurve(0), 0);
+  assert.equal(blinkCurve(1), 0);
+});
+
+test('the outer letters always trail the inner ones, so the word arrives like a train', () => {
+  for (let t = 0; t <= INTRO_END; t += 10) {
+    const f = introFrame(t, 1.07, 1.08);
+    for (const [outer, inner] of [[0, 1], [1, 2], [2, 3]] as const) assert.ok(f[outer]!.x + 100 <= f[inner]!.x + 1e-6, `left letters keep order at ${t} ms`);
+    for (const [inner, outer] of [[6, 7], [7, 8], [8, 9]] as const) assert.ok(f[inner]!.x + 100 <= f[outer]!.x + 1e-6, `right letters keep order at ${t} ms`);
+  }
 });

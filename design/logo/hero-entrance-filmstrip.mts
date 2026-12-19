@@ -17,7 +17,7 @@ const frame = (t: number) => {
     + `<text x="14" y="258" font-family="Segoe UI, Arial" font-size="30" fill="#9a9a9a">${t} ms</text></svg>`;
 };
 
-const times = [0, 390, 700, 950, 1050, 1150, 1220, INTRO_END];
+const times = [0, 250, 480, 640, 1000, 1140, 1260, INTRO_END];
 const shots: Buffer[] = await Promise.all(times.map((t) => sharp(Buffer.from(frame(t))).png().toBuffer()));
 const { width, height } = await sharp(shots[0]).metadata();
 await sharp({ create: { width: width * 2 + 30, height: (height + 10) * 4 + 10, channels: 3, background: '#3a3a3a' } })

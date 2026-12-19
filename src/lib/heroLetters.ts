@@ -24,26 +24,47 @@ export function eye(h: number, gaze = 1, gazeY = 0) {
     + `M${x0} ${lid}H${fix(x0 + 32)}V${fix(arc)}a16 16 0 0 1 -32 0Z`
     + `M${fix(cx - p)} ${fix(cy)}a${p} ${p} 0 1 0 ${2 * p} 0a${p} ${p} 0 1 0 ${-2 * p} 0Z`;
 }
-/** One eye during the hero entrance, in its own box (x 0…w, y 0…h). `s` runs 0 → 1 as the letters squeeze it:
-    at 0 it is a circle on screen (sx, sy are the wordmark's px-per-unit, so units are corrected for its stretch),
-    at 1 it is exactly `eye(233, gaze)`. `blink` 0…1 drops the lid over the window. */
-export function introEye({ s, sx, sy, gaze, blink = 0, start = 130 }: { s: number; sx: number; sy: number; gaze: number; blink?: number; start?: number }) {
-  const lerp = (a: number, b: number) => a + (b - a) * s, k = sx / sy;
+// Easing curves for the entrance (all map 0…1 → 0…1).
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+export const ease = {
+  outCubic: (v: number) => 1 - (1 - v) ** 3,
+  outQuint: (v: number) => 1 - (1 - v) ** 5,
+  inOutCubic: (v: number) => v < .5 ? 4 * v ** 3 : 1 - (-2 * v + 2) ** 3 / 2,
+  smooth: (v: number) => v * v * (3 - 2 * v),
+};
+/** A natural blink, 0 (open) → 1 (shut) → 0: closes quickly, opens more slowly. */
+export const blinkCurve = (u: number) => u <= 0 || u >= 1 ? 0 : u < .38 ? ease.outCubic(u / .38) : 1 - ease.inOutCubic((u - .38) / .62);
+
+/** One eye during the hero entrance, in its own box (x 0…w, y 0…h).
+    `s` (0 → 1) is how far the letters have squeezed it: at 0 it is a wide-open round "lens" on screen (sx, sy are
+    the wordmark's px per unit, so units are corrected for its stretch): a thinner ring, a large round opening and a
+    big centred pupil, with no lid. At 1 it is exactly `eye(233, gaze)`. `settle` (0 → 1) eases the lid down, the
+    pupil to eye level and the gaze toward its target. `blink` (0 open … 1 shut) drops the lid over the opening. */
+export function introEye({ s, settle = s, sx, sy, gaze, blink = 0, start = 130 }: { s: number; settle?: number; sx: number; sy: number; gaze: number; blink?: number; start?: number }) {
+  const lerp = (a: number, b: number, t = s) => a + (b - a) * t, k = sx / sy;
   const w0 = start, h0 = Math.min(233, start * k), w = lerp(w0, 100), h = lerp(h0, 233);
   const rx = w / 2, ry = lerp(h0 / 2, 50);
-  const wallX = lerp(34 * w0 / 100, 34), wallY = lerp(34 * w0 / 100 * k, 34);
+  const wallX = lerp(26, 34), wallY = lerp(26 * k, 34);
   const cw = w - 2 * wallX, crx = cw / 2, cry = ry - wallY;
-  const lid0 = lerp(h0 / 2, EYE.lid), bottom = h - ry, winBottom = bottom + cry;
-  const lid = lid0 + Math.max(0, Math.min(1, blink)) * (winBottom - lid0);
-  const g = Math.max(-1, Math.min(1, gaze)), x0 = wallX + g * (2 * wallX) / 6, mid = x0 + crx;
-  const prx = lerp(EYE.pupil * w0 / 100, EYE.pupil), pry = lerp(EYE.pupil * w0 / 100 * k, EYE.pupil);
-  const cx = mid + g * (crx - prx - EYE.clearance), cy = lid0 + pry + EYE.clearance;
+  const top = wallY, bottom = h - ry, winBottom = bottom + cry;
+  // The lid starts open (at the top of the opening) and settles at the eye's middle (116 of 233).
+  const lid0 = lerp(top, h * EYE.lid / 233, settle);
+  const lid = lid0 + clamp01(blink) * (winBottom - lid0);
+  const g = unit(gaze) * settle, x0 = wallX + g * (2 * wallX) / 6, mid = x0 + crx;
+  const prx = lerp(17, EYE.pupil), pry = lerp(17 * k, EYE.pupil);
+  const cx = mid + g * (crx - prx - EYE.clearance);
+  const cy = Math.max(lerp(h / 2, lid0 + pry + EYE.clearance, settle), lid0 + pry + EYE.clearance);
   const f = fix;
   let d = `M0 ${f(ry)}A${f(rx)} ${f(ry)} 0 0 1 ${f(w)} ${f(ry)}V${f(bottom)}A${f(rx)} ${f(ry)} 0 0 1 0 ${f(bottom)}Z`;
-  // The window is the counter below the lid; once the lid passes into the bottom curve it is cut by a chord.
-  if (lid <= bottom) d += `M${f(x0)} ${f(lid)}H${f(x0 + cw)}V${f(bottom)}A${f(crx)} ${f(cry)} 0 0 1 ${f(x0)} ${f(bottom)}Z`;
+  // The opening below the lid. Above the top cap's widest point, or inside the bottom cap, the lid cuts a chord.
+  const chord = (y: number, centre: number) => crx * Math.sqrt(clamp01(1 - ((y - centre) / cry) ** 2));
+  if (lid < ry) {
+    const half = chord(lid, ry);
+    d += `M${f(mid - half)} ${f(lid)}H${f(mid + half)}A${f(crx)} ${f(cry)} 0 0 1 ${f(x0 + cw)} ${f(ry)}V${f(bottom)}`
+      + `A${f(crx)} ${f(cry)} 0 0 1 ${f(x0)} ${f(bottom)}V${f(ry)}A${f(crx)} ${f(cry)} 0 0 1 ${f(mid - half)} ${f(lid)}Z`;
+  } else if (lid <= bottom) d += `M${f(x0)} ${f(lid)}H${f(x0 + cw)}V${f(bottom)}A${f(crx)} ${f(cry)} 0 0 1 ${f(x0)} ${f(bottom)}Z`;
   else if (lid < winBottom - .3) {
-    const half = crx * Math.sqrt(1 - ((lid - bottom) / cry) ** 2);
+    const half = chord(lid, bottom);
     d += `M${f(mid - half)} ${f(lid)}H${f(mid + half)}A${f(crx)} ${f(cry)} 0 0 1 ${f(mid - half)} ${f(lid)}Z`;
   }
   // The pupil hides behind the lid as it closes.
@@ -51,26 +72,33 @@ export function introEye({ s, sx, sy, gaze, blink = 0, start = 130 }: { s: numbe
   return { d, w, h };
 }
 
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const easeOut = (v: number) => 1 - (1 - v) ** 3;
 export const INTRO_END = HERO_CUES.squeeze + HERO_CUES.squeezeLength;
+// How far each letter trails the one next to the eyes, so the word arrives like a train (left: C C A R, right: N H U B).
+const TRAIL: Record<number, number> = { 3: 0, 2: 1, 1: 2, 0: 3, 6: 0, 7: 1, 8: 2, 9: 3 };
+const TRAIL_STEP = 55;
 
-/** Every letter at `t` ms into the entrance: path data and its offset in wordmark units. Only the OO eyes are
-    on stage at first (round, blinking once); the other letters slide in from both sides, and the nearest ones
-    squeeze the eyes into the tall OO while they turn to look right. At INTRO_END the wordmark is at rest. */
+/** Every letter at `t` ms into the entrance: path data and its offset in wordmark units. The OO eyes wake in the
+    dark (round lenses, opening, then one natural blink); the other letters glide in from both sides on an ease-out
+    quint, the outer ones trailing, and the nearest ones squeeze the eyes into the tall OO while the lids settle
+    and the eyes turn to look right. At INTRO_END the wordmark is at rest. */
 export function introFrame(t: number, sx: number, sy: number) {
-  const p = clamp01((t - HERO_CUES.squeeze) / HERO_CUES.squeezeLength);
-  // The eyes give way only once the letters reach them: over the last tenth of the letters' travel, linearly,
-  // which keeps a gap between the C, the eyes and the N at every frame (2 units, the letter gap, at the end).
-  const travel = easeOut(p), s = clamp01((travel - .9) / .1);
-  const bt = (t - HERO_CUES.blink) / HERO_CUES.blinkLength, blink = bt > 0 && bt < 1 ? Math.sin(Math.PI * bt) : 0;
+  const C = HERO_CUES, L = C.squeezeLength;
+  const opening = 1 - ease.outCubic(clamp01((t - C.wake) / C.wakeLength));
+  const blink = Math.max(opening, blinkCurve((t - C.blink) / C.blinkLength));
+  const travel = (i: number) => {
+    const lag = TRAIL[i]! * TRAIL_STEP;
+    return ease.outQuint(clamp01((t - C.squeeze - lag) / (L - lag)));
+  };
+  // The eyes give way only once the nearest letters reach them, over the last tenth of their travel (linearly, which
+  // keeps a gap at every frame); the lids, pupils and gaze ease into place along with it.
+  const s = clamp01((travel(3) - .9) / .1), settle = ease.smooth(s);
   return Array.from(WORD, (c, i) => {
     if (c === 'O') {
-      const e = introEye({ s, sx, sy, gaze: s, blink });
+      const e = introEye({ s, settle, sx, sy, gaze: 1, blink });
       return { d: e.d, x: fix(offset(i) + 50 + (i === 4 ? -1 : 1) * 24 * (1 - s) - e.w / 2), y: fix((233 - e.h) / 2) };
     }
     const away = i < 4 ? -(offset(3) + 260) : 1050 - offset(6) + 160;
-    return { d: glyph(c, 233) ?? '', x: fix(offset(i) + away * (1 - travel)), y: 0 };
+    return { d: glyph(c, 233) ?? '', x: fix(offset(i) + away * (1 - travel(i))), y: 0 };
   });
 }
 
