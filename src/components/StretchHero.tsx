@@ -46,14 +46,15 @@ function measure(root: HTMLElement, image: HTMLImageElement, svg: SVGSVGElement)
   return { floor, left: box.left, width: box.width, limits: stops(edge, box.left - host.left, box.width / 1050, sy, floor, tablet) };
 }
 
-function useWave(reduced: boolean) {
+function useWave(reduced: boolean, paused: boolean) {
+  const snapshot = useRef<{ elapsed: number; current: number[] } | null>(null);
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const root = ref.current!;
     const svg = root.querySelector('svg.wordmark') as SVGSVGElement;
     const image = root.querySelector<HTMLImageElement>('.cd-hero__figure > img')!;
     const paths = svg.querySelectorAll('path');
-    let frame = 0, last = 0, elapsed = 0;
+    let frame = 0, last = 0, elapsed = snapshot.current?.elapsed ?? 0;
     let cursor: number | null = null;
     let releaseTimer = 0;
     function resume() {
@@ -71,7 +72,7 @@ function useWave(reduced: boolean) {
     }
     let visible = true, dirty = true;
     let layout: ReturnType<typeof measure>;
-    let current = Array<number>(12).fill(233);
+    let current = snapshot.current?.current ?? Array<number>(12).fill(233);
     function schedule() {
       if (visible && !frame) frame = requestAnimationFrame(tick);
     }
@@ -82,20 +83,21 @@ function useWave(reduced: boolean) {
       const dt = Math.min(.06, (now - last) / 1000);
       last = now;
       if (dirty) layout = measure(root, image, svg);
-      elapsed += dt;
+      if (!paused && !reduced) elapsed += dt;
       const x = reduced ? -1 : cursor ?? .5 - .485 * Math.cos((elapsed + 1.8) * Math.PI / 3.6);
       const target = heights(x, layout.floor, layout.limits);
-      const alpha = dirty || reduced ? 1 : 1 - Math.exp(-10.7 * dt);
+      // Keep the exact painted pose across pause/resume. Still clamp after a resize.
+      const alpha = reduced || (dirty && !snapshot.current) ? 1 : paused ? 0 : 1 - Math.exp(-10.7 * dt);
       current = current.map((v, i) => Math.min(layout.limits[i]!, v + (target[i]! - v) * alpha));
       dirty = false;
       paths.forEach((path, i) => {
         const d = glyph(WORD[i]!, current[i]!, current[i + 4]);
         if (d && path.getAttribute('d') !== d) path.setAttribute('d', d);
       });
-      if (!reduced && (cursor === null || current.some((v, i) => Math.abs(v - target[i]!) > .02))) schedule();
+      if (!reduced && !paused && (cursor === null || current.some((v, i) => Math.abs(v - target[i]!) > .02))) schedule();
     }
     function point(event: PointerEvent) {
-      if (reduced) return;
+      if (reduced || paused) return;
       clearTimeout(releaseTimer);
       const box = dirty ? svg.getBoundingClientRect() : layout;
       cursor = Math.max(.05, Math.min(.95, (event.clientX - box.left) / Math.max(1, box.width)));
@@ -105,14 +107,14 @@ function useWave(reduced: boolean) {
     const observer = new ResizeObserver(resize);
     for (const el of [root, svg, image, root.querySelector('p')!, root.querySelector('button')!]) observer.observe(el);
     const view = new IntersectionObserver(entries => {
-      visible = entries[0]!.isIntersecting;
+      visible = entries[entries.length - 1]!.isIntersecting;
       if (visible) schedule();
       else {
         cancelAnimationFrame(frame);
         frame = 0;
         resume();
       }
-    });
+    }, { rootMargin: '-96px 0px 0px' });
     view.observe(root);
     image.addEventListener('load', resize);
     root.addEventListener('pointermove', point);
@@ -123,6 +125,8 @@ function useWave(reduced: boolean) {
     schedule();
     return () => {
       visible = false;
+      resume();
+      snapshot.current = reduced ? null : { elapsed, current };
       cancelAnimationFrame(frame);
       observer.disconnect();
       view.disconnect();
@@ -134,16 +138,16 @@ function useWave(reduced: boolean) {
       root.removeEventListener('pointerup', release);
       clearTimeout(releaseTimer);
     };
-  }, [reduced]);
+  }, [reduced, paused]);
   return ref;
 }
 
-export function StretchHero({ description, onBrowse }: { description: string; onBrowse: () => void }) {
+export function StretchHero({ description, onBrowse, paused }: { paused: boolean; description: string; onBrowse: () => void }) {
   const ready = useHeroEntrance();
   const reduced = usePrefersReducedMotion();
-  const ref = useWave(reduced);
+  const ref = useWave(reduced, paused);
   return (
-    <section ref={ref} id="top" className="stretch-hero" data-nav-tone="dark" aria-labelledby="hero-title"
+    <section ref={ref} id="top" data-static={paused || reduced || undefined} className="stretch-hero" data-nav-tone="dark" aria-labelledby="hero-title"
       data-entry={ready === null || reduced ? 'done' : ready ? 'playing' : 'waiting'}>
       <HeroBlackout />
       <div className="stretch-portrait">

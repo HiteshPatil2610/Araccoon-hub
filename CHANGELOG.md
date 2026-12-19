@@ -6,6 +6,7 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 
 ### Changed
 
+- Added a pause and resume control for the wordmark, refined interrupted grid transitions and animated the native Quick View disclosure where supported.
 - Smoother product filtering, Quick View, saves and Stash navigation, with reduced-motion support. The hero wave resumes after a swipe.
 
 - Shorter hero entrance, streamlined navigation, compact product grid with inline daily picks, mobile filters and expandable product details.

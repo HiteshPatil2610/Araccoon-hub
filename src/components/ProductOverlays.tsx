@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cardSummary, cardTitle, shelves } from '../lib/discovery';
-import { ArrowUpRight, Dices, ExternalLink, Share2 } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Dices, ExternalLink, Share2 } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { ProductImage } from './ProductImage';
 import { storeLabel } from './ProductCard';
@@ -92,8 +92,10 @@ export function ProductOverlays({ quick, onCloseQuick, outbound, from, surprise 
                   </figure>
                 )}
                 {quick.description.length > 280 ? (
-                  <details key={quick.id} className="mt-4">
-                    <summary className="cursor-pointer py-3 font-semibold">More details</summary>
+                  <details key={quick.id} className="quick-view__details mt-4">
+                    <summary className="flex cursor-pointer items-center justify-between gap-2 py-3 font-semibold">
+                      More details <ChevronDown aria-hidden size={18} />
+                    </summary>
                     <ProductDescription text={quick.description} />
                   </details>
                 ) : <ProductDescription text={quick.description} className="mt-4" />}

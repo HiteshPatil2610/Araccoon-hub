@@ -1,6 +1,25 @@
 /* Motion belongs to the control that changed. Keep the page and fixed dialog
    ancestors untransformed so sticky actions and focus rings retain their bounds. */
+.stretch-hero[data-static] .wordmark { cursor: default; }
+.quick-view__details summary::-webkit-details-marker { display: none; }
+.quick-view__details[open] summary svg { transform: rotate(180deg); }
 @media (prefers-reduced-motion: no-preference) {
+  .quick-view__details summary svg { transition: transform var(--dur-fast) var(--ease-out); }
+  /* Native disclosure stays instant in browsers without intrinsic size transitions. */
+  @supports selector(details::details-content) and (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
+    .quick-view__details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: block-size 180ms var(--ease-out), opacity 120ms, content-visibility 180ms allow-discrete;
+    }
+    .quick-view__details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+      transition-duration: 240ms, 180ms, 240ms;
+    }
+  }
   .browse-pill, .browse-sort, .browse-search {
     transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
   }
@@ -17,8 +36,7 @@
   .product-card:has(.product-card__open:active) .product-card__photo,
   .quick-view__tile:active { transform: scale(.98); transition-duration: 90ms; }
   .list-picker { transform-origin: top right; animation: picker-in 180ms var(--ease-out); }
-  .quick-view__body, .quick-view__frame img, .compare__scroll, .stash-lists__new,
-  .find-grid + nav, .quick-view__body details[open] > div {
+  .quick-view__body, .quick-view__frame img, .compare__scroll, .stash-lists__new, .find-grid + nav {
     animation: content-in 240ms var(--ease-out);
   }
   .public-page > header, .public-page > article, #owner-main > :first-child:not(.fixed) {
