@@ -1,0 +1,172 @@
+{
+  "geometry": {
+    "standard": {
+      "h": 270,
+      "wall": 28,
+      "win": 44,
+      "lid": 135,
+      "gap": 14,
+      "pupilR": 12,
+      "lidFollow": 12,
+      "gaze": [
+        1,
+        0
+      ],
+      "tileScale": 0.8
+    },
+    "nano": {
+      "h": 270,
+      "wall": 22,
+      "win": 56,
+      "lid": 135,
+      "gap": 16,
+      "pupilR": 15,
+      "lidFollow": 12,
+      "gaze": [
+        1,
+        0
+      ],
+      "tileScale": 0.88
+    },
+    "tile": {
+      "radius": 22.5
+    }
+  },
+  "sizes": [
+    {
+      "size": 1024,
+      "drawing": "standard",
+      "cornerRadius": 230.4,
+      "unit": 3.03,
+      "glyphHeight": 819.2,
+      "glyphWidth": 649.29,
+      "marginTopBottom": 102.4,
+      "marginSides": 187.35,
+      "wallLeft": 113.27,
+      "wallRight": 56.64,
+      "window": 133.5,
+      "gap": 42.48,
+      "pupilDiameter": 72.82
+    },
+    {
+      "size": 512,
+      "drawing": "standard",
+      "cornerRadius": 115.2,
+      "unit": 1.52,
+      "glyphHeight": 409.6,
+      "glyphWidth": 324.65,
+      "marginTopBottom": 51.2,
+      "marginSides": 93.68,
+      "wallLeft": 56.64,
+      "wallRight": 28.32,
+      "window": 66.75,
+      "gap": 21.24,
+      "pupilDiameter": 36.41
+    },
+    {
+      "size": 192,
+      "drawing": "standard",
+      "cornerRadius": 43.2,
+      "unit": 0.57,
+      "glyphHeight": 153.6,
+      "glyphWidth": 121.74,
+      "marginTopBottom": 19.2,
+      "marginSides": 35.13,
+      "wallLeft": 21.24,
+      "wallRight": 10.62,
+      "window": 25.03,
+      "gap": 7.96,
+      "pupilDiameter": 13.65
+    },
+    {
+      "size": 180,
+      "drawing": "standard",
+      "cornerRadius": 40.5,
+      "unit": 0.53,
+      "glyphHeight": 144,
+      "glyphWidth": 114.13,
+      "marginTopBottom": 18,
+      "marginSides": 32.93,
+      "wallLeft": 19.91,
+      "wallRight": 9.96,
+      "window": 23.47,
+      "gap": 7.47,
+      "pupilDiameter": 12.8
+    },
+    {
+      "size": 64,
+      "drawing": "standard",
+      "cornerRadius": 14.4,
+      "unit": 0.19,
+      "glyphHeight": 51.2,
+      "glyphWidth": 40.58,
+      "marginTopBottom": 6.4,
+      "marginSides": 11.71,
+      "wallLeft": 7.08,
+      "wallRight": 3.54,
+      "window": 8.34,
+      "gap": 2.65,
+      "pupilDiameter": 4.55
+    },
+    {
+      "size": 48,
+      "drawing": "standard",
+      "cornerRadius": 10.8,
+      "unit": 0.14,
+      "glyphHeight": 38.4,
+      "glyphWidth": 30.44,
+      "marginTopBottom": 4.8,
+      "marginSides": 8.78,
+      "wallLeft": 5.31,
+      "wallRight": 2.65,
+      "window": 6.26,
+      "gap": 1.99,
+      "pupilDiameter": 3.41
+    },
+    {
+      "size": 32,
+      "drawing": "standard",
+      "cornerRadius": 7.2,
+      "unit": 0.09,
+      "glyphHeight": 25.6,
+      "glyphWidth": 20.29,
+      "marginTopBottom": 3.2,
+      "marginSides": 5.85,
+      "wallLeft": 3.54,
+      "wallRight": 1.77,
+      "window": 4.17,
+      "gap": 1.33,
+      "pupilDiameter": 2.28
+    },
+    {
+      "size": 24,
+      "drawing": "nano",
+      "cornerRadius": 5.4,
+      "unit": 0.08,
+      "glyphHeight": 21.12,
+      "glyphWidth": 16.9,
+      "marginTopBottom": 1.44,
+      "marginSides": 3.55,
+      "wallLeft": 2.29,
+      "wallRight": 1.15,
+      "window": 4.38,
+      "gap": 1.25,
+      "pupilDiameter": 2.35
+    },
+    {
+      "size": 16,
+      "drawing": "nano",
+      "cornerRadius": 3.6,
+      "unit": 0.05,
+      "glyphHeight": 14.08,
+      "glyphWidth": 11.26,
+      "marginTopBottom": 0.96,
+      "marginSides": 2.37,
+      "wallLeft": 1.53,
+      "wallRight": 0.76,
+      "window": 2.92,
+      "gap": 0.83,
+      "pupilDiameter": 1.56
+    }
+  ]
+}
