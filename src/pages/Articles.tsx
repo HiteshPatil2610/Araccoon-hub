@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Rss } from 'lucide-react';
 import { ARTICLES } from '../../shared/generated/articles';
 import { ARTICLES_FEED_PATH, articlePath, formatArticleDate, type Article } from '../../shared/articles';
 import type { PublicProduct } from '../../shared/types';
-import { formatProductCopy } from '../../shared/productCopy';
+import { displayProduct } from '../lib/discovery';
 import { api } from '../lib/api';
 import { takeInitialProducts } from '../lib/initialData';
 import { useOutbound, type OutboundSource } from '../lib/outbound';
@@ -34,7 +34,7 @@ export function PublicPage({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative min-h-screen flex flex-col">
       <Navbar />
-      <main id="main" tabIndex={-1} className="relative flex-1 w-full max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)] pt-[calc(var(--nav-height,96px)+40px)] pb-20">
+      <main id="main" tabIndex={-1} className="public-page relative flex-1 w-full max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)] pt-[calc(var(--nav-height,96px)+40px)] pb-20">
         {children}
       </main>
       <Footer />
@@ -101,7 +101,7 @@ function useArticleProducts(ids: string[]) {
     const byId = new Map((products ?? []).map(p => [p.id.toLowerCase(), p]));
     return ids.flatMap(id => {
       const p = byId.get(id);
-      return p ? [{ ...p, ...formatProductCopy(p.title, p.description) }] : [];
+      return p ? [displayProduct(p)] : [];
     });
   }, [ids, products]);
 }
@@ -139,9 +139,9 @@ function ArticleView({ article }: { article: Article }) {
         <section aria-labelledby="article-finds" className="mt-16 border-t border-line pt-10">
           <SectionLabel>In this article</SectionLabel>
           <h2 id="article-finds" className="text-[clamp(40px,5vw,72px)] leading-[.9] mt-3 mb-8">The finds</h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-            {products.map((p, i) => (
-              <ProductCard key={p.id} product={p} index={i} onQuickView={setQuick} />
+          <div className="find-grid">
+            {products.map(p => (
+              <ProductCard key={p.id} product={p} onQuickView={setQuick} />
             ))}
           </div>
         </section>

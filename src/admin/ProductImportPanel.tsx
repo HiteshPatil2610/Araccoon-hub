@@ -65,7 +65,7 @@ export function ProductImportPanel({ current, disabled, onApply, draft, setDraft
 
   return <section className="panel min-w-0 max-w-full p-4 space-y-3 [overflow-wrap:anywhere]" aria-labelledby="import-title" aria-busy={busy}>
     <h3 id="import-title" className="text-lg font-bold">Fetch product details</h3>
-    <p className="text-sm text-muted-fg">Paste an Amazon product link or short link to fetch its title, description, features, specifications, and image. Review the result, then apply it to your product.</p>
+    <p className="text-sm text-muted-fg">Paste an Amazon link, review the suggested details and choose what to keep.</p>
     <fieldset disabled={disabled} className="min-w-0 w-full space-y-3">
       <div><label htmlFor="import-url" className="field-label">Amazon product URL or short link</label>
         <input id="import-url" className="field" inputMode="url" maxLength={2048} value={url} onChange={input('url')} placeholder="https://www.amazon.in/dp/…" /></div>

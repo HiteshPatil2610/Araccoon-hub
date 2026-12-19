@@ -1,0 +1,44 @@
+import type { PublicProduct } from '../../shared/types';
+import { descriptionSummary, formatProductCopy } from '../../shared/productCopy';
+
+export function displayProduct(product: PublicProduct): PublicProduct {
+  return { ...product, ...formatProductCopy(product.title, product.description) };
+}
+
+// Keep persisted categories and existing links intact. Legacy imports defaulted to Tech.
+type Find = Pick<PublicProduct, 'category' | 'title' | 'productType'> & { description?: string };
+export function shelves(p: Find): string[] {
+  const name = p.productType || p.title;
+  switch (p.category) {
+    case 'Tech & Gadgets':
+      if (/\bwallpaper\b/i.test(name)) return ['Home'];
+      if (/\bmouse (pad|mat)\b/i.test(name)) return ['Desk'];
+      if (/\b(mouse|keyboard|monitor)\b/i.test(name) || /optical sensor|display: .*ips/i.test(p.description ?? '')) return ['Tech', 'Desk'];
+      return ['Tech'];
+    case 'Desk & Office': return ['Desk'];
+    case 'Home & Living': return ['Home'];
+    case 'Quirky Finds':
+    case 'Fun & Novelty': return ['Fun'];
+    default: return [p.category];
+  }
+}
+
+export function indexCatalog(products: PublicProduct[]) {
+  return products.map(product => {
+    const groups = shelves(product);
+    const { title, description, category, brand, productType } = product;
+    const keywords = [title, description, category, brand, productType, ...groups].join(' ').toLowerCase();
+    return { product, groups, keywords };
+  });
+}
+
+export function cardTitle(title: string) {
+  const short = title.replace(/\b(peel and stick wallpaper)\b.*/i, 'Wallpaper').split(/\s+(?:[|–—]|- )|, /)[0] || title;
+  if (short.length <= 45) return short;
+  return short.slice(0, 46).replace(/\s+\S*$/, '') || title;
+}
+
+export function cardSummary(product: PublicProduct) {
+  const specs = product.specs.filter(s => s.value.length <= 24).slice(0, 2);
+  return specs.length ? specs.map(s => s.value).join(' · ') : descriptionSummary(product.description);
+}

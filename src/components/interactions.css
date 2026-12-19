@@ -1,0 +1,52 @@
+/* Motion belongs to the control that changed. Keep the page and fixed dialog
+   ancestors untransformed so sticky actions and focus rings retain their bounds. */
+@media (prefers-reduced-motion: no-preference) {
+  .browse-pill, .browse-sort, .browse-search {
+    transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
+  }
+  .browse-search:focus-within { border-color: var(--foreground); }
+  .browse-search svg, .product-card__open svg, .quick-view__buy svg, .cd-hero__action span {
+    transition: transform 240ms var(--ease-out), color var(--dur-fast), background-color var(--dur-fast);
+  }
+  .browse-search:focus-within svg { color: var(--primary); transform: scale(1.1); }
+  .browse-pill:active, .browse-sort:active, .cd-hero__action:active span { transform: scale(.95); }
+  .product-card__photo, .quick-view__tile, .browse-feature img {
+    transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-fast);
+  }
+  .product-card__photo img { transition: transform 420ms var(--ease-out); }
+  .product-card:has(.product-card__open:active) .product-card__photo,
+  .quick-view__tile:active { transform: scale(.98); transition-duration: 90ms; }
+  .list-picker { transform-origin: top right; animation: picker-in 180ms var(--ease-out); }
+  .quick-view__body, .quick-view__frame img, .compare__scroll, .stash-lists__new,
+  .find-grid + nav, .quick-view__body details[open] > div {
+    animation: content-in 240ms var(--ease-out);
+  }
+  .public-page > header, .public-page > article, #owner-main > :first-child:not(.fixed) {
+    animation: content-in 260ms var(--ease-out);
+  }
+  #owner-main > section, .public-page > .find-grid, .public-page section > .find-grid {
+    animation: surface-in 260ms var(--ease-out);
+  }
+  .cd-catalog .find-grid[aria-busy] > div { animation: loading-breathe 1.2s ease-in-out 3 alternate; }
+  .cd-nav:not(.cd-nav--minimal) .cd-nav__inner > div > a:first-child:not(.stash-nav) {
+    animation: content-in 200ms var(--ease-out);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .product-card:has(.product-card__open:hover:not(:active)) .product-card__photo { transform: translateY(-3px); }
+  .product-card:has(.product-card__open:hover) .product-card__photo img { transform: scale(1.045); }
+  .product-card:has(.product-card__open:hover) .product-card__open svg { transform: translateX(4px); color: var(--primary); }
+  .quick-view__buy button:hover svg { transform: translate(2px,-2px); }
+  .quick-view__tile:hover:not(:active) { transform: translateY(-2px); }
+  .browse-feature:hover img { transform: translateY(-4px) scale(1.035); }
+  .cd-hero__action:hover span svg { animation: explore-arrow 440ms var(--ease-out); }
+}
+@keyframes explore-arrow {
+  40% { transform: translateY(65%); opacity: 0; }
+  41% { transform: translateY(-65%); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes content-in { from { opacity: .4; transform: translateY(7px); } }
+@keyframes surface-in { from { opacity: .5; } }
+@keyframes picker-in { from { opacity: .3; transform: translateY(-4px) scale(.98); } }
+@keyframes loading-breathe { from { opacity: .56; } to { opacity: 1; } }

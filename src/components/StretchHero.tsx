@@ -43,7 +43,7 @@ function measure(root: HTMLElement, image: HTMLImageElement, svg: SVGSVGElement)
     }
   }
   const tablet = matchMedia('(min-width:600px) and (max-aspect-ratio:19/20)').matches;
-  return { floor, limits: stops(edge, box.left - host.left, box.width / 1050, sy, floor, tablet) };
+  return { floor, left: box.left, width: box.width, limits: stops(edge, box.left - host.left, box.width / 1050, sy, floor, tablet) };
 }
 
 function useWave(reduced: boolean) {
@@ -55,6 +55,20 @@ function useWave(reduced: boolean) {
     const paths = svg.querySelectorAll('path');
     let frame = 0, last = 0, elapsed = 0;
     let cursor: number | null = null;
+    let releaseTimer = 0;
+    function resume() {
+      clearTimeout(releaseTimer);
+      if (cursor === null) return;
+      // Resume the automatic wave from the last touched letter.
+      const phase = Math.acos((.5 - cursor) / .485);
+      elapsed = phase * 3.6 / Math.PI - 1.8;
+      cursor = null;
+      schedule();
+    }
+    function release() {
+      clearTimeout(releaseTimer);
+      releaseTimer = window.setTimeout(resume, 650);
+    }
     let visible = true, dirty = true;
     let layout: ReturnType<typeof measure>;
     let current = Array<number>(12).fill(233);
@@ -63,6 +77,8 @@ function useWave(reduced: boolean) {
     }
     function tick(now: number) {
       frame = 0;
+      // The idle sweep needs fewer path updates than a direct swipe.
+      if (!dirty && cursor === null && now - last < 1000 / 36) { schedule(); return; }
       const dt = Math.min(.06, (now - last) / 1000);
       last = now;
       if (dirty) layout = measure(root, image, svg);
@@ -80,8 +96,9 @@ function useWave(reduced: boolean) {
     }
     function point(event: PointerEvent) {
       if (reduced) return;
-      const box = svg.getBoundingClientRect();
-      cursor = Math.max(.05, Math.min(.95, (event.clientX - box.left) / box.width));
+      clearTimeout(releaseTimer);
+      const box = dirty ? svg.getBoundingClientRect() : layout;
+      cursor = Math.max(.05, Math.min(.95, (event.clientX - box.left) / Math.max(1, box.width)));
       schedule();
     }
     function resize() { dirty = true; schedule(); }
@@ -90,11 +107,19 @@ function useWave(reduced: boolean) {
     const view = new IntersectionObserver(entries => {
       visible = entries[0]!.isIntersecting;
       if (visible) schedule();
+      else {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        resume();
+      }
     });
     view.observe(root);
     image.addEventListener('load', resize);
     root.addEventListener('pointermove', point);
     root.addEventListener('pointerdown', point);
+    root.addEventListener('pointerleave', release);
+    root.addEventListener('pointercancel', release);
+    root.addEventListener('pointerup', release);
     schedule();
     return () => {
       visible = false;
@@ -104,6 +129,10 @@ function useWave(reduced: boolean) {
       image.removeEventListener('load', resize);
       root.removeEventListener('pointermove', point);
       root.removeEventListener('pointerdown', point);
+      root.removeEventListener('pointerleave', release);
+      root.removeEventListener('pointercancel', release);
+      root.removeEventListener('pointerup', release);
+      clearTimeout(releaseTimer);
     };
   }, [reduced]);
   return ref;

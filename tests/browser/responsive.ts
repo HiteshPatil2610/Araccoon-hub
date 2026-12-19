@@ -91,8 +91,38 @@ test('responsive catalog and owner hub', async t => {
       await assertFinishedHero(page);
       await page.reload();
       await assertFinishedHero(page);
+      await button('Browse the finds').click();
+      await page.locator('.product-card__badge').waitFor();
+      if (width === 1440) {
+        const image = page.locator('.product-card__photo img').first();
+        await button(/^Quick view: Concrete/).hover();
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.product-card__photo img')!).transform !== 'none');
+        assert.ok(await page.locator('.product-card__save').first().evaluate(save => {
+          const box = save.getBoundingClientRect();
+          return save.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+        }), 'Hovering the card must leave the bookmark clickable');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.product-card__photo img')!).transform === 'none');
+        assert.ok(await image.isVisible());
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      assert.equal(await page.locator('header a[href="/admin"]').count(), 0);
+      if (width < 640) {
+        await button('Filters').click();
+        await dialog.getByLabel('Sort by').selectOption('recent');
+        await dialog.getByRole('button', { name: 'Show 1 find' }).click();
+        await dialog.waitFor({ state: 'hidden' });
+      }
+      await page.getByRole('searchbox').fill('no matching product');
+      await button('Show all finds').click();
+      await page.locator('.product-card__save').click();
+      await button('Undo').click();
+      await page.locator('.product-card__save:not(.stash-btn--on)').waitFor();
+      await fits(page);
       await button(/^Quick view: Concrete/).click();
       await button('Show full title').waitFor();
+      const contentMotion = await dialog.locator('.quick-view__body').evaluate(el => getComputedStyle(el).animationName);
+      assert.equal(contentMotion, width === 320 ? 'none' : 'content-in');
       assert.ok(await dialog.locator(':scope > div').last().evaluate(el => el.clientHeight) > Math.min(400, height * 0.55));
       await button('Show full title').click();
       assert.equal(await dialog.getByRole('heading', { name: title }).count(), 1);
@@ -128,6 +158,7 @@ test('responsive catalog and owner hub', async t => {
       const sections = dialog.locator('details.editor-section');
       await sections.first().waitFor();
       assert.equal(await dialog.locator('.editor-section[open]').count(), width < 768 ? 1 : 5);
+      assert.equal(await dialog.getByLabel('Category', { exact: true }).inputValue(), '');
       const input = dialog.getByLabel('Title', { exact: true });
       await input.fill('Unsaved test');
       const details = dialog.getByText('Product details', { exact: true });

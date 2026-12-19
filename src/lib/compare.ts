@@ -15,6 +15,25 @@ type Find = Pick<PublicProduct, 'id' | 'brand' | 'tier' | 'specs'>;
 /** Only finds with specs have something to line up. */
 export const comparable = (find: Pick<PublicProduct, 'specs'>) => find.specs.length > 0;
 
+type Candidate = Pick<PublicProduct, 'productType' | 'category' | 'specs'>;
+
+export function comparisonGroup(find: Candidate) {
+  const type = find.productType?.trim().toLowerCase();
+  if (type) return 'type:' + type;
+  // Older finds may have no product type. Require a matching spec template as well as category.
+  return find.category.toLowerCase() + ':' + find.specs.map(s => specKey(s.name)).sort().join('|');
+}
+
+export function comparisonCandidates<T extends Candidate>(finds: readonly T[]) {
+  const counts = new Map<string, number>();
+  const eligible = finds.filter(comparable);
+  for (const find of eligible) {
+    const key = comparisonGroup(find);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return eligible.filter(find => counts.get(comparisonGroup(find))! > 1);
+}
+
 /** The finds an address names, in its order: unknown, repeated and incomparable ones are dropped. */
 export function parseCompare<T extends Find>(value: string | null, finds: readonly T[]): T[] {
   const byKey = new Map(finds.filter(comparable).map(f => [keyOf(f.id), f]));

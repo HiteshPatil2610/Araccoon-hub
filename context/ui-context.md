@@ -2,6 +2,14 @@
 
 Updated 17 November 2026. The Cine Daily design system (handoff bundle in the repo root) replaced the brutalist theme. Current source is authoritative; the attached brief's old component names and 14-day reporting assumptions do not describe this app.
 
+## Motion
+
+Keep the hero as the main animation. Pause its wave offscreen and resume after interaction. Use interactions.css for control feedback and useLayoutMorph for visible grid changes. Keep movement short and respect prefers-reduced-motion, including changes during the session. Quick View opens from its trigger on desktop and rises as a sheet on mobile.
+
+## December 18 storefront update
+
+The responsive SVG hero leads to Explore finds. Keep one Stash link, theme control and a desktop Browse shortcut. The logo returns home. Journal and owner access stay in the footer. The photo, short title and View details action share a single card hit area. Keep bookmarks independently accessible. Today’s pick appears once, within unfiltered results. The mobile filter sheet and desktop controls share category and sort choices. New products require deliberate category selection. Retired hero tagline overrides remain stored but hidden.
+
 ## Identity and foundations
 
 Cine Daily: a three-note palette of near-black `#0A0A0A`, white and crimson `#C8202F`, with a solid crimson edge where the hero hands off to the catalog (the pink `#E2457E` seam and its gradient token were removed on 9 December 2026). Bebas Neue (all-caps display, very large) and Archivo (body; 11px uppercase eyebrows with .32em tracking) are self-hosted via @fontsource because the CSP allows fonts from self only. `src/index.css` holds the design-system primitives (`--cd-*`, spacing, radii, easing, durations) and the semantic theme tokens: white page / black page in dark mode, inverted fill for selected states (`sun`), crimson for live/positive emphasis (`mint`) and actions (`primary`), a pale red tint for warnings (`coral`). Pills and circles for controls, 22px panels with hairline edges, no hard shadows. Editorial and motion primitives (Reveal, TrackingReveal, ScrambleText, SectionLabel, Blurb, IndexBadge, Viewfinder, FilmStrip) live in `src/components/cine.tsx`. They drive the hero's entrance; since 9 December 2026 the catalog heading, product cards and footer appear without scroll-in animations. Entrances render their final state under reduced motion. The storefront has a fixed nav over the hero (viewfinder, expanding red disc, mega tracking title and film strip), followed directly by the catalog. The owner hub uses a black rail in both themes. No emoji.

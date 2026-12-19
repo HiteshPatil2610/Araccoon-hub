@@ -4,6 +4,13 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed
+
+- Smoother product filtering, Quick View, saves and Stash navigation, with reduced-motion support. The hero wave resumes after a swipe.
+
+- Shorter hero entrance, streamlined navigation, compact product grid with inline daily picks, mobile filters and expandable product details.
+- Added All saved, one-tap card saves with Undo, list comparisons and grouped owner navigation. Added publishing checks and removed the default category on new finds.
+
 ### Changed (storefront simplification, 17 November 2026)
 
 - Removed the Picks carousel and Story sections so the hero now leads directly into the catalog.

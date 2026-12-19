@@ -3,18 +3,18 @@
     title, supporting details, navigation and film strip, then the description and call to action. */
 export const HERO_CUES = {
   // The eyes are already lit before the clock starts; they blink once while alone.
-  blink: 150,
-  dot: 350, dotDrop: 650, dotSettle: 150,
-  disc: 1150, discGrow: 1300,
+  blink: 120,
+  dot: 300, dotDrop: 280, dotSettle: 100,
+  disc: 680, discGrow: 950,
   // A soft light travels with the dot and outlines the silhouette from behind; the growing disc takes over from it.
-  glowOut: 1350,
+  glowOut: 720,
   // The silhouette is in place before the dot arrives, so the dot passes behind the mascot.
-  mascot: 100, colour: 1550, colourFill: 900, eyesOut: 1750,
+  mascot: 80, colour: 840, colourFill: 750, eyesOut: 960,
   // The black opening lifts to the theme's own hero background as the title begins.
-  lights: 1750,
-  title: 1750, letterStep: 90,
-  hub: 2150, captions: 2450, year: 2550,
-  nav: 2750, strip: 2750,
-  blurb: 3100, cta: 3250, badge: 3400,
-  wave: 4400, waveStep: 120, waveAnchor: 3,
+  lights: 950,
+  title: 950, letterStep: 90,
+  hub: 1100, captions: 1300, year: 1400,
+  nav: 1630, strip: 1630,
+  blurb: 1650, cta: 1650, badge: 1800,
+  wave: 3000, waveStep: 120, waveAnchor: 3,
 } as const;

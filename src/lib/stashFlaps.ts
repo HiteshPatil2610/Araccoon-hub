@@ -6,7 +6,7 @@
 export type StashDirection = 'in' | 'out';
 
 /** Phase lengths in milliseconds: close, hold with the wordmark whole, open. */
-export const FLAPS_TIMING = { close: 430, hold: 230, open: 470 } as const;
+export const FLAPS_TIMING = { close: 310, hold: 110, open: 360 } as const;
 
 const EASE = 'cubic-bezier(.72, 0, .28, 1)';
 

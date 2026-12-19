@@ -98,6 +98,13 @@ export function Overview() {
             <div><p className="font-display text-4xl leading-none">{products ? drafts : '—'}</p><p className="text-xs font-bold text-muted-fg">Drafts</p></div>
             <div><p className="font-display text-4xl leading-none">{products?.filter(p => p.featured).length ?? '—'}</p><p className="text-xs font-bold text-muted-fg">Featured</p></div>
           </div>
+          {products && <div className="mt-5">
+            <h3 className="text-xl">Recently added</h3>
+            <ul className="text-sm mt-2 space-y-2">
+              {products.filter(p => p.status !== 'archived').sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0,3).map(p =>
+                <li key={p.id} className="truncate">{p.title}</li>)}
+            </ul>
+          </div>}
           <Link to="/admin/products" className="btn w-full mt-4"><Package className="w-4 h-4" /> Manage products</Link>
         </section>
       </div>

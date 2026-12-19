@@ -7,12 +7,12 @@ import { BrandLogo } from '../components/BrandLogo';
 
 const NAV = [
   { to: '/admin', label: 'Overview', icon: Gauge, end: true },
-  { to: '/admin/products', label: 'Products', icon: Package },
+  { to: '/admin/products', group: 'Manage', label: 'Products', icon: Package },
   { to: '/admin/collections', label: 'Collections', icon: Layers },
-  { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/admin/site-text', label: 'Site text', icon: Type },
+  { to: '/admin/analytics', group: 'Insights', label: 'Analytics', icon: BarChart3 },
   { to: '/admin/activity', label: 'Activity', icon: Activity },
-  { to: '/admin/settings', label: 'Account', icon: Settings },
+  { to: '/admin/settings', group: 'Settings', label: 'Account', icon: Settings },
 ];
 
 export function AdminLayout() {
@@ -46,16 +46,19 @@ export function AdminLayout() {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)] bg-bg">
       <a href="#owner-main" className="skip-link">Skip to workspace</a>
-      <aside className="hidden lg:flex flex-col bg-ink text-white p-4 gap-1 sticky top-0 h-screen border-r border-white/10">
+      <aside className="hidden lg:flex flex-col bg-ink text-white p-4 gap-1 sticky top-0 h-screen overflow-y-auto border-r border-white/10">
         <NavLink to="/" className="px-3 pt-3 mb-8">
           <BrandLogo textClassName="text-[24px]" iconClassName="h-8 w-8" />
           <span className="eyebrow text-white/60">Owner hub .</span>
         </NavLink>
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end}
-            className={({ isActive }) => `flex items-center gap-3 px-4 min-h-11 rounded-full font-display text-xl pt-0.5 transition-colors ${isActive ? 'bg-white text-ink' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>
-            <Icon className="w-4 h-4" aria-hidden="true" /> {label}
-          </NavLink>
+        {NAV.map(({ to, label, icon: Icon, end, group }) => (
+          <div key={to}>
+            {group && <p className="eyebrow text-white/60 px-4 mt-4 mb-1">{group}</p>}
+            <NavLink to={to} end={end}
+              className={({ isActive }) => `flex items-center gap-3 px-4 min-h-11 rounded-full font-display text-xl pt-0.5 transition-colors ${isActive ? 'bg-white text-ink' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>
+              <Icon className="w-4 h-4" aria-hidden="true" /> {label}
+            </NavLink>
+          </div>
         ))}
         <div className="mt-auto space-y-2">
           <a href="/" target="_blank" rel="noopener" className="flex items-center gap-2 px-3 min-h-11 eyebrow text-white/60 hover:text-white">
@@ -93,7 +96,7 @@ export function AdminLayout() {
             You signed in with a recovery code. Set a new password or add a new passkey below to unlock the rest of the hub.
           </p>
         )}
-        <main id="owner-main" tabIndex={-1} className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
+        <main key={location.pathname} id="owner-main" tabIndex={-1} className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

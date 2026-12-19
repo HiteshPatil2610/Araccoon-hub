@@ -68,7 +68,7 @@ npm run dev                           # http://localhost:5173
 |---|---|---|
 | Products | Owner hub → **Products** | Database; live within a minute |
 | Collections (themed lists of finds) | Owner hub → **Collections** | Database; live within a minute once published with at least one published find |
-| Short storefront text (hero, story, footer, search title and description) | Owner hub → **Site text** | Database; live within a minute. Reset any field to its original text |
+| Short storefront text (hero introduction, announcement, footer, search title and description) | Owner hub → **Site text** | Database; live within a minute. Reset any field to its original text |
 | Articles | Markdown files in [`content/articles/`](content/articles/README.md) | Compiled at build; publish by committing and deploying |
 
 Article rules (front matter, alt text, no direct Amazon links: list product ids instead) are in [content/articles/README.md](content/articles/README.md); the build stops with the file name if something is wrong.

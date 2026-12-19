@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, BookmarkPlus, Pencil, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react';
 import type { PublicProduct } from '../../shared/types';
-import { formatProductCopy } from '../../shared/productCopy';
+import { displayProduct } from '../lib/discovery';
 import { api } from '../lib/api';
 import { takeInitialProducts } from '../lib/initialData';
 import { useOutbound, type OutboundSource } from '../lib/outbound';
@@ -10,6 +10,7 @@ import { useNoIndex, usePageMeta } from '../lib/pageMeta';
 import { LIST_MAX, NAME_MAX, cleanName, useStashLists, type StashList } from '../lib/stash';
 import { matchShared, parseSharedList, sharedListPath } from '../lib/stashShare';
 import { shareLink } from '../lib/share';
+import { CompareFinds } from '../components/CompareFinds';
 import { ProductCard } from '../components/ProductCard';
 import { ProductOverlays } from '../components/ProductOverlays';
 import { ConfirmDialog } from '../components/Dialog';
@@ -32,7 +33,7 @@ function useCatalog(): [PublicProduct[] | null, boolean, () => void] {
     api.products().then(list => { if (live) setProducts(list); }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [products, attempt]);
-  const withCopy = useMemo(() => products?.map(p => ({ ...p, ...formatProductCopy(p.title, p.description) })) ?? null, [products]);
+  const withCopy = useMemo(() => products?.map(displayProduct) ?? null, [products]);
   return [withCopy, failed, () => { setFailed(false); setAttempt(a => a + 1); }];
 }
 
@@ -77,8 +78,10 @@ export function StashPage() {
   const [rename, setRename] = useState('');
   const [deleting, setDeleting] = useState(false);
 
-  const selected = stash.lists.find(l => l.id === params.get('list')) ?? stash.lists[0]!;
-  const select = (id: string) => { setRenaming(false); setParams(id === stash.lists[0]?.id ? {} : { list: id }, { replace: true }); };
+  const all = useMemo(() => ({ id: 'all', name: 'All saved', ids: [...stash.saved] }), [stash.saved]);
+  const single = stash.lists.length === 1;
+  const selected = stash.lists.find(l => l.id === params.get('list')) ?? (single ? stash.lists[0]! : all);
+  const select = (id: string) => { setRenaming(false); setParams(id === all.id ? {} : { list: id }, { replace: true }); };
   const shown = useMemo(() => finds(products, selected), [products, selected]);
 
   const create = () => {
@@ -93,17 +96,16 @@ export function StashPage() {
 
   return (
     <PublicPage>
-      <Link to="/" className="inline-flex items-center gap-2 min-h-11 eyebrow text-muted-fg hover:text-fg"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> All finds</Link>
+      <SectionLink section="finds" className="inline-flex items-center gap-2 min-h-11 eyebrow text-muted-fg hover:text-fg"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> All finds</SectionLink>
       <header className="mt-4 border-b border-line pb-6">
-        <SectionLabel>Your stash</SectionLabel>
-        <h1 className="text-[clamp(56px,9vw,128px)] leading-[.86] mt-4">Your lists</h1>
-        <p className="mt-4 text-lg text-muted-fg max-w-[60ch]">Group the finds you like into lists, like “Gift ideas” or “Desk setup”, and share any list as a link. Lists are kept only in this browser: no account, nothing stored on our side.</p>
+        <h1 className="text-[clamp(48px,7vw,96px)] leading-none">Your stash<span className="text-red">.</span></h1>
+        <p className="mt-3 text-muted-fg">Saved in this browser. No account needed.</p>
       </header>
 
       <div className="stash-lists" role="group" aria-label="Your lists">
-        {stash.lists.map(l => (
+        {(single ? stash.lists : [all, ...stash.lists]).map(l => (
           <button key={l.id} type="button" aria-pressed={l.id === selected.id} onClick={() => select(l.id)} className={`btn !text-lg ${l.id === selected.id ? 'btn-mint' : ''}`}>
-            <span className="truncate max-w-[22ch]">{l.name}</span> <span className="opacity-70">{l.ids.length}</span>
+            <span className="truncate max-w-[22ch]">{single && l.name === 'Your stash' ? 'All saved' : l.name}</span> <span className="opacity-70">{l.ids.length}</span>
           </button>
         ))}
         {creating ? (
@@ -119,8 +121,8 @@ export function StashPage() {
         )}
       </div>
 
-      <section aria-labelledby="list-title" className="mt-10">
-        <div className="stash-list__head">
+      <section aria-label={selected.name} className="mt-3">
+        <div className="flex flex-wrap gap-2 items-center">
           {renaming ? (
             <form className="stash-lists__new" onSubmit={e => { e.preventDefault(); if (cleanName(rename)) { stash.rename(selected.id, rename); setRenaming(false); } }}>
               <label htmlFor="rename-list" className="sr-only">List name</label>
@@ -130,32 +132,36 @@ export function StashPage() {
               <button type="button" className="btn btn-ghost !text-lg !px-2" onClick={() => setRenaming(false)}>Cancel</button>
             </form>
           ) : (
-            <h2 id="list-title" className="text-[clamp(40px,5vw,64px)] leading-[.9] min-w-0 break-words">{selected.name} <span className="font-display text-2xl text-muted-fg align-middle">[{count(shown.finds.length)}]</span></h2>
+            <h2 id="list-title" className="sr-only">{single ? 'All saved' : selected.name} <span className="font-display text-2xl text-muted-fg align-middle">[{count(shown.finds.length)}]</span></h2>
           )}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary" disabled={!shown.finds.length} onClick={() => void share()}><Share2 className="w-4 h-4" aria-hidden="true" /> Share list</button>
-            {!renaming && <button type="button" className="btn" onClick={() => { setRename(selected.name); setRenaming(true); }}><Pencil className="w-4 h-4" aria-hidden="true" /> Rename</button>}
-            <button type="button" className="btn" onClick={() => setDeleting(true)}><Trash2 className="w-4 h-4" aria-hidden="true" /> Delete</button>
-          </div>
+          {selected !== all && <details key={selected.id}>
+            <summary className="cursor-pointer py-3 font-semibold text-sm">List options ···</summary>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-primary" disabled={!shown.finds.length} onClick={() => void share()}><Share2 className="w-4 h-4" aria-hidden="true" /> Share list</button>
+              {!renaming && <button type="button" className="btn" onClick={() => { setRename(selected.name); setRenaming(true); }}><Pencil className="w-4 h-4" aria-hidden="true" /> Rename</button>}
+              <button type="button" className="btn" onClick={() => setDeleting(true)}><Trash2 className="w-4 h-4" aria-hidden="true" /> Delete</button>
+            </div>
+          </details>}
         </div>
 
         {failed ? <CatalogFailed retry={retry} /> : !products ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 mt-8" aria-busy="true" aria-label="Loading finds">
+          <div className="find-grid mt-4" aria-busy="true" aria-label="Loading finds">
             {Array.from({ length: Math.min(4, Math.max(1, selected.ids.length)) }, (_, i) => <div key={i} className="panel h-64 sm:h-96 !bg-muted" />)}
           </div>
         ) : shown.finds.length ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 mt-8">
-            {shown.finds.map((p, i) => <ProductCard key={p.id} product={p} index={i} onQuickView={setQuick} />)}
+          <div className="find-grid mt-4">
+            {shown.finds.map(p => <ProductCard key={p.id} product={p} onQuickView={setQuick} />)}
           </div>
         ) : (
           <div className="panel p-10 max-w-xl mx-auto text-center mt-10">
             <img src="/art/video-concept/raccoon-picks-box-720.webp" alt="" width={604} height={720} loading="lazy" decoding="async" draggable={false} className="mx-auto h-32 w-auto mb-4 select-none" />
             <p className="eyebrow text-muted-fg">Empty list .</p>
             <h3 className="text-4xl mt-3">Nothing saved here yet.</h3>
-            <p className="text-sm text-muted-fg mt-3">Tap the bookmark on any find and tick “{selected.name}”.</p>
+            <p className="text-sm text-muted-fg mt-3">Tap a bookmark to save a find. Use Change list to organize it.</p>
             <SectionLink section="finds" className="btn btn-primary mt-6">Browse the finds</SectionLink>
           </div>
         )}
+        <CompareFinds finds={shown.finds} onOpen={setQuick} />
         {shown.missing > 0 && <p className="mt-6 text-sm text-muted-fg">{count(shown.missing)} in this list {shown.missing === 1 ? 'is' : 'are'} no longer available and {shown.missing === 1 ? 'is' : 'are'} not shown.</p>}
       </section>
 
@@ -169,7 +175,7 @@ export function StashPage() {
           stash.remove(list.id); setDeleting(false); setParams({}, { replace: true });
           toast('success', `Deleted “${list.name}”.`, { label: 'Undo', run: () => {
             if (!stash.restore(list, at, only)) { toast('error', 'That list could not be brought back.'); return; }
-            if (window.location.pathname === '/stash') setParams(at === 0 ? {} : { list: list.id }, { replace: true });
+            if (window.location.pathname === '/stash') setParams({ list: list.id }, { replace: true });
           } });
         }} />
     </PublicPage>
@@ -200,7 +206,7 @@ export function SharedListPage() {
 
   return (
     <PublicPage>
-      <Link to="/" className="inline-flex items-center gap-2 min-h-11 eyebrow text-muted-fg hover:text-fg"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> All finds</Link>
+      <SectionLink section="finds" className="inline-flex items-center gap-2 min-h-11 eyebrow text-muted-fg hover:text-fg"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> All finds</SectionLink>
       <header className="mt-4 border-b border-line pb-6">
         <SectionLabel>A shared list</SectionLabel>
         <h1 className="text-[clamp(48px,8vw,112px)] leading-[.86] mt-4 break-words">{shared.name}</h1>
@@ -212,12 +218,12 @@ export function SharedListPage() {
       </header>
 
       {failed ? <CatalogFailed retry={retry} /> : !products ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 mt-10" aria-busy="true" aria-label="Loading finds">
+        <div className="find-grid mt-10" aria-busy="true" aria-label="Loading finds">
           {Array.from({ length: Math.min(4, Math.max(1, shared.keys.length)) }, (_, i) => <div key={i} className="panel h-64 sm:h-96 !bg-muted" />)}
         </div>
       ) : shown.finds.length ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 mt-10">
-          {shown.finds.map((p, i) => <ProductCard key={p.id} product={p} index={i} onQuickView={setQuick} />)}
+        <div className="find-grid mt-10">
+          {shown.finds.map(p => <ProductCard key={p.id} product={p} onQuickView={setQuick} />)}
         </div>
       ) : (
         <div className="panel p-10 max-w-xl mx-auto text-center mt-10">

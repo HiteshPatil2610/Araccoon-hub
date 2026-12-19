@@ -1,8 +1,8 @@
 import { Pagination, usePagination } from '../components/Pagination';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router';
-import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, ArrowUpDown, Dices, RefreshCw } from 'lucide-react';
+import { displayProduct, indexCatalog } from '../lib/discovery';
+import { ChevronDown, Search, ArrowUpDown, Dices, RefreshCw } from 'lucide-react';
 import { api } from '../lib/api';
 import { initialData, takeInitialProducts } from '../lib/initialData';
 import { useSiteText } from '../lib/siteText';
@@ -13,23 +13,23 @@ import { useLayoutMorph } from '../lib/useLayoutMorph';
 import { StretchHero } from '../components/StretchHero';
 import { Navbar, Footer, Announcement } from '../components/SiteChrome';
 import { ProductCard } from '../components/ProductCard';
-import { HeroEntrance, SectionLabel, Viewfinder } from '../components/cine';
-import { CATEGORIES, type PublicProduct } from '../../shared/types';
-import { formatProductCopy } from '../../shared/productCopy';
+import { HeroEntrance } from '../components/cine';
+import { type PublicProduct } from '../../shared/types';
+
 import { TIERS, TIER_LABELS, isTier } from '../../shared/productFacts';
 import { useToast } from '../components/Toasts';
-import { DailyFind } from '../components/DailyFind';
 import { findBySlug, findPath } from '../../shared/finds';
 import { collectionPath } from '../../shared/collectionPath';
 import type { CollectionSummary } from '../../shared/collections';
-import { ProductImage } from '../components/ProductImage';
 import { useSettled } from '../lib/useSettled';
 
+const FilterDialog = lazy(async () => ({ default: (await import('../components/Dialog')).Dialog }));
 const ProductOverlays = lazy(async () => ({ default: (await import('../components/ProductOverlays')).ProductOverlays }));
 
-type Sort = 'curated' | 'popular' | 'recent' | 'title';
+const sorts = { curated: 'Recommended', recent: 'Recently added', title: 'Name A–Z' };
+type Sort = keyof typeof sorts;
 
-const withCopy = (list: PublicProduct[] | null) => list?.map(p => ({ ...p, ...formatProductCopy(p.title, p.description) })) ?? null;
+const withCopy = (list: PublicProduct[] | null) => list?.map(displayProduct) ?? null;
 
 export function Storefront() {
   const [params, setParams] = useSearchParams();
@@ -37,7 +37,8 @@ export function Storefront() {
   const tierParam = params.get('tier');
   const tier = isTier(tierParam) ? tierParam : null;
   const [search, setSearch] = useState(params.get('q') ?? '');
-  const [sort, setSort] = useState<Sort>('curated');
+  const order = params.get('sort');
+  const sort: Sort = order === 'recent' || order === 'title' ? order : 'curated';
   // The visitor's saved lists (this browser only). Ids of finds that are no longer published simply match nothing.
   const text = useSiteText();
   // The Worker embeds the catalog in the page, so the first render needs no fetch.
@@ -97,21 +98,20 @@ export function Storefront() {
   const embedded = useRef(products !== null);
   useEffect(() => { if (!embedded.current) void load(); }, [load]);
 
-  const setCategory = (c: string) => {
+  const setFilter = (key: 'sort' | 'category' | 'tier', value: string | null) => {
     const next = new URLSearchParams(params);
-    if (c === 'All') next.delete('category'); else next.set('category', c);
-    setParams(next, { replace: true });
-  };
-  const setTier = (t: string | null) => {
-    const next = new URLSearchParams(params);
-    if (t) next.set('tier', t); else next.delete('tier');
+    if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace: true, preventScrollReset: true });
   };
+  const setCategory = (c: string) => setFilter('category', c === 'All' ? null : c);
+  const setTier = (t: string | null) => setFilter('tier', t);
+  const setSort = (s: Sort) => setFilter('sort', s === 'curated' ? null : s);
   // One update for both, so the second does not overwrite the first with stale parameters.
-  const clearFilters = () => {
+  const resetFilters = (group = 'All') => {
     setSearch('');
     const next = new URLSearchParams(params);
-    next.delete('category');
+    if (group === 'All') next.delete('category'); else next.set('category', group);
+    next.delete('q');
     next.delete('tier');
     setParams(next, { replace: true, preventScrollReset: true });
   };
@@ -124,7 +124,7 @@ export function Storefront() {
     if (!row || !pill || row.scrollWidth <= row.clientWidth) return;
     const left = pill.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft, right = left + pill.offsetWidth;
     if (left < row.scrollLeft || right > row.scrollLeft + row.clientWidth - 40) row.scrollTo({ left: Math.max(0, left - 16), behavior: 'instant' });
-  }, [category]);
+  }, [category, products]);
 
   const toCatalog = () => {
     const h = document.getElementById('catalog-heading');
@@ -134,23 +134,31 @@ export function Storefront() {
 
   const day = useMemo(() => siteDay(), []);
   const daily = useMemo(() => findOfTheDay(products ?? [], day), [products, day]);
+  const catalog = useMemo(() => indexCatalog(products ?? []), [products]);
+  const categories = useMemo(() => {
+    const active = new Set(catalog.flatMap(row => row.groups));
+    return ['Tech', 'Desk', 'Home', 'Fun'].filter(group => active.has(group));
+  }, [catalog]);
+  const featured = useMemo(() => collections?.filter(c => c.productCount > 0).slice(0, 3), [collections]);
+  const filtered = Boolean(search.trim() || tier || category !== 'All');
   const visible = useMemo(() => {
-    if (!products) return [];
     const q = search.trim().toLowerCase();
-    const list = products.filter(p =>
-      (category === 'All' || p.category.toLowerCase() === category.toLowerCase()) &&
-      (!tier || p.tier === tier) &&
-      (!q || `${p.title} ${p.description} ${p.category} ${p.brand ?? ''} ${p.productType ?? ''}`.toLowerCase().includes(q)));
-    if (sort === 'popular') return [...list].sort((a, b) => b.reviewCount - a.reviewCount);
-    if (sort === 'recent') return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    if (sort === 'title') return [...list].sort((a, b) => a.title.localeCompare(b.title));
-    return list; // curated order from the owner (featured, sort order, newest)
-  }, [products, category, tier, search, sort]);
+    const list = catalog.filter(({ product, groups, keywords }) =>
+      (category === 'All' || groups.includes(category) || product.category.toLowerCase() === category.toLowerCase()) &&
+      (!tier || product.tier === tier) && (!q || keywords.includes(q))).map(row => row.product);
+    if (sort === 'recent') return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (sort === 'title') return list.sort((a, b) => a.title.localeCompare(b.title));
+    if (!filtered && daily) {
+      const index = list.indexOf(daily);
+      if (index > 0) list.unshift(...list.splice(index, 1));
+    }
+    return list;
+  }, [catalog, category, tier, search, sort, daily, filtered]);
   const results = usePagination(visible, 24, JSON.stringify([category, tier, search, sort]));
   // Keep the dialog mounted after its first use so exit animations and focus restoration finish.
   const [opened, setOpened] = useState(false);
   useEffect(() => { if (quick) setOpened(true); }, [quick]);
-  // The tier pills only appear once the owner has given at least one find a tier.
+  // The tier controls only appear once the owner has given at least one find a tier.
   const hasTiers = useMemo(() => (products ?? []).some(p => p.tier), [products]);
   // Screen readers hear the result count once typing pauses, not after every key.
   const announcedCount = useSettled(error ? 'Catalog unavailable' : products ? `${visible.length} ${visible.length === 1 ? 'find' : 'finds'}` : '', 600);
@@ -164,7 +172,7 @@ export function Storefront() {
     // "Another one" swaps the open find in place, so Back still returns to the catalog in one step.
     navigate({ pathname: findPath(pick), search: location.search }, { state: { inApp: true, surprise: true }, replace: quick !== null, preventScrollReset: true });
   }, [visible, products, quick, navigate, location.search]);
-  const canSurprise = (products?.length ?? 0) > (quick ? 1 : 0);
+  const canSurprise = visible.length > (quick ? 1 : 0);
   // Previous / next follow what the catalog shows; a find opened from outside it (a link, a surprise) steps through the whole catalog.
   const browse = useMemo(() => (quick && visible.some(p => p.id === quick.id) ? visible : products ?? []), [quick, visible, products]);
   // Swaps the open find in place, keeping how it was opened, so Back and close still leave Quick View in one step.
@@ -173,6 +181,9 @@ export function Storefront() {
     navigate({ pathname: findPath(p), search: location.search }, { state: { inApp }, replace: true, preventScrollReset: true });
   }, [navigate, location.state, location.search]);
 
+  const categoryPills = ['All', ...categories].map(c => (
+    <button type="button" key={c} aria-pressed={category === c} onClick={() => setCategory(c)} className="browse-pill">{c}</button>
+  ));
   return (
     <HeroEntrance>
     <div className="cd-storefront relative min-h-screen flex flex-col">
@@ -181,120 +192,80 @@ export function Storefront() {
       <main className="relative flex-1" id="main" tabIndex={-1}>
         <StretchHero description={text.heroBlurb} onBrowse={toCatalog} />
 
-        <section id="finds" data-nav-tone="light" data-morph-root className="cd-catalog relative max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)] pt-16 sm:pt-24 pb-20 scroll-mt-20">
-          <SectionLabel>The current stash</SectionLabel>
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-6 mt-5">
-            <h2 id="catalog-heading" tabIndex={-1} className="text-[clamp(48px,7vw,104px)] leading-[.86] scroll-mt-4 max-w-[14ch]">Gadgets, desk gear &amp; useful home finds.</h2>
+        <section id="finds" data-nav-tone="light" data-morph-root className="cd-catalog relative max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)] pt-10 pb-20 scroll-mt-20">
+          <div className="browse-head">
+            <h2 id="catalog-heading" tabIndex={-1}>Explore finds<span className="text-red">.</span>
+              <small aria-hidden="true">[{products ? String(visible.length).padStart(2, '0') : '…'}]</small>
+            </h2>
             <span className="sr-only" aria-live="polite">{announcedCount}</span>
-            <span className="font-display text-2xl sm:text-3xl leading-none shrink-0" aria-hidden="true" data-morph="move">
-              [{error ? 'Catalog unavailable' : products ? `${String(visible.length).padStart(2, '0')} finds` : 'Loading…'}]
-            </span>
-          </div>
-
-          {daily && (
-            <div className="catalog-extras" data-morph="move">
-              <DailyFind find={daily} day={day} onOpen={setQuick} />
-            </div>
-          )}
-
-          {collections && collections.length > 0 && (
-            <nav aria-labelledby="collections-heading" className="mt-8" data-morph="move">
-              <h3 id="collections-heading" className="eyebrow text-muted-fg">Collections</h3>
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {collections.map(col => (
-                  <li key={col.id}>
-                    <Link to={collectionPath(col.slug)} className="collection-card panel paper">
-                      {col.coverImageUrl && <ProductImage src={col.coverImageUrl} title={col.title} compact className="w-16 h-16 shrink-0 rounded-[var(--radius-m)] bg-white object-contain p-1" />}
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-display text-2xl leading-none break-words">{col.title}</span>
-                        <span className="block text-sm text-muted-fg mt-1">{col.productCount} {col.productCount === 1 ? 'find' : 'finds'}</span>
-                      </span>
-                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
-
-          <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-            <div className="min-w-0 max-w-2xl" data-morph="move">
-              <label htmlFor="catalog-search" className="field-label">Search products</label>
-              <div className="flex flex-wrap gap-2">
-                <input id="catalog-search" type="search" className="field field-search min-w-0 flex-1 basis-48 !rounded-full !px-5" value={search} maxLength={100} placeholder="Search title, description, or category…"
+            <div className="browse-tools">
+              <label className="browse-search"><Search size={18} aria-hidden="true" />
+                <input id="catalog-search" aria-label="Search products" type="search" value={search} maxLength={100} placeholder="Search products"
                   enterKeyHint="search" onChange={e => setSearch(e.target.value)}
-                  // On touch screens Enter closes the keyboard so the results show; keyboard users keep their place.
                   onKeyDown={e => { if (e.key === 'Enter' && matchMedia('(pointer: coarse)').matches) e.currentTarget.blur(); }} />
-                {search && <button type="button" className="btn" onClick={() => setSearch('')}>Clear search</button>}
-              </div>
-            </div>
-            <div className="min-w-0 flex flex-wrap items-center gap-2" data-morph="move">
-              <label className="sort-pill flex flex-1 basis-40 sm:flex-none sm:basis-auto max-w-full items-center gap-2 pl-4 pr-3 min-h-11 rounded-full border border-[var(--field-border)]">
-                <ArrowUpDown className="w-4 h-4" aria-hidden="true" />
-                <span className="sr-only">Sort</span>
-                <select value={sort} onChange={e => setSort(e.target.value as Sort)} className="min-w-0 w-full sm:w-auto max-w-full bg-transparent eyebrow !tracking-[.16em] focus:outline-none min-h-11">
-                  <option value="curated">Curated</option>
-                  <option value="popular">Most reviewed (owner supplied)</option>
-                  <option value="recent">Recently added</option>
-                  <option value="title">Title A–Z</option>
-                </select>
               </label>
-              <button type="button" className="btn" disabled={!products?.length} onClick={surprise}><Dices className="w-4 h-4" aria-hidden="true" /> Surprise me</button>
+              <SortControls sort={sort} setSort={setSort} tier={tier} setTier={setTier} hasTiers={hasTiers}
+                count={visible.length} categoryPills={categoryPills} />
             </div>
           </div>
-
-          <div ref={categoryRow} className="category-row py-5 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
-            {['All', ...CATEGORIES].map(c => (
-              <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} data-morph="move"
-                className={`btn !text-lg ${category === c ? 'btn-mint' : ''}`}>
-                {c === 'All' ? 'All finds' : c}
-              </button>
-            ))}
-          </div>
-          {(hasTiers || tier) && (
-            <div className="category-row tier-row pb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by tier">
-              <button type="button" aria-pressed={!tier} onClick={() => setTier(null)} className={`btn ${tier ? '' : 'btn-mint'}`}>Any tier</button>
-              {TIERS.map(t => (
-                <button key={t} type="button" aria-pressed={tier === t} onClick={() => setTier(tier === t ? null : t)} className={`btn ${tier === t ? 'btn-mint' : ''}`}>{TIER_LABELS[t]}</button>
-              ))}
+          <div className="flex items-center justify-between gap-2 my-4">
+            <div ref={categoryRow} className="category-row min-w-0 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+              {categoryPills}
+              {(hasTiers || tier) && <label className="browse-sort">
+                {tier ? TIER_LABELS[tier] : 'Any tier'} <ChevronDown size={15} />
+                <select aria-label="Filter by tier" value={tier ?? ''} onChange={e => setTier(e.target.value || null)}>
+                  {tierOptions}
+                </select>
+              </label>}
             </div>
-          )}
+            {!!visible.length && <button type="button" className="flex shrink-0 items-center justify-center min-h-11 min-w-11 gap-2 text-sm font-semibold" aria-label="Surprise me" onClick={surprise}>
+              <Dices className="text-red" size={21} /><span className="hidden sm:inline">Surprise me</span>
+            </button>}
+          </div>
           {(search || category !== 'All' || tier) && (
             <div className="flex flex-wrap items-center gap-3 pb-5 text-sm">
-              <p className="text-muted-fg">Filters: {category}{tier && ` · ${TIER_LABELS[tier]}`}{search && ` · “${search}”`}</p>
-              <button type="button" className="btn btn-ghost !text-lg !px-2" onClick={clearFilters}>Clear filters</button>
+              <p className="text-muted-fg break-words min-w-0">Filters: {category}{tier && ` · ${TIER_LABELS[tier]}`}{search && ` · “${search}”`}</p>
+              <button type="button" className="btn btn-ghost !text-lg !px-2" onClick={() => resetFilters()}>Clear filters</button>
             </div>
           )}
 
           {error ? (
             <div role="alert" className="panel p-8 max-w-md mx-auto text-center my-8">
-              <h3 className="text-4xl">Projector jammed.</h3>
+              <h3 className="text-4xl">Catalog unavailable</h3>
               <p className="text-sm text-muted-fg mt-3 mb-6">We couldn’t load the finds. {error}</p>
               <button type="button" className="btn btn-primary" onClick={load}><RefreshCw className="w-4 h-4" /> Try again</button>
             </div>
           ) : !products ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 3xl:grid-cols-5 4xl:grid-cols-6 gap-3 sm:gap-5" aria-busy="true" aria-label="Loading products">
+            <div className="find-grid" aria-busy="true" aria-label="Loading products">
               {Array.from({ length: 8 }, (_, i) => <div key={i} className="panel h-64 sm:h-96 !bg-muted" />)}
             </div>
           ) : visible.length === 0 ? (
             <div className="relative overflow-hidden panel p-12 max-w-xl mx-auto text-center my-8">
-              <Viewfinder size={360} light />
               {products.length > 0 && <img src="/art/video-concept/raccoon-picks-box-720.webp" alt="" width={604} height={720} loading="lazy" decoding="async" draggable={false} className="relative mx-auto h-36 w-auto mb-4 select-none" />}
-              <p className="relative eyebrow text-muted-fg">{products.length ? 'No matches .' : 'Coming soon .'}</p>
-              <h3 className="relative text-5xl mt-3">{products.length ? 'The raccoon came back with an empty box.' : text.emptyCatalog}</h3>
-              {products.length > 0 && <>
-                <p className="relative text-sm text-muted-fg mt-4">No finds match these filters. Try a different search, clear the filters above, or let the raccoon choose.</p>
-                <button type="button" className="relative btn btn-primary mt-6" onClick={surprise}><Dices className="w-4 h-4" aria-hidden="true" /> Surprise me</button>
+              <h3 className="relative text-4xl break-words">{products.length ? (search.trim() ? 'No finds for “' + search.trim() + '”' : 'No matching finds') : text.emptyCatalog}</h3>
+              {!!products.length && <>
+                <p className="text-sm text-muted-fg mt-4">Try another search or clear your filters.</p>
+                <button type="button" className="btn btn-primary mt-6" onClick={() => resetFilters()}>Show all finds</button>
               </>}
             </div>
           ) : (
-            <motion.div layout className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 3xl:grid-cols-5 4xl:grid-cols-6 gap-3 sm:gap-5">
-              <AnimatePresence mode="popLayout">
-                {results.items.map((p, i) => (
-                  <ProductCard key={p.id} product={p} index={i} onQuickView={setQuick} />
-                ))}
-              </AnimatePresence>
-            </motion.div>
+            <div className="find-grid">
+              {results.items.map(p => (
+                <ProductCard key={p.id} product={p} daily={!filtered && daily?.id === p.id} onQuickView={setQuick} />
+              ))}
+              {!filtered && results.page === 1 && featured?.map(col => (
+                <Link key={col.id} to={collectionPath(col.slug)} className="browse-feature">
+                  <span>Collection / {col.productCount}</span><strong>{col.title}</strong>
+                  <img src="/art/video-concept/raccoon-closing-heart-720.webp" alt="" loading="lazy" />
+                </Link>
+              ))}
+              {!filtered && results.page === 1 && featured?.length === 0 && categories.includes('Desk') && (
+                <button type="button" className="browse-feature" onClick={() => { setCategory('Desk'); toCatalog(); }}>
+                  <span>Explore desk gear</span><strong>Build your desk setup</strong>
+                  <img src="/art/video-concept/raccoon-closing-heart-720.webp" alt="" loading="lazy" />
+                </button>
+              )}
+            </div>
           )}
           {!error && <Pagination page={results.page} pages={results.pages} onChange={page => {
             results.go(page);
@@ -304,7 +275,7 @@ export function Storefront() {
 
       </main>
 
-      <Footer />
+      <Footer categories={categories} onBrowse={group => { resetFilters(group); toCatalog(); }} />
       <Announcement />
 
       {(quick || opened || outbound.state) && (
@@ -315,4 +286,50 @@ export function Storefront() {
     </div>
     </HeroEntrance>
   );
+}
+
+const tierOptions = <>
+  <option value="">Any tier</option>
+  {TIERS.map(t => <option key={t} value={t}>{TIER_LABELS[t]}</option>)}
+</>;
+const sortOptions = Object.entries(sorts).map(([value, label]) => <option key={value} value={value}>{label}</option>);
+
+function SortControls({ sort, setSort, tier, setTier, hasTiers, categoryPills, count }: {
+  sort: Sort; setSort: (value: Sort) => void; tier: string | null; setTier: (value: string | null) => void;
+  hasTiers: boolean; categoryPills: ReactNode; count: number;
+}) {
+  // Keep the lazy dialog mounted after its first use so the sheet can exit and restore focus.
+  const [filtersOpen, setFiltersOpen] = useState<boolean | null>(null);
+  return <>
+    <label className="browse-sort">
+      <ArrowUpDown size={16} aria-hidden="true" />{sort === 'title' ? 'A–Z' : sort === 'recent' ? 'Newest' : 'Sort'}
+      <select aria-label="Sort" value={sort} onChange={e => setSort(e.target.value as Sort)}>
+        {sortOptions}
+      </select>
+    </label>
+    <button className="browse-pill sm:hidden flex items-center gap-2" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+      <ArrowUpDown size={16} /> Filters
+    </button>
+    {filtersOpen !== null && <Suspense fallback={null}>
+      <FilterDialog title="Filter and sort" animated open={filtersOpen} onClose={() => setFiltersOpen(false)}>
+        <label className="field-label">Sort by
+          <select className="field mt-2" value={sort} onChange={e => setSort(e.target.value as Sort)}>
+            {sortOptions}
+          </select>
+        </label>
+        <fieldset className="my-5">
+          <legend className="field-label">Category</legend>
+          <div className="flex flex-wrap gap-2">
+            {categoryPills}
+          </div>
+        </fieldset>
+        {(hasTiers || tier) && <label className="field-label">Tier
+          <select className="field" value={tier ?? ''} onChange={e => setTier(e.target.value || null)}>
+            {tierOptions}
+          </select>
+        </label>}
+        <button className="btn btn-primary btn-bar mt-4" onClick={() => setFiltersOpen(false)}>Show {count} {count === 1 ? 'find' : 'finds'}</button>
+      </FilterDialog>
+    </Suspense>}
+  </>;
 }

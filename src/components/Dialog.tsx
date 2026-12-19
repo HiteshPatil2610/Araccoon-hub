@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { useDialog } from '../lib/useDialog';
@@ -18,7 +18,16 @@ export function Dialog({ open, animated = false, ...props }: DialogProps) {
 function DialogContent({ onClose, title, children, wide = false, busy = false, animated }: Omit<DialogProps, 'open'>) {
   const present = useIsPresent();
   const reducedMotion = usePrefersReducedMotion();
-  const moving = animated && !reducedMotion;
+  const moving = !reducedMotion;
+  // Sample the opener once, before focus moves into the dialog. A phone
+  // sheet rises from the bottom while desktop panels lean toward the opener.
+  const [entry] = useState(() => {
+    const sheet = typeof window !== 'undefined' && matchMedia('(max-width: 639px)').matches;
+    const opener = typeof document !== 'undefined' && document.activeElement?.closest('article, button');
+    const box = opener ? opener.getBoundingClientRect() : null;
+    const x = box ? Math.max(15, Math.min(85, (box.left + box.width / 2) * 100 / window.innerWidth)) : 50;
+    return sheet ? { y: 54, scale: 1, origin: '50% 100%' } : { y: 12, scale: .965, origin: x + '% 50%' };
+  });
   const close = () => { if (!busy && present) onClose(); };
   // Keep the focus trap, background isolation and scroll lock until the exit completes.
   const ref = useDialog(true, close);
@@ -34,13 +43,14 @@ function DialogContent({ onClose, title, children, wide = false, busy = false, a
       onClickCapture={e => { if (!present) { e.preventDefault(); e.stopPropagation(); } }}
       onKeyDownCapture={e => { if (!present && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); } }}>
       <motion.div className="absolute inset-0 bg-black/50" onClick={close} aria-hidden="true"
-        initial={animated ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        transition={{ duration: moving ? 0.22 : 0 }} />
+        initial={moving ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        transition={{ duration: moving ? (present ? .2 : .14) : 0 }} />
       <motion.div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        initial={animated ? { opacity: 0, y: moving ? 32 : 0, scale: moving ? 0.97 : 1 } : false}
+        style={{ transformOrigin: entry.origin }}
+        initial={moving ? { opacity: 0, y: entry.y, scale: entry.scale } : false}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: moving ? 18 : 0, scale: moving ? 0.985 : 1 }}
-        transition={{ duration: moving ? (present ? 0.32 : 0.18) : 0, ease: [0.22, 1, 0.36, 1] }}
+        exit={{ opacity: 0, y: moving ? entry.y * .65 : 0, scale: moving ? (1 + entry.scale) / 2 : 1 }}
+        transition={{ duration: moving ? (present ? (animated ? .3 : .2) : .15) : 0, ease: present ? [.22, 1, .36, 1] : [.4, 0, 1, 1] }}
         className={`relative panel !rounded-b-none sm:!rounded-2xl w-full min-w-0 max-w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] flex flex-col overflow-hidden`}>
         <div className="shrink-0 flex items-start justify-between gap-4 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
           <h2 id={titleId} className="min-w-0 text-3xl sm:text-4xl">{title}</h2>
