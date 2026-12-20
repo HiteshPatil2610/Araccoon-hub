@@ -4,7 +4,7 @@
   <img src="public/brand/icon.svg" alt="Araccoon Hub eyes logo" width="96" height="96">
 </a>
 
-# ARACCOON HUB
+# RACCOON HUB
 
 **We dig. You find.**
 
