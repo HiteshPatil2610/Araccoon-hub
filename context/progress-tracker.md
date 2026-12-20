@@ -12,6 +12,8 @@ Feature-complete for the public (source-available) release; preparing first prod
 
 ### Latest changes
 
+20 Dec 2026 — Rewrote `README.md` in the Cine Daily brand: centered eyes logo and "We dig. You find." header, near-black/crimson badges, a palette/type/logo summary, table-based security overview, collapsible deployment and QA-preview sections, and a branded footer with the Associates disclosure. Content and commands are unchanged; docs only, no code touched.
+
 20 Dec 2026 — Updated the software and artwork terms for new work. Added Git exclusions for private production materials and credential files. Kept production notes local. The app passed typechecking, 209 tests and the production build. Public history still contains earlier releases.
 
 19 Dec 2026 — Reworked the first-visit raccoon peek. The eyes open from black with staggered almond-shaped lids. All the letters enter from beyond the frame; the outer letters catch their neighbours first, passing the push through the rows and into the eyes. Eye width follows the adjacent letter edge under pressure, and the original gap before HUB opens as the wordmark settles. The final wordmark, phone Stretch and desktop Follow/Stretch are unchanged. Unit checks cover first-frame visibility, outside-in packing, edge contact, and layout-safe stops. Chromium checks cover visible contact and the smooth phone stretch. Updated the design filmstrip and recorded the opening at 390 × 844. No physical-phone or production deployment.
