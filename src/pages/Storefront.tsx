@@ -2,7 +2,10 @@ import { Pagination, usePagination } from '../components/Pagination';
 import { type ReactNode, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router';
 import { displayProduct, indexCatalog } from '../lib/discovery';
-import { ChevronDown, Search, ArrowUpDown, Dices, RefreshCw } from 'lucide-react';
+import { ChevronDown, ArrowUpDown, Dices, RefreshCw, X } from 'lucide-react';
+import { buildVocab, matchFinds, parseQuery, removeChip } from '../lib/querySearch';
+import { buildDictionary } from '../lib/spellSuggest';
+import { SearchPrompt } from '../components/SearchPrompt';
 import { api } from '../lib/api';
 import { initialData, takeInitialProducts } from '../lib/initialData';
 import { useSiteText } from '../lib/siteText';
@@ -144,19 +147,51 @@ export function Storefront() {
   }, [catalog]);
   const featured = useMemo(() => collections?.filter(c => c.productCount > 0).slice(0, 3), [collections]);
   const filtered = Boolean(search.trim() || tier || category !== 'All');
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = catalog.filter(({ product, groups, keywords }) =>
-      (category === 'All' || groups.includes(category) || product.category.toLowerCase() === category.toLowerCase()) &&
-      (!tier || product.tier === tier) && (!q || keywords.includes(q))).map(row => row.product);
-    if (sort === 'recent') return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    if (sort === 'title') return list.sort((a, b) => a.title.localeCompare(b.title));
-    if (!filtered && daily) {
+  // Searches are read as sentences ("mouse under 2k, good brand"); see src/lib/querySearch.ts.
+  const vocab = useMemo(() => buildVocab(products ?? []), [products]);
+  const query = useMemo(() => parseQuery(search, vocab), [search, vocab]);
+  const shelf = useMemo(() => catalog.filter(({ product, groups }) =>
+    (category === 'All' || groups.includes(category) || product.category.toLowerCase() === category.toLowerCase()) &&
+    (!tier || product.tier === tier)), [catalog, category, tier]);
+  const { visible, unpriced } = useMemo(() => {
+    const matched = search.trim() ? matchFinds(shelf, query, vocab) : { rows: shelf, unpriced: 0 };
+    const list = matched.rows.map(row => row.product);
+    if (sort === 'recent') list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    else if (sort === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
+    else if (!filtered && daily) {
       const index = list.indexOf(daily);
       if (index > 0) list.unshift(...list.splice(index, 1));
     }
-    return list;
-  }, [catalog, category, tier, search, sort, daily, filtered]);
+    return { visible: list, unpriced: matched.unpriced };
+  }, [shelf, query, vocab, search, sort, daily, filtered]);
+  const dictionary = useMemo(() => buildDictionary(vocab, products ?? []), [vocab, products]);
+  // Example searches built from the product types the catalog has, kept only when they find something.
+  const examples = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of products ?? []) if (p.productType) counts.set(p.productType.toLowerCase(), (counts.get(p.productType.toLowerCase()) ?? 0) + 1);
+    const types = [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!);
+    const templates = [(t: string) => `${t} under 2k, good brand`, (t: string) => `cheap ${t}`, (t: string) => `premium ${t}`, (t: string) => `${t} under 5k`, (t: string) => `best value ${t}`];
+    const candidates = types.flatMap((t, i) => templates.map((make, j) => ({ text: make(t), order: j * 10 + i })))
+      .sort((a, b) => a.order - b.order).map(c => c.text);
+    const out: string[] = [];
+    for (const text of candidates) {
+      if (out.length >= 4) break;
+      if (matchFinds(catalog, parseQuery(text, vocab), vocab).rows.length) out.push(text);
+    }
+    return out;
+  }, [products, catalog, vocab]);
+  const showResults = useCallback(() => {
+    if (matchMedia('(pointer: coarse)').matches) (document.activeElement as HTMLElement | null)?.blur();
+    document.getElementById('catalog-results')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }, []);
+  // When a sentence matches nothing, say what dropping each understood part would show.
+  const loosen = useMemo(() => {
+    if (visible.length || query.chips.length < 2) return [];
+    return query.chips.map(chip => {
+      const text = removeChip(search, chip);
+      return { chip, text, count: matchFinds(shelf, parseQuery(text, vocab), vocab).rows.length };
+    }).filter(option => option.count > 0);
+  }, [visible.length, query, search, shelf, vocab]);
   const results = usePagination(visible, 24, JSON.stringify([category, tier, search, sort]));
   // Keep the dialog mounted after its first use so exit animations and focus restoration finish.
   const [opened, setOpened] = useState(false);
@@ -202,15 +237,11 @@ export function Storefront() {
             </h2>
             <span className="sr-only" aria-live="polite">{announcedCount}</span>
             <div className="browse-tools">
-              <label className="browse-search"><Search size={18} aria-hidden="true" />
-                <input id="catalog-search" aria-label="Search products" type="search" value={search} maxLength={100} placeholder="Search products"
-                  enterKeyHint="search" onChange={e => setSearch(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && matchMedia('(pointer: coarse)').matches) e.currentTarget.blur(); }} />
-              </label>
               <SortControls sort={sort} setSort={setSort} tier={tier} setTier={setTier} hasTiers={hasTiers}
                 count={visible.length} categoryPills={categoryPills} />
             </div>
           </div>
+          <SearchPrompt value={search} onChange={setSearch} dictionary={dictionary} examples={examples} onSubmit={showResults} />
           <div className="flex items-center justify-between gap-2 my-4">
             <div ref={categoryRow} className="category-row min-w-0 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
               {categoryPills}
@@ -227,11 +258,35 @@ export function Storefront() {
           </div>
           {(search || category !== 'All' || tier) && (
             <div className="flex flex-wrap items-center gap-3 pb-5 text-sm">
-              <p className="text-muted-fg break-words min-w-0">Filters: {category}{tier && ` · ${TIER_LABELS[tier]}`}{search && ` · “${search}”`}</p>
+              <p className="text-muted-fg break-words min-w-0">Filters: {category}{tier && ` · ${TIER_LABELS[tier]}`}{search && !query.chips.length && ` · “${search}”`}</p>
+              {query.chips.length > 0 && (
+                <ul className="flex flex-wrap gap-2" aria-label="What your search asked for">
+                  {query.chips.map(chip => (
+                    <li key={chip.id}>
+                      <button type="button" className="browse-pill search-chip" aria-label={`Remove from search: ${chip.label}`} onClick={() => setSearch(removeChip(search, chip))}>
+                        {chip.label}<X size={14} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                  {query.words.length > 0 && <li className="self-center text-muted-fg">+ “{query.words.join(' ')}”</li>}
+                </ul>
+              )}
               <button type="button" className="btn btn-ghost !text-lg !px-2" onClick={() => resetFilters()}>Clear filters</button>
+              {query.corrections.length > 0 && (
+                <p className="basis-full text-muted-fg">
+                  Read {query.corrections.map((c, i) => <span key={i}>{i > 0 && ', '}“{c.from}” as <b className="text-foreground">{c.to}</b></span>)}.
+                </p>
+              )}
+              {(query.priceMax !== null || query.priceMin !== null) && products && (
+                <p className="basis-full text-muted-fg">
+                  Prices are grouped in bands from when we last checked; Amazon shows today’s price.
+                  {unpriced > 0 && ` ${unpriced} ${unpriced === 1 ? 'find has' : 'finds have'} no price yet and ${unpriced === 1 ? 'is' : 'are'} not shown.`}
+                </p>
+              )}
             </div>
           )}
 
+          <div id="catalog-results" className="scroll-mt-28" />
           {error ? (
             <div role="alert" className="panel p-8 max-w-md mx-auto text-center my-8">
               <h3 className="text-4xl">Catalog unavailable</h3>
@@ -245,9 +300,19 @@ export function Storefront() {
           ) : visible.length === 0 ? (
             <div className="relative overflow-hidden panel p-12 max-w-xl mx-auto text-center my-8">
               {products.length > 0 && <img src="/art/video-concept/raccoon-picks-box-720.webp" alt="" width={604} height={720} loading="lazy" decoding="async" draggable={false} className="relative mx-auto h-36 w-auto mb-4 select-none" />}
-              <h3 className="relative text-4xl break-words">{products.length ? (search.trim() ? 'No finds for “' + search.trim() + '”' : 'No matching finds') : text.emptyCatalog}</h3>
+              <h3 className="relative text-4xl break-words">{products.length ? (query.chips.length ? 'Nothing dug up for all of that' : search.trim() ? 'No finds for “' + search.trim() + '”' : 'No matching finds') : text.emptyCatalog}</h3>
               {!!products.length && <>
-                <p className="text-sm text-muted-fg mt-4">Try another search or clear your filters.</p>
+                {loosen.length > 0 ? <>
+                  <p className="text-sm text-muted-fg mt-4">Drop one part of your search:</p>
+                  <ul className="relative flex flex-wrap justify-center gap-2 mt-3">
+                    {loosen.map(({ chip, text: next, count }) => (
+                      <li key={chip.id}><button type="button" className="browse-pill" onClick={() => setSearch(next)}>
+                        Without {chip.label.toLowerCase()}: {count} {count === 1 ? 'find' : 'finds'}
+                      </button></li>
+                    ))}
+                  </ul>
+                </> : <p className="text-sm text-muted-fg mt-4">Try another search or clear your filters.</p>}
+                {unpriced > 0 && <p className="text-sm text-muted-fg mt-3">{unpriced} matching {unpriced === 1 ? 'find has' : 'finds have'} no price yet, so {unpriced === 1 ? 'it is' : 'they are'} left out of price searches.</p>}
                 <button type="button" className="btn btn-primary mt-6" onClick={() => resetFilters()}>Show all finds</button>
               </>}
             </div>

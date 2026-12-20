@@ -1,5 +1,9 @@
 # Progress tracker
 
+**20 Dec 2026 — search prompt with spelling help (branch `feat/smart-search`, not merged or deployed).** The catalog search is now a prompt-style panel: a placeholder that types out examples, a crimson ring while focused, a send button, and "Try" examples built from the catalog. While visitors type, completions and spelling fixes appear above the line; arrow keys, Enter, Tab, Escape and the pointer all work. The search also reads a misspelt type or brand as the real one ("mosue" → Mouse) and says so. Verified on the fixture server at desktop (dark and light) and 375 px: the keyboard path (Up, Enter, caret placed after the word, focus kept), picking with the pointer, Escape, and no sideways scroll. Spelling and parser unit tests pass. Not verified: screen reader announcements, touch on a real phone, and a large real catalog.
+
+**20 Dec 2026 — sentence search and owner-only prices (branch `feat/smart-search`, not merged or deployed).** Visitors can type "mouse under 2k but good brand". The browser picks out the product type, the price limit, "good brand" (a per-type strong-brand list) and tier words, then shows the parts it understood as removable chips. When nothing matches, it offers to drop one part. Products gained an owner-only Amazon.in price (migration 12). The price is read at import and refreshed by the daily listing check, and the editor suggests a tier from it using per-type limits. Visitors get only a price band. Verified with typecheck, the full test suite (234 tests before the new files; the new parser, price and integration tests pass), a production build, and a fixture-server check at desktop and 375 px. Not verified: price extraction against live Amazon.in pages (synthetic HTML only), the owner editor in a browser, and the migration on a real database. Still to do: the aggregated "searches with no finds" record; check `TIER_PRICE_RULES` and `STRONG_BRANDS` against the owner's own lists; and confirm the use of price bands against the Associates Operating Agreement.
+
 **19 Dec 2026 — chain-reaction phone preview (local only).** Switch the last two eyes: the B impact produces ><, and the final R produces XX. Each impact now compresses and displaces the landed characters in a short travelling wave across both sides of the OO. Spacing tracks the actual compressed glyph widths, and the wordmark returns to its original geometry before the phone stretch. Typecheck, 142 unit tests and a production build passed. No production changes.
 
 **19 Dec 2026 — letter-by-letter phone preview (local only).** Keep the existing Curious-to-Blink opening, then alternate eight arrivals from the right and left. Each impact sends a short ripple through the row and holds a different approved expression. The final Squeeze opens into the signature OO before the original disc reveal and static phone stretch. Typecheck, 141 unit tests and production build passed. Captured at 390 × 844; checked narrower, landscape and reduced-motion layouts and touch gaze. Not deployed; no physical device tested.
@@ -128,12 +132,15 @@ Feature-complete for the public (source-available) release; preparing first prod
 3. After deploy: check link previews (share image), submit the sitemap to Google Search Console, measure Lighthouse on `/` and an article.
 4. Write real articles in `content/articles/`.
 5. Work through the GitHub settings in `docs/OPEN_SOURCE_CHECKLIST.md` (About, topics, branch ruleset, security features, labels, v0.1.0 release).
+6. Sentence search (branch `feat/smart-search`): after merging, apply migration 12 to dev and production before deploying. Import one real Amazon.in link to confirm the price is read. Enter prices, types and brands for the current finds, and run "Check listings" to fill prices. Then build the aggregated "searches with no finds" record for Analytics.
 
 ### Open questions
 
 - Custom domain? (Affects canonical URLs, passkey origin and Turnstile.)
 - Should the share image be per-article when no cover image is set?
 - Rewrite git history to remove the promo design-system folder from older commits? (Needs a force push.)
+- Does the Amazon Associates Operating Agreement allow filtering search by a stored, regularly refreshed price band? (Owner to confirm before the search ships.)
+- Are the draft tier price limits (`TIER_PRICE_RULES` in `shared/priceBands.ts`) and strong-brand lists (`STRONG_BRANDS` in `src/lib/searchVocab.ts`) right? (Owner to review.)
 
 ---
 
