@@ -1,9 +1,6 @@
 # Araccoon Hub
 
 [![CI](https://github.com/HiteshPatil2610/Araccoon-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/HiteshPatil2610/Araccoon-hub/actions/workflows/ci.yml)
-[![Code: PolyForm Noncommercial](https://img.shields.io/badge/code-PolyForm%20Noncommercial-blue.svg)](LICENSE)
-[![Art: CC BY-NC 4.0](https://img.shields.io/badge/art-CC%20BY--NC%204.0-lightgrey.svg)](LICENSE-ART.md)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 **Live site: [araccoon-hub.raccoon-26-io-2oo5.workers.dev](https://araccoon-hub.raccoon-26-io-2oo5.workers.dev/)**
 
@@ -11,11 +8,11 @@
 
 A curated Amazon affiliate storefront ("Desk gear, everyday tech and useful home finds") with a private owner hub for products, analytics and security. The Cine Daily interface (near-black, white and one crimson; Bebas Neue + Archivo) uses real featured catalog records, Bento and Classic layouts, and email + password or passkey sign-in.
 
-**Source-available, non-commercial:** the code is under the [PolyForm Noncommercial 1.0.0](LICENSE) and the raccoon mascot and artwork under [CC BY-NC 4.0](LICENSE-ART.md). You may read, run, study and modify it for personal, educational and non-profit use; **commercial use needs a licence from the author**. Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+**Reuse requires written permission.** Read the [software terms](LICENSE) and [artwork policy](LICENSE-ART.md) before using project material. The policies preserve earlier grants and third-party rights.
 
 **Status:** version 0.1.0. Feature-complete and [live](https://araccoon-hub.raccoon-26-io-2oo5.workers.dev/). Changes are listed in the [changelog](CHANGELOG.md).
 
-**Contents:** [Quick start](#quick-start-for-contributors) · [Local development](#local-development) · [Editing content](#editing-content) · [Pages, search and sharing](#pages-search-and-sharing) · [First deployment](#first-deployment) · [Security design](#security-design-summary) · [Project layout](#project-layout) · [Running your own copy](#running-your-own-copy) · [Contributing](#contributing-and-security) · [License](#license)
+**Contents:** [Quick start](#quick-start-for-contributors) · [Local development](#local-development) · [Editing content](#editing-content) · [Pages, search and sharing](#pages-search-and-sharing) · [First deployment](#first-deployment) · [Security design](#security-design-summary) · [Project layout](#project-layout) · [Reuse](#reuse) · [Contributing](#contributing-and-security) · [License](#license)
 
 See [UI context](context/ui-context.md), [architecture](context/architecture.md), and [verification/progress](context/progress-tracker.md).
 
@@ -29,6 +26,8 @@ See [UI context](context/ui-context.md), [architecture](context/architecture.md)
 | Owner sign-in | Email + password or passkeys (WebAuthn), plus one-time recovery codes | Built in, no service |
 
 ## Quick start for contributors
+
+These instructions are for contributors with written permission to work on this project.
 
 No accounts or API keys needed. You need Node 24+ and PostgreSQL installed (its `bin` folder on `PATH`, or `PG_BIN` set).
 
@@ -75,7 +74,7 @@ Article rules (front matter, alt text, no direct Amazon links: list product ids 
 
 ## Pages, search and sharing
 
-The Worker serves `/`, `/articles`, `/articles/<slug>`, each find's share link `/find/<slug>` and each collection page `/collections/<slug>` itself (`worker/routes/pages.ts`). It fills the built `index.html` with the page's title, description, canonical link, Open Graph/Twitter share tags (image: `public/og-image.jpg`, made by `art/og/make_og.py`), JSON-LD, a `<noscript>` text version, and the page's data (site text and products), so small catalogs render without another API call. Above 200 published finds the browser retrieves the catalog in batches of 250. Both product list APIs accept one-based `page` and `pageSize` (1–1,000, default 1,000). Rendered pages are cached at the edge for 60 seconds in production. It also serves `/robots.txt` and `/sitemap.xml`; outside production both pages and robots.txt tell search engines to stay away.
+The Worker serves `/`, `/articles`, `/articles/<slug>`, each find's share link `/find/<slug>` and each collection page `/collections/<slug>` itself (`worker/routes/pages.ts`). It fills the built `index.html` with the page's title, description, canonical link, Open Graph/Twitter share tags (image: `public/og-image.jpg`), JSON-LD, a `<noscript>` text version, and the page's data (site text and products), so small catalogs render without another API call. Above 200 published finds the browser retrieves the catalog in batches of 250. Both product list APIs accept one-based `page` and `pageSize` (1–1,000, default 1,000). Rendered pages are cached at the edge for 60 seconds in production. It also serves `/robots.txt` and `/sitemap.xml`; outside production both pages and robots.txt tell search engines to stay away.
 
 | Command | What it does |
 |---|---|
@@ -113,6 +112,8 @@ The Worker serves `/`, `/articles`, `/articles/<slug>`, each find's share link `
 
 ## Project layout
 
+The public build uses the published assets in `public/`. Editable artwork, design files and media production folders are maintained separately.
+
 ```
 shared/     types, zod schemas, URL policy, CSV (used by client and server)
 worker/     Hono API: routes/, auth/, repo/, db/ (migrations), lib/ (rate limit, Turnstile, Cloudinary, crypto)
@@ -128,13 +129,9 @@ As an Amazon Associate I earn from qualifying purchases.
 
 `npm run build` uses Vite's runner config loader to avoid native plugin bundling issues on Windows. After building, `node scripts/ui-fixture-preview.mjs` serves **isolated QA fixtures** at `http://127.0.0.1:5174`. This test server has no database, does not upload to Cloudinary, and deliberately fails product writes. Its product labels and zero activity are test data, never real catalog or business records. It is not part of the Worker deployment. See the progress tracker for screenshot coverage and remaining manual checks.
 
-## Running your own copy
+## Reuse
 
-You may fork and run this project for **personal, educational or non-profit** purposes, for example to learn from it or try it out.
-
-- **An affiliate store that earns money is commercial use.** It needs a commercial licence from the author first (open an issue titled "Commercial licence").
-- Use **your own** service accounts, and replace the Araccoon name and raccoon mascot with your own branding (see [LICENSE-ART.md](LICENSE-ART.md)).
-- If you are licensed to run a store, use your own Amazon Associates tag and keep the Associates disclosure, as Amazon's rules require.
+Contact [Hitesh Patil](https://github.com/HiteshPatil2610) with a description of the material and intended use. Written permission is required to use covered code or assets to build a duplicate storefront, including for noncommercial projects. Public visibility and GitHub forks do not grant a general licence.
 
 ## Contributing and security
 
@@ -146,6 +143,4 @@ You may fork and run this project for **personal, educational or non-profit** pu
 
 ## License
 
-- **Code:** [PolyForm Noncommercial 1.0.0](LICENSE) © 2026 Hitesh Patil. Commercial use requires permission: open an issue titled "Commercial licence" or contact [@HiteshPatil2610](https://github.com/HiteshPatil2610).
-- **Versions published before 4 November 2026** (up to commit `75551df`) were released under MIT and stay MIT for anyone who copied them then.
-- **Raccoon mascot and artwork:** [CC BY-NC 4.0](LICENSE-ART.md) © 2026 Hitesh Patil
+Copyright © 2026 Hitesh Patil. All rights reserved for original material under the [software terms](LICENSE) and [artwork policy](LICENSE-ART.md). Earlier versions retain the rights granted with them, including prior MIT, PolyForm Noncommercial and CC BY-NC grants. Third-party material keeps its own terms.

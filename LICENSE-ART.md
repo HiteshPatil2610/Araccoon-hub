@@ -1,35 +1,13 @@
-# Artwork license
+# Artwork and brand rights
 
-The source code in this repository is licensed under the [PolyForm Noncommercial 1.0.0](LICENSE) (no commercial use without permission).
+Copyright © 2026 Hitesh Patil. All rights reserved.
 
-The **Araccoon raccoon mascot and all artwork** are licensed separately, under
-[Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
+This policy covers original Raccoon Hub and Araccoon Hub artwork owned by Hitesh Patil, including the raccoon mascot, eye designs, logos, icons, illustrations, graphics, photographs, animations, video and audio. It applies to original assets in the repository and to their exported versions, including images served by the website.
 
-Copyright (c) 2026 Hitesh Patil
+Obtain **prior written permission** from [Hitesh Patil](https://github.com/HiteshPatil2610) before copying, adapting, redistributing, publishing or incorporating covered work into a product, clone, portfolio, template, advertisement or other project. This includes noncommercial uses. Attribution alone gives no permission.
 
-## What counts as artwork
+No trademark licence or endorsement is granted. Do not present your work as official or imply affiliation with the project.
 
-- `art/`: posters, the share image and the scripts' image outputs
-- `public/art/` and `public/og-image.jpg`
-- `video/araccoon-promo/assets/` and `video/araccoon-promo/araccoon-promo.mp4`
-- Any other image, video or 3D file that shows the Araccoon mascot
+## Existing rights
 
-Scripts that *generate* artwork (for example `art/posters/*.py` or
-`art/og/make_og.py`) are code, so they are covered by the code licence ([PolyForm Noncommercial 1.0.0](LICENSE)). The images they
-produce are artwork.
-
-## What you may do
-
-- Share and adapt the artwork, as long as you **credit "Araccoon by Hitesh Patil"**
-  and link to this repository and the license.
-- Use it in personal, educational and other non-commercial projects.
-
-## What needs permission
-
-- Any **commercial use** of the artwork: selling prints or merchandise, using the
-  mascot in a product, a paid service, an advertisement, or a store.
-- Using the Araccoon name or mascot as the brand or logo of your own project or
-  storefront. If you fork this project to run your own store, replace the mascot
-  and the name with your own.
-
-To ask for permission, open an issue titled "Commercial licence" in this repository or contact [@HiteshPatil2610](https://github.com/HiteshPatil2610).
+Earlier grants remain valid on their original terms. Material previously offered under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) remains usable under that licence where it applies. Product images, fonts, marks and other third-party material belong to their respective owners. This policy preserves statutory exceptions and rights granted under GitHub's terms. See [LICENSE](LICENSE) for software and other content.

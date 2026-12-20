@@ -4,6 +4,10 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Rights and privacy
+
+- Require written permission for reuse of newly covered code and artwork. Preserve prior grants and exclude private production files from Git.
+
 ### Added
 
 - New brand logo: two half-closed eyes made from the hero's tall O letters, looking right, on a crimson gradient tile. It appears in the header and owner hub (`BrandLogo`), as favicons (16, 32, 48) and as the Apple touch icon. Files are in `public/brand/`; the design, spec and generator are in `design/logo/` (`node design/logo/final.mjs`).
