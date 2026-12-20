@@ -242,7 +242,7 @@ Copyright © 2026 Hitesh Patil. All rights reserved for original material under 
 
 <img src="public/brand/icon.svg" alt="" width="36" height="36">
 
-<sub><b>ARACCOON HUB</b> · We dig. You find.</sub>
+<sub><b>RACCOON HUB</b> · We dig. You find.</sub>
 
 <sub>As an Amazon Associate I earn from qualifying purchases.</sub>
 
