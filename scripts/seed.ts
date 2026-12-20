@@ -31,6 +31,13 @@ const SAMPLES = [
 type Facts = { title: string; brand: string; tier: Tier; photo: string; blurb: string; specs: [string, string][] };
 const group = (productType: string, category: string, finds: Facts[]) => finds.map(f => ({ ...f, productType, category }));
 
+// Made-up prices, chosen so the samples land in different price bands for search testing.
+const SAMPLE_PRICES: Record<string, Record<Tier, number>> = {
+  Mouse: { budget: 499, value: 1_799, premium: 8_999 },
+  Keyboard: { budget: 899, value: 3_999, premium: 14_999 },
+  Headphones: { budget: 999, value: 6_499, premium: 24_999 },
+};
+
 // Same row names within a type, so the three can be lined up; brands and models are made up.
 const COMPARE_SAMPLES = [
   ...group('Mouse', 'Tech & Gadgets', [
@@ -59,6 +66,7 @@ const COMPARE_SAMPLES = [
   ]),
 ].map((s, i) => productInputSchema.parse({
   title: s.title, category: s.category, brand: s.brand, productType: s.productType, tier: s.tier,
+  priceInr: SAMPLE_PRICES[s.productType]![s.tier],
   // Quick View shows "Name: value" lines as a spec list, so the description repeats them.
   description: [s.blurb, ...s.specs.map(([name, value]) => `${name}: ${value}`)].join('\n'),
   specs: s.specs.map(([name, value]) => ({ name, value })),
@@ -74,7 +82,7 @@ try {
     console.log('Products already exist — skipping the basic samples.');
   } else {
     for (const [i, s] of SAMPLES.entries()) {
-      await insertProduct(db, { imagePublicId: null, affiliateTag: null, subId: null, badge: null, pickNote: null, brand: null, productType: null, tier: null, specs: [], featured: false, status: 'published', sortOrder: i, ...s });
+      await insertProduct(db, { imagePublicId: null, affiliateTag: null, subId: null, badge: null, pickNote: null, brand: null, productType: null, tier: null, specs: [], priceInr: null, featured: false, status: 'published', sortOrder: i, ...s });
     }
     console.log(`Added ${SAMPLES.length} sample products.`);
   }

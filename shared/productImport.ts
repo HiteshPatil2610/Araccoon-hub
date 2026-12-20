@@ -54,7 +54,7 @@ export const productImportPreviewSchema = z.object({
   identity: z.object({ marketplace: z.enum(['amazon.in', 'amazon.com']), asin: z.string(), canonicalUrl: z.string() }),
   affiliateUrl: z.string(),
   suggestions: z.object({ title: z.string().max(200).optional(), description: z.string().max(2000).optional(), category: z.enum(CATEGORIES).optional(), imageUrl: sourceUrl.optional() }),
-  details: z.object({ brand: z.string().max(200).optional(), model: z.string().max(200).optional(), features: z.array(z.string().max(1000)).max(12), specifications: z.array(z.object({ name: z.string().max(80), value: z.string().max(500) })).max(40) }).optional(),
+  details: z.object({ brand: z.string().max(200).optional(), model: z.string().max(200).optional(), price: z.number().int().positive().optional(), features: z.array(z.string().max(1000)).max(12), specifications: z.array(z.object({ name: z.string().max(80), value: z.string().max(500) })).max(40) }).optional(),
   provenance: z.enum(['owner-supplied', 'product-page', 'catalog-api']),
   sourceUrl: z.string().optional(),
   warnings: z.array(z.string()),

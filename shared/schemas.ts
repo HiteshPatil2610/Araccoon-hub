@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_PRICE_INR } from './priceBands';
 import { MAX_SPECS, SPEC_NAME_MAX, SPEC_VALUE_MAX, TIERS, specKey } from './productFacts';
 
 // Request schemas shared by the admin form and the API. The API is
@@ -35,6 +36,8 @@ export const productInputSchema = z.strictObject({
   })).max(MAX_SPECS, `At most ${MAX_SPECS} specs.`)
     .refine(list => new Set(list.map(s => specKey(s.name))).size === list.length, 'Each spec name can be used once.')
     .default([]),
+  // Owner-only: visitors see just the price band (see priceBands.ts).
+  priceInr: z.number().int('Use whole rupees.').min(1, 'Price must be at least ₹1.').max(MAX_PRICE_INR, 'That price is too high.').nullable().default(null),
   featured: z.boolean().default(false),
   status: z.enum(['draft', 'published', 'archived']).default('published'),
   sortOrder: z.number().int().min(-1_000_000).max(1_000_000).default(0),

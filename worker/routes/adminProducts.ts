@@ -115,7 +115,8 @@ adminProductRoutes.post('/:id/duplicate', async (c) => {
     rating: Number(src.rating), reviewCount: src.review_count, imageUrl: src.image_url, imagePublicId: src.image_public_id,
     affiliateUrl: src.affiliate_url, affiliateTag: src.affiliate_tag, subId: src.sub_id, badge: src.badge, pickNote: src.pick_note,
     brand: src.brand, productType: src.product_type, tier: src.tier, specs: src.specs,
-    featured: false, status: 'draft', sortOrder: src.sort_order,
+    // A copy is usually another listing or variant, so its price must be checked afresh.
+    priceInr: null, featured: false, status: 'draft', sortOrder: src.sort_order,
   });
   await audit(c, 'product.duplicate', 'success', row.id);
   return c.json(toProduct(row, c.get('deps').config.allowedHosts), 201);

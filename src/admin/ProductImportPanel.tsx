@@ -82,6 +82,7 @@ export function ProductImportPanel({ current, disabled, onApply, draft, setDraft
           <summary className="cursor-pointer font-bold">Product features and specifications</summary>
           {preview.details.brand && <p className="mt-2">Brand: {preview.details.brand}</p>}
           {preview.details.model && <p>Model: {preview.details.model}</p>}
+          {preview.details.price && <p>Price on Amazon now: ₹{preview.details.price.toLocaleString('en-IN')} (kept private; used for the tier suggestion and search bands)</p>}
           <ul className="list-disc pl-5 space-y-1 mt-2">{preview.details.features.map((feature, i) => <li key={i}>{feature}</li>)}</ul>
           {preview.details.specifications.length > 0 && <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">{preview.details.specifications.map(spec => <div key={spec.name} className="min-w-0"><dt className="font-bold">{spec.name}</dt><dd>{spec.value}</dd></div>)}</dl>}
         </details>}

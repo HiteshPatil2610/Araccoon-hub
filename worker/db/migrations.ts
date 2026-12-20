@@ -259,6 +259,14 @@ ALTER TABLE product_content_sources ADD CONSTRAINT product_content_sources_provi
         FOR EACH ROW WHEN (OLD.product_id IS NOT NULL AND NEW.product_id IS NULL)
         EXECUTE FUNCTION retain_product_identity();`,
   },
+  {
+    version: 12,
+    name: 'product_price',
+    // Owner-only Amazon price in whole rupees and when it was last seen; visitors get only its band.
+    sql: `ALTER TABLE products
+      ADD COLUMN price_inr integer CHECK (price_inr IS NULL OR price_inr BETWEEN 1 AND 10000000),
+      ADD COLUMN price_checked_at timestamptz;`,
+  },
 ];
 
 const LOCK_KEY = 4_204_201_337;
