@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { ArrowDown } from 'lucide-react';
-import { HeroBlackout, HeroDisc, useHeroEntrance, usePrefersReducedMotion } from './cine';
+import { HERO_CUES, HeroBlackout, HeroDisc, useHeroEntrance, usePrefersReducedMotion } from './cine';
 import { HeroMascot } from './HeroMascot';
-import { gazeAt, glyph, heights, offset, stops, WORD } from '../lib/heroLetters';
+import { gazeToward, glyph, INTRO_EXPRESSIONS, heights, INTRO_END, introFrame, introStretchHeights, offset, stops, WORD } from '../lib/heroLetters';
 import './stretchHero.css';
 
 // Sample only the artwork on layout changes. The pointer loop never reads pixels.
@@ -44,71 +44,171 @@ function measure(root: HTMLElement, image: HTMLImageElement, svg: SVGSVGElement)
   }
   // Match the stacked hero layout on both phones and tablets.
   const stacked = matchMedia('(max-aspect-ratio: 19/20)').matches;
-  return { floor, left: box.left, width: box.width, limits: stops(edge, box.left - host.left, box.width / 1050, sy, floor, stacked) };
+  return { floor, limits: stops(edge, box.left - host.left, box.width / 1050, sy, floor, stacked) };
 }
 
-function useWave(reduced: boolean, paused: boolean) {
-  const snapshot = useRef<{ elapsed: number; current: number[]; gaze: number } | null>(null);
+type Entry = 'waiting' | 'playing' | 'done';
+type Gaze = { gx: number; gy: number };
+const EYES = [4, 5];
+const REST: Gaze = { gx: 1, gy: 0 };
+
+function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
   const ref = useRef<HTMLElement>(null);
+  const state = useRef({ reduced, stretched, entry });
+  const kick = useRef(() => {});
+  useLayoutEffect(() => {
+    state.current = { reduced, stretched, entry };
+    kick.current();
+  }, [reduced, stretched, entry]);
+
   useLayoutEffect(() => {
     const root = ref.current!;
     const svg = root.querySelector('svg.wordmark') as SVGSVGElement;
     const image = root.querySelector<HTMLImageElement>('.cd-hero__figure > img')!;
-    const paths = svg.querySelectorAll('path');
-    let frame = 0, last = 0, elapsed = snapshot.current?.elapsed ?? 0;
-    let cursor: number | null = null;
-    let releaseTimer = 0;
-    function resume() {
-      clearTimeout(releaseTimer);
-      if (cursor === null) return;
-      // Resume the automatic wave from the last touched letter.
-      const phase = Math.acos((.5 - cursor) / .485);
-      elapsed = phase * 3.6 / Math.PI - 1.8;
-      cursor = null;
-      schedule();
-    }
-    function release() {
-      clearTimeout(releaseTimer);
-      releaseTimer = window.setTimeout(resume, 650);
-    }
+    const paths = svg.querySelectorAll<SVGPathElement>(':scope > path');
+    const expressions = svg.querySelectorAll<SVGGElement>('.intro-expression');
+    const expressionPaths = [...expressions].map(group => Array.from(group.querySelectorAll('path')));
+    const show = (path: SVGPathElement, opacity: number) => {
+      if (opacity === 1) path.removeAttribute('opacity');
+      else if (path.getAttribute('opacity') !== String(opacity)) path.setAttribute('opacity', String(opacity));
+    };
+    let frame = 0, last = 0;
     let visible = true, dirty = true;
     let layout: ReturnType<typeof measure>;
-    let current = snapshot.current?.current ?? Array<number>(12).fill(233);
-    // The OO eyes look right at rest (the logo's pose) and follow the wave or the pointer.
-    let gaze = snapshot.current?.gaze ?? 1;
+    const current = Array<number>(12).fill(233);
+    let eyes = [REST, REST];
+    let pointer: { x: number; y: number } | null = null;
+    let pointerRect: DOMRect | null = null;
+    let intro = state.current.entry !== 'done' && !state.current.reduced;
+    let introStart: number | null = null;
+    let introBox: DOMRect | null = null;
+    let stretchWasActive: boolean | undefined;
+
     function schedule() {
       if (visible && !frame) frame = requestAnimationFrame(tick);
     }
+    kick.current = schedule;
+    function drawIntro(t: number) {
+      const box = introBox ??= svg.getBoundingClientRect();
+      introFrame(t, box.width / 1050, box.height / 370).forEach(({ d, x, y, opacity, inkOpacity, expressions: poses, scaleX = 1, scaleY = 1 }, i) => {
+        const path = paths[i]!;
+        const squash = scaleX !== 1 || scaleY !== 1 ? ` scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)})` : '';
+        const transform = `translate(${x} ${y})${squash}`;
+        if (path.getAttribute('d') !== d) path.setAttribute('d', d);
+        if (path.getAttribute('transform') !== transform) path.setAttribute('transform', transform);
+        show(path, inkOpacity ?? opacity);
+        poses?.forEach(({ opacity: alpha, transform: pose }, cue) => {
+          const extra = expressionPaths[i - 4]![cue]!;
+          show(extra, alpha);
+          if (alpha > 0) {
+            const transform = extra.hasAttribute('data-mirror') ? pose + ' translate(100 0) scale(-1 1)' : pose;
+            if (extra.getAttribute('transform') !== transform) extra.setAttribute('transform', transform);
+          }
+        });
+      });
+    }
+    function refreshLayout() {
+      layout = measure(root, image, svg);
+      if (pointer) pointerRect = svg.getBoundingClientRect();
+      dirty = false;
+    }
     function tick(now: number) {
       frame = 0;
-      // The idle sweep needs fewer path updates than a direct swipe.
-      if (!dirty && cursor === null && now - last < 1000 / 36) { schedule(); return; }
-      const dt = Math.min(.06, (now - last) / 1000);
+      const { reduced, stretched, entry } = state.current;
+      if (intro) {
+        if (entry === 'playing' && introStart === null) introStart = now;
+        const t = introStart === null ? 0 : now - introStart;
+        if (!reduced && entry !== 'done') {
+          if (t < INTRO_END) {
+            drawIntro(t);
+            if (introStart !== null) schedule();
+            return;
+          }
+          expressions.forEach(group => { if (!group.hasAttribute('display')) group.setAttribute('display', 'none'); });
+          if (stretched && t < INTRO_END + HERO_CUES.phoneSettle) {
+            if (dirty) refreshLayout();
+            const settling = introStretchHeights(t, layout.limits);
+            paths.forEach((path, i) => {
+              const d = glyph(WORD[i]!, settling[i]!, settling[i + 4]);
+              const transform = `translate(${offset(i)} 0)`;
+              if (d && path.getAttribute('d') !== d) path.setAttribute('d', d);
+              if (path.getAttribute('transform') !== transform) path.setAttribute('transform', transform);
+              path.removeAttribute('opacity');
+              current[i] = settling[i]!;
+            });
+            current[10] = settling[10]!;
+            current[11] = settling[11]!;
+            schedule();
+            return;
+          }
+        }
+        intro = false;
+        expressions.forEach(group => group.setAttribute('display', 'none'));
+        paths.forEach((path, i) => {
+          path.setAttribute('transform', `translate(${offset(i)} 0)`);
+          path.removeAttribute('opacity');
+        });
+      }
+      const fixed = stretched || reduced;
+      const needsLayout = dirty;
+      if (needsLayout) refreshLayout();
+
+      const dt = last ? Math.min(.05, Math.max(.008, (now - last) / 1000)) : 1 / 60;
       last = now;
-      if (dirty) layout = measure(root, image, svg);
-      if (!paused && !reduced) elapsed += dt;
-      const x = reduced ? -1 : cursor ?? .5 - .485 * Math.cos((elapsed + 1.8) * Math.PI / 3.6);
-      const target = heights(x, layout.floor, layout.limits);
-      // Keep the exact painted pose across pause/resume. Still clamp after a resize.
-      const alpha = reduced || (dirty && !snapshot.current) ? 1 : paused ? 0 : 1 - Math.exp(-10.7 * dt);
-      current = current.map((v, i) => Math.min(layout.limits[i]!, v + (target[i]! - v) * alpha));
-      const look = reduced ? 1 : gazeAt(x);
-      gaze += (look - gaze) * alpha;
-      dirty = false;
-      paths.forEach((path, i) => {
-        const d = glyph(WORD[i]!, current[i]!, current[i + 4], gaze);
-        if (d && path.getAttribute('d') !== d) path.setAttribute('d', d);
+      const eased = 1 - Math.exp(-12 * dt);
+      const alpha = reduced ? 1 : eased;
+      const blend = (value: number, goal: number, step: number, tolerance: number) =>
+        Math.abs(value - goal) <= tolerance ? goal : value + (goal - value) * step;
+      let moving = false;
+      let redrawLetters = needsLayout || stretchWasActive !== fixed;
+      // Phones and Stretch mode paint the fixed silhouette once per layout/mode change.
+      // Pointer events thereafter process only the two eyes, not ten stretching glyphs.
+      if (!fixed || redrawLetters) {
+        const x = pointer && pointerRect ? (pointer.x - pointerRect.left) / Math.max(1, pointerRect.width) : -1;
+        const target = fixed ? layout.limits : heights(x, layout.floor, layout.limits);
+        target.forEach((goal, i) => {
+          const previous = current[i]!;
+          const next = Math.min(layout.limits[i]!, blend(previous, goal, fixed || needsLayout ? 1 : alpha, .1));
+          moving ||= next !== goal;
+          redrawLetters ||= Math.abs(next - previous) > 0;
+          current[i] = next;
+        });
+      }
+      stretchWasActive = fixed;
+      const draw = (i: number, gaze = REST) => {
+        const d = glyph(WORD[i]!, current[i]!, current[i + 4], gaze.gx, gaze.gy);
+        if (d && paths[i]!.getAttribute('d') !== d) paths[i]!.setAttribute('d', d);
+      };
+      if (redrawLetters) paths.forEach((_, i) => { if (!EYES.includes(i)) draw(i); });
+      EYES.forEach((i, k) => {
+        const previous = eyes[k]!;
+        let target = REST;
+        if (pointer && pointerRect) {
+          const sx = Math.max(1, pointerRect.width) / 1050;
+          const sy = Math.max(1, pointerRect.height) / 370;
+          target = gazeToward(i, (pointer.x - pointerRect.left) / sx, (pointer.y - pointerRect.top) / sy, sx, sy);
+        }
+        const next = { gx: blend(previous.gx, target.gx, alpha, .005), gy: blend(previous.gy, target.gy, alpha, .005) };
+        moving ||= next.gx !== target.gx || next.gy !== target.gy;
+        if (redrawLetters || next.gx !== previous.gx || next.gy !== previous.gy) draw(i, next);
+        eyes[k] = next;
       });
-      if (!reduced && !paused && (cursor === null || Math.abs(look - gaze) > .005 || current.some((v, i) => Math.abs(v - target[i]!) > .02))) schedule();
+      if (moving) schedule();
+      else last = 0;
     }
     function point(event: PointerEvent) {
-      if (reduced || paused) return;
-      clearTimeout(releaseTimer);
-      const box = dirty ? svg.getBoundingClientRect() : layout;
-      cursor = Math.max(.05, Math.min(.95, (event.clientX - box.left) / Math.max(1, box.width)));
+      if (intro || !visible) return;
+      pointer = { x: event.clientX, y: event.clientY };
+      pointerRect = svg.getBoundingClientRect();
       schedule();
     }
-    function resize() { dirty = true; schedule(); }
+    function release(event?: PointerEvent) {
+      if (event?.type === 'pointerup' && event.pointerType === 'mouse') return;
+      pointer = null;
+      pointerRect = null;
+      schedule();
+    }
+    function resize() { dirty = true; introBox = null; schedule(); }
     const observer = new ResizeObserver(resize);
     for (const el of [root, svg, image, root.querySelector('p')!, root.querySelector('button')!]) observer.observe(el);
     const view = new IntersectionObserver(entries => {
@@ -116,8 +216,8 @@ function useWave(reduced: boolean, paused: boolean) {
       if (visible) schedule();
       else {
         cancelAnimationFrame(frame);
-        frame = 0;
-        resume();
+        frame = last = 0;
+        release();
       }
     }, { rootMargin: '-96px 0px 0px' });
     view.observe(root);
@@ -127,11 +227,11 @@ function useWave(reduced: boolean, paused: boolean) {
     root.addEventListener('pointerleave', release);
     root.addEventListener('pointercancel', release);
     root.addEventListener('pointerup', release);
-    schedule();
+    // Paint the first entrance frame before the browser does, so the full wordmark never flashes.
+    if (intro) drawIntro(0);
+    else tick(performance.now());
     return () => {
-      visible = false;
-      resume();
-      snapshot.current = reduced ? null : { elapsed, current, gaze };
+      kick.current = () => {};
       cancelAnimationFrame(frame);
       observer.disconnect();
       view.disconnect();
@@ -141,19 +241,19 @@ function useWave(reduced: boolean, paused: boolean) {
       root.removeEventListener('pointerleave', release);
       root.removeEventListener('pointercancel', release);
       root.removeEventListener('pointerup', release);
-      clearTimeout(releaseTimer);
     };
-  }, [reduced, paused]);
+  }, []);
   return ref;
 }
 
-export function StretchHero({ description, onBrowse, paused }: { paused: boolean; description: string; onBrowse: () => void }) {
+export function StretchHero({ description, onBrowse, stretched }: { stretched: boolean; description: string; onBrowse: () => void }) {
   const ready = useHeroEntrance();
   const reduced = usePrefersReducedMotion();
-  const ref = useWave(reduced, paused);
+  const entry: Entry = ready === null || reduced ? 'done' : ready ? 'playing' : 'waiting';
+  const ref = useWordmark(reduced, stretched, entry);
   return (
-    <section ref={ref} id="top" data-static={paused || reduced || undefined} className="stretch-hero" data-nav-tone="dark" aria-labelledby="hero-title"
-      data-entry={ready === null || reduced ? 'done' : ready ? 'playing' : 'waiting'}>
+    <section ref={ref} id="top" data-static={stretched || reduced || undefined} className="stretch-hero" data-nav-tone="dark" aria-labelledby="hero-title"
+      data-entry={entry} style={{ '--lights-delay': `${HERO_CUES.lights}ms`, '--lights-fade': `${HERO_CUES.lightsFade}ms`, '--cta-delay': `${HERO_CUES.cta}ms` } as CSSProperties}>
       <HeroBlackout />
       <div className="stretch-portrait">
         <HeroDisc />
@@ -163,6 +263,16 @@ export function StretchHero({ description, onBrowse, paused }: { paused: boolean
         <span className="sr-only">Raccoon Hub: desk gear, everyday tech, and useful home finds.</span>
         <svg className="wordmark" viewBox="0 0 1050 370" preserveAspectRatio="none" aria-hidden="true">
           {Array.from(WORD, (c, i) => <path key={i} transform={`translate(${offset(i)} 0)`} fillRule="evenodd" d={glyph(c, 233)} />)}
+          {EYES.map((eye, k) => (
+            <g key={'intro-' + eye} className="intro-expression" pointerEvents="none">
+              {INTRO_EXPRESSIONS.map(({name, sides, stroke}) => {
+                const shape = sides[k]!;
+                return <g key={name}><path opacity="0" data-eye-pose={name} d={shape.d} fillRule="evenodd"
+                  style={stroke ? { fill: 'none', stroke: '#fffdf8', strokeWidth: 17, strokeLinecap: 'round', strokeLinejoin: 'round' } : undefined}
+                  data-mirror={shape.mirror ? '' : undefined} /></g>;
+              })}
+            </g>
+          ))}
         </svg>
       </h1>
       <p>{description}</p>

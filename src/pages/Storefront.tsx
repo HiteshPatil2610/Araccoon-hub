@@ -21,6 +21,7 @@ import { useToast } from '../components/Toasts';
 import { findBySlug, findPath } from '../../shared/finds';
 import { collectionPath } from '../../shared/collectionPath';
 import type { CollectionSummary } from '../../shared/collections';
+import { useHeroPhoneLayout } from '../lib/useHeroPhoneLayout';
 import { useSettled } from '../lib/useSettled';
 
 const FilterDialog = lazy(async () => ({ default: (await import('../components/Dialog')).Dialog }));
@@ -32,13 +33,8 @@ type Sort = keyof typeof sorts;
 const withCopy = (list: PublicProduct[] | null) => list?.map(displayProduct) ?? null;
 
 export function Storefront() {
-  const [wavePaused, setWavePaused] = useState(() => {
-    try { return sessionStorage.getItem('wave-paused') === '1'; } catch { return false; }
-  });
-  const toggleWave = () => {
-    setWavePaused(!wavePaused);
-    try { sessionStorage.setItem('wave-paused', wavePaused ? '0' : '1'); } catch { /* Private browsing. */ }
-  };
+  const phone = useHeroPhoneLayout();
+  const [stretched, setStretched] = useState(false);
   const [params, setParams] = useSearchParams();
   const category = params.get('category') ?? 'All';
   const tierParam = params.get('tier');
@@ -194,10 +190,10 @@ export function Storefront() {
   return (
     <HeroEntrance>
     <div className="cd-storefront relative min-h-screen flex flex-col">
-      <Navbar wavePaused={wavePaused} onToggleWave={toggleWave} />
+      <Navbar wordmarkStretched={stretched} onToggleWordmark={phone ? undefined : () => setStretched(value => !value)} />
 
       <main className="relative flex-1" id="main" tabIndex={-1}>
-        <StretchHero paused={wavePaused} description={text.heroBlurb} onBrowse={toCatalog} />
+        <StretchHero stretched={phone || stretched} description={text.heroBlurb} onBrowse={toCatalog} />
 
         <section id="finds" data-nav-tone="light" data-morph-root className="cd-catalog relative max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)] pt-10 pb-20 scroll-mt-20">
           <div className="browse-head">

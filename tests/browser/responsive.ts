@@ -52,23 +52,104 @@ async function assertTheme(page: Page, dark: boolean) {
   });
 }
 
-async function assertMatchingEnds(page: Page) {
-  const paths = page.locator('#hero-title path');
-  const touch = await page.context().newCDPSession(page);
+const wordmark = '#hero-title .wordmark > path';
+const wordmarkHeight = (page: Page, i: number) => page.locator(wordmark).nth(i).evaluate(el => el.getBoundingClientRect().height);
+const pose = (page: Page) => page.locator(wordmark).evaluateAll(paths => paths.map(path => path.getAttribute('d')));
+const letters = (paths: (string | null)[]) => paths.filter((_, i) => i !== 4 && i !== 5);
+
+async function assertPhoneWordmark(page: Page) {
   const { width, height } = page.viewportSize()!;
-  async function stretch(index: number, x: number) {
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: width * x, y: height * .22 }] });
-    await page.waitForTimeout(950); // Let the damped letter reach its stop before lifting.
-    const bottom = await paths.nth(index).evaluate(el => el.getBoundingClientRect().bottom);
-    const opposite = await paths.nth(9 - index).evaluate(el => el.getBoundingClientRect().bottom);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    assert.ok(bottom > opposite + 10, 'The touched letter should extend independently');
-    return bottom;
+  assert.equal(await page.getByRole('button', { name: /^(Stretch|Follow)$/ }).count(), 0);
+  assert.equal(await page.locator('.stretch-hero').getAttribute('data-static'), 'true');
+  // The stacked phone layout keeps R and B equally extended and well past their resting height.
+  if (width < height) {
+    assert.ok(Math.abs(await wordmarkHeight(page, 0) - await wordmarkHeight(page, 9)) <= 1);
+    assert.ok(await wordmarkHeight(page, 0) > height * .24 * 233 / 370 + 8);
   }
-  const r = await stretch(0, .06);
-  const b = await stretch(9, .94);
+  const before = await pose(page);
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: width * .08, y: height * .23 }] });
+  await page.waitForFunction(eyes => [4, 5].every((i, k) =>
+    document.querySelectorAll('#hero-title .wordmark > path')[i]?.getAttribute('d') !== eyes[k]), before.slice(4, 6));
+  assert.deepEqual(letters(await pose(page)), letters(before));
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await touch.detach();
-  assert.ok(Math.abs(r - b) <= 1, `R and B should stop together at full extension (R ${r}, B ${b})`);
+  await page.waitForFunction(eyes => [4, 5].every((i, k) =>
+    document.querySelectorAll('#hero-title .wordmark > path')[i]?.getAttribute('d') === eyes[k]), before.slice(4, 6));
+  assert.deepEqual(await pose(page), before);
+}
+
+async function assertDesktopWordmark(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  const stretch = page.getByRole('button', { name: 'Stretch', exact: true });
+  const follow = page.getByRole('button', { name: 'Follow', exact: true });
+  await stretch.waitFor();
+  // With no pointer in the hero, Follow doesn't have an idle wave.
+  const rest = await pose(page);
+  await page.waitForTimeout(220);
+  assert.deepEqual(await pose(page), rest);
+  await page.mouse.move(width * .08, height * .3);
+  await page.waitForFunction(d => document.querySelector('#hero-title .wordmark > path')?.getAttribute('d') !== d, rest[0]);
+  await stretch.click();
+  await follow.waitFor();
+  await page.waitForFunction(rest => {
+    const paths = document.querySelectorAll('#hero-title .wordmark > path');
+    return paths[0]?.getAttribute('d') !== rest[0] && paths[9]?.getAttribute('d') !== rest[9];
+  }, rest);
+  const stretched = await pose(page);
+  await page.mouse.move(width * .08, height * .34);
+  await page.waitForFunction(eyes => [4, 5].every((i, k) =>
+    document.querySelectorAll('#hero-title .wordmark > path')[i]?.getAttribute('d') !== eyes[k]), stretched.slice(4, 6));
+  assert.deepEqual(letters(await pose(page)), letters(stretched));
+  await follow.click();
+  await stretch.waitFor();
+  await page.mouse.move(width * .9, height * .34);
+  await page.waitForFunction(d => document.querySelector('#hero-title .wordmark > path')?.getAttribute('d') !== d, stretched[0]);
+}
+
+async function assertPhoneIntroSettles(page: Page) {
+  const { sizes, squeeze, reactions, compressed } = await page.evaluate(() => new Promise<{ sizes: number[]; squeeze: boolean[]; reactions: string[]; compressed: number[] }>(resolve => {
+    const sizes: number[] = [];
+    const squeeze = [false, false];
+    const reactions = new Set<string>();
+    const compressed = new Set<number>();
+    const stopAt = performance.now() + 8300;
+    const timer = window.setInterval(() => {
+      const paths = document.querySelectorAll<SVGPathElement>('#hero-title .wordmark > path');
+      sizes.push(paths[0]!.getBBox().height);
+      paths.forEach((path, index) => {
+        const text = path.getAttribute('transform') ?? '';
+        const scale = Number(/scale\(([0-9.]+)/.exec(text)?.[1] ?? 1);
+        if (scale < .95 && Number(path.getAttribute('opacity') ?? 1) > .5) compressed.add(index);
+      });
+      for (const el of document.querySelectorAll<SVGPathElement>('.intro-expression:not([display="none"]) [data-eye-pose]')) {
+        if (Number(el.getAttribute('opacity') ?? 1) >= .9) reactions.add(el.dataset.eyePose!);
+      }
+      for (const [k, eyeIndex, letterIndex] of [[0, 4, 3], [1, 5, 6]] as const) {
+        if (squeeze[k]) continue;
+        const eye = paths[eyeIndex]!, width = eye.getBBox().width;
+        if (width < 146 && width > 105) {
+          const lid = eye.getBoundingClientRect(), letter = paths[letterIndex]!.getBoundingClientRect();
+          squeeze[k] = Math.abs(k === 0 ? lid.left - letter.right : letter.left - lid.right) < 2;
+        }
+      }
+      if (getComputedStyle(document.querySelector('.cd-hero__action')!).opacity === '1' || performance.now() > stopAt) {
+        clearInterval(timer);
+        resolve({ sizes, squeeze, reactions: [...reactions], compressed: [...compressed] });
+      }
+    }, 16);
+  }));
+  for (const name of ['peek-right', 'peek-left', 'surprised', 'grumpy', 'side-eye', 'worried', 'dizzy', 'squeeze']) {
+    assert.ok(reactions.includes(name), 'reaction is readable: ' + name);
+  }
+  assert.deepEqual(compressed.sort((a, b) => a - b), [0, 1, 2, 3, 6, 7, 8, 9]);
+  assert.ok(squeeze.every(Boolean), 'both eyes visibly narrow while touching their closest letter');
+  const start = 233;
+  const end = sizes.at(-1)!;
+  assert.ok(end > start + 40, 'the R ends in the fully stretched phone pose');
+  const middle = sizes.filter(h => h > start + 2 && h < end - 2);
+  assert.ok(new Set(middle).size >= 3, 'the stretch passes through several visible intermediate heights');
+  assert.ok(sizes.every((height, i) => i === 0 || height + 1 >= sizes[i - 1]!), 'the letter settles without reversing');
 }
 
 async function assertFinishedHero(page: Page) {
@@ -92,7 +173,7 @@ test('responsive catalog and owner hub', async t => {
   const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
   t.after(() => browser.close());
 
-  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1024, 768], [1440, 900]] as const) {
+  for (const [width, height] of [[320, 568], [375, 812], [390, 844], [844, 390], [1024, 768], [1440, 900]] as const) {
     await t.test(`${width} × ${height}`, async sub => {
       // A failed edit must not leave later viewport cases with a hidden fixture.
       await ctx.db.query("UPDATE products SET status = 'published' WHERE id = $1", [product.body.id]);
@@ -116,13 +197,13 @@ test('responsive catalog and owner hub', async t => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.waitForFunction(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
         await assertFinishedHero(page);
-        await assertMatchingEnds(page);
         await page.emulateMedia({ reducedMotion: 'reduce' });
       } else {
         await page.locator('.cd-hero__blackout--lifted').waitFor({ state: 'attached' });
         assert.match(await page.locator('.cd-hero__disc-fill').evaluate(el => getComputedStyle(el).animationName), /hero-dot-drop/);
+        if (width === 390) await assertPhoneIntroSettles(page);
       }
-      assert.equal(await page.locator('#hero-title path').count(), 10);
+      assert.equal(await page.locator('#hero-title .wordmark > path').count(), 10);
       assert.equal(await page.locator('header a[href="/articles"]').count(), 0);
       if (width === 320 || width === 390) {
         const wasDark = width === 390;
@@ -141,21 +222,8 @@ test('responsive catalog and owner hub', async t => {
       await assertFinishedHero(page);
       await page.reload();
       await assertFinishedHero(page);
-      if (width === 320) assert.equal(await button('Pause wordmark animation').count(), 0);
-      if (width === 390) await assertMatchingEnds(page);
-      if (width === 390 || width === 1440) {
-        await button('Pause wordmark animation').click();
-        await button('Resume wordmark animation').waitFor();
-        const pose = () => page.locator('#hero-title path').evaluateAll(paths => paths.map(path => path.getAttribute('d')));
-        const frozen = await pose();
-        await page.mouse.move(width * .8, height * .32);
-        await page.waitForTimeout(180);
-        assert.deepEqual(await pose(), frozen);
-        await page.reload();
-        await button('Resume wordmark animation').click();
-        const resumed = await pose();
-        await page.waitForFunction(before => [...document.querySelectorAll('#hero-title path')].some((path, i) => path.getAttribute('d') !== before[i]), resumed);
-      }
+      if (width < 1024) await assertPhoneWordmark(page);
+      if (width === 1440) await assertDesktopWordmark(page);
       await button('Browse the finds').click();
       await page.locator('.product-card__badge').waitFor();
       if (width === 1440) {

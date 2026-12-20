@@ -1,3 +1,4 @@
+.cd-nav .wordmark-mode-btn { width: auto; min-width: 5.1em; padding-inline: .75em; border-radius: 999px; font-size: .85rem; font-weight: 600; }
 .cd-nav.cd-nav--minimal { height: clamp(48px, 12dvh, var(--nav-height)); }
 .cd-nav--minimal .cd-nav__inner { display: flex; justify-content: space-between; padding-inline: max(3.5vw, 50vw - 105dvh); }
 .cd-nav--minimal .cd-nav__center { display: none; }
@@ -34,10 +35,13 @@
 .stretch-hero button span { display: grid; place-items: center; border-radius: 50%; width: 2.56em; aspect-ratio: 1; background: var(--cd-red-500); color: white; flex: none; }
 .stretch-hero button svg { width: 55%; }
 @media (hover: hover) { .stretch-hero button:hover span { background: var(--cd-red-500); } }
-.stretch-hero[data-entry="waiting"] :is(h1,p,button) { opacity: 0; }
+.stretch-hero[data-entry="waiting"] :is(p,button) { opacity: 0; }
+/* The OO eyes open the entrance in the dark (StretchHero draws the squeeze), so the letters stay light until the lights lift. */
+.stretch-hero[data-entry="waiting"] .wordmark { fill: #fffdf8; }
 @media (prefers-reduced-motion: no-preference) {
-  .stretch-hero[data-entry="playing"] h1 { animation: wordmark-enter .55s .95s backwards; }
-  .stretch-hero[data-entry="playing"] :is(p,button) { animation: wordmark-enter .35s 1.65s backwards; }
+  .stretch-hero[data-entry="playing"] .wordmark { animation: wordmark-ink var(--lights-fade) cubic-bezier(.45, 0, .55, 1) var(--lights-delay) backwards; }
+  .stretch-hero[data-entry="playing"] :is(p,button) { animation: wordmark-enter .35s var(--cta-delay) backwards; }
+  @keyframes wordmark-ink { from { fill: #fffdf8; } }
   @keyframes wordmark-enter { from { opacity: 0; } to { opacity: 1; } }
 }
 @media (max-width: 880px) {

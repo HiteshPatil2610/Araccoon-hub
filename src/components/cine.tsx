@@ -77,11 +77,11 @@ export function HeroEntrance({ children }: { children: ReactNode }) {
         secondFrame = requestAnimationFrame(() => { if (!cancelled) setReady(true); });
       });
     };
-    // Prefer loaded display fonts/art, but never let a slow asset hold the page indefinitely.
-    const deadline = window.setTimeout(start, 1200);
+    // The wordmark is SVG; wait briefly for the mascot, but never for fonts or a slow network.
+    const deadline = window.setTimeout(start, 500);
     const art = new Image();
     art.src = '/art/video-concept/raccoon-hero-crossed-arms.webp';
-    void Promise.allSettled([document.fonts?.ready, typeof art.decode === 'function' ? art.decode() : Promise.resolve()]).then(start);
+    void Promise.allSettled([typeof art.decode === 'function' ? art.decode() : Promise.resolve()]).then(start);
     return () => { cancelled = true; clearTimeout(deadline); cancelAnimationFrame(firstFrame); cancelAnimationFrame(secondFrame); };
   }, [skip]);
   return <HeroEntranceContext.Provider value={skip ? 'complete' : ready}>{children}</HeroEntranceContext.Provider>;
@@ -177,7 +177,7 @@ export function HeroDisc() {
   const shown = useEntrance(ref, { hero: true, once: true });
   const timing = {
     '--dot-delay': `${HERO_CUES.dot}ms`, '--dot-drop': `${HERO_CUES.dotDrop}ms`,
-    '--disc-delay': `${HERO_CUES.disc}ms`, '--disc-grow': `${HERO_CUES.discGrow}ms`, '--glow-out': `${HERO_CUES.glowOut}ms`,
+    '--disc-delay': `${HERO_CUES.disc}ms`, '--disc-grow': `${HERO_CUES.discGrow}ms`, '--glow-out': `${HERO_CUES.glowOut}ms`, '--glow-fade': `${HERO_CUES.glowFade}ms`,
   } as CSSProperties;
   return <>
     {/* Outside the mask: the light must not be cut off at the stage's lower edge. */}
@@ -198,7 +198,7 @@ export function HeroBlackout() {
   const reducedMotion = usePrefersReducedMotion();
   if (ready === null || reducedMotion) return null;
   return <div className={`cd-hero__blackout ${ready ? 'cd-hero__blackout--lifted' : ''}`} aria-hidden="true"
-    style={{ '--lights-delay': `${HERO_CUES.lights}ms` } as CSSProperties} />;
+    style={{ '--lights-delay': `${HERO_CUES.lights}ms`, '--lights-fade': `${HERO_CUES.lightsFade}ms` } as CSSProperties} />;
 }
 
 export function Reveal({ effect = 'rise', delay = 0, duration = 900, distance = 60, once = false, hero = false, as: T = 'div', className, style, morph, children }: {
