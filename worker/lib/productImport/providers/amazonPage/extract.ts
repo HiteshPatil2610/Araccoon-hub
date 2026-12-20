@@ -3,6 +3,7 @@ import { ApiError } from '../../../../app';
 import { identifyProductUrl, type ProductIdentity } from '../../../../../shared/productImport';
 import type { CATEGORIES } from '../../../../../shared/types';
 import { formatProductCopy } from '../../../../../shared/productCopy';
+import { extractInrPrice } from '../../../amazonPrice';
 
 const clean = (value: unknown, limit = 2000): string => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f\u200e\u200f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit) : '';
@@ -20,6 +21,8 @@ export function amazonImage(raw: unknown): string | undefined {
 
 /** Extract only the requested product, never related products/reviews or executable markup. */
 export function extractAmazonPage(html: string, identity: ProductIdentity) {
+  // Rupee prices only: an Amazon.com price in dollars would land in the wrong band.
+  const price = identity.marketplace === 'amazon.in' ? extractInrPrice(html) : null;
   const $ = load(html);
   if ($('form[action*="validateCaptcha"], #captchacharacters').length
     || /robot check|sorry, we just need to make sure|enter the characters you see below/i.test($('title').text() + ' ' + $('h4').text())) {
@@ -112,5 +115,5 @@ export function extractAmazonPage(html: string, identity: ProductIdentity) {
   else if (/home & kitchen|home and kitchen|furniture|garden/.test(breadcrumbs)) category = 'Home & Living';
   else if (/toys & games|toys and games|novelty/.test(breadcrumbs)) category = 'Fun & Novelty';
   return { suggestions: { title, ...(description ? { description } : {}), ...(imageUrl ? { imageUrl } : {}), ...(category ? { category } : {}) },
-    details: { ...(brand ? { brand } : {}), ...(model ? { model } : {}), features, specifications: specs } };
+    details: { ...(brand ? { brand } : {}), ...(model ? { model } : {}), ...(price ? { price } : {}), features, specifications: specs } };
 }

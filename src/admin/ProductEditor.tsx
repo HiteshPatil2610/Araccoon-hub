@@ -10,6 +10,7 @@ import { CATEGORIES, type Product } from '../../shared/types';
 import { ProductImportPanel, emptyImportDraft } from './ProductImportPanel';
 import { applyImportFields, type OwnerContentSource } from '../../shared/productImport';
 import { descriptionSummary, type ProductSpec } from '../../shared/productCopy';
+import { PRICE_BAND_LABELS, priceBandOf, priceIsStale, suggestTier } from '../../shared/priceBands';
 import { MAX_SPECS, SPEC_NAME_MAX, SPEC_TEMPLATES, SPEC_VALUE_MAX, TIERS, TIER_LABELS, mergeSpecs, specTemplate, type Tier } from '../../shared/productFacts';
 
 const HOSTS = parseHostList(undefined); // UI hint only; the server enforces its configured list
@@ -20,7 +21,7 @@ type Form = {
   title: string; description: string; category: string; rating: string; reviewCount: string;
   imageUrl: string; imagePublicId: string | null; affiliateUrl: string; badge: string; pickNote: string; featured: boolean;
   affiliateTag: string; subId: string;
-  brand: string; productType: string; tier: Tier | ''; specs: ProductSpec[];
+  brand: string; productType: string; tier: Tier | ''; specs: ProductSpec[]; priceInr: string;
   status: Product['status']; sortOrder: string;
 };
 
@@ -28,7 +29,7 @@ const empty: Form = {
   title: '', description: '', category: '', rating: '0', reviewCount: '0', imageUrl: '', imagePublicId: null,
   affiliateUrl: '', badge: '', pickNote: '', featured: false, status: 'published', sortOrder: '0',
   affiliateTag: '', subId: '',
-  brand: '', productType: '', tier: '', specs: [],
+  brand: '', productType: '', tier: '', specs: [], priceInr: '',
 };
 
 function fromProduct(p: Product): Form {
@@ -37,7 +38,7 @@ function fromProduct(p: Product): Form {
     imageUrl: p.imageUrl, imagePublicId: p.imagePublicId, affiliateUrl: p.affiliateUrl, badge: p.badge ?? '', pickNote: p.pickNote ?? '', featured: p.featured,
     status: p.status, sortOrder: String(p.sortOrder),
     affiliateTag: p.affiliateTag ?? '', subId: p.subId ?? '',
-    brand: p.brand ?? '', productType: p.productType ?? '', tier: p.tier ?? '', specs: p.specs.map(s => ({ ...s })),
+    brand: p.brand ?? '', productType: p.productType ?? '', tier: p.tier ?? '', specs: p.specs.map(s => ({ ...s })), priceInr: p.priceInr ? String(p.priceInr) : '',
   };
 }
 
@@ -50,7 +51,14 @@ function toInput(f: Form) {
     brand: f.brand.trim() || null, productType: f.productType.trim() || null, tier: f.tier || null,
     // A row left without a value (e.g. an unused template row) is simply not saved.
     specs: f.specs.map(s => ({ name: s.name.trim(), value: s.value.trim() })).filter(s => s.value),
+    priceInr: priceValue(f.priceInr),
   };
+}
+
+/** "₹1,799" and "1799" both mean 1799; anything else is passed on so the schema can say what is wrong. */
+function priceValue(text: string): number | null {
+  const plain = text.replace(/[₹,\s]/g, '');
+  return plain ? Number(plain) : null;
 }
 
 async function uploadToCloudinary(file: File, onProgress: (pct: number) => void): Promise<{ url: string; publicId: string }> {
@@ -103,6 +111,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
   const [contentAuthorized, setContentAuthorized] = useState(false);
   // Specification rows from the last fetched Amazon page, offered as spec rows (never added unasked).
   const [fetchedSpecs, setFetchedSpecs] = useState<ProductSpec[]>([]);
+  const [importedPrice, setImportedPrice] = useState<number | null>(null);
   const dirty = Object.values(importDraft).some(Boolean) || assistance !== null || JSON.stringify(form) !== JSON.stringify(product ? fromProduct(product) : empty);
   const requestClose = () => { if (savingRef.current || uploadRef.current) return; if (dirty) setDiscard(true); else onClose(); };
   const showErrors = (next: Record<string, string>) => {
@@ -133,6 +142,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
       setAssistance(null);
       setContentAuthorized(false);
       setFetchedSpecs([]);
+      setImportedPrice(null);
     }
   }, [open, product]);
 
@@ -145,6 +155,10 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
   const usualRows = specTemplate(form.productType).map(name => ({ name, value: '' }));
   const missingUsual = mergeSpecs(form.specs, usualRows).length - form.specs.length;
   const missingFetched = mergeSpecs(form.specs, fetchedSpecs).length - form.specs.length;
+  const priceNumber = priceValue(form.priceInr);
+  const validPrice = priceNumber !== null && Number.isInteger(priceNumber) && priceNumber > 0 ? priceNumber : null;
+  const band = priceBandOf(validPrice);
+  const suggested = suggestTier(form.productType, validPrice);
   const linkOk = form.affiliateUrl ? normalizeAffiliateUrl(form.affiliateUrl, HOSTS) !== null : null;
 
   const pickFile = async (file: File | undefined) => {
@@ -226,7 +240,10 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
           {open && !product && <ProductImportPanel current={form} disabled={saving || (upload !== null && upload.pct >= 0)} draft={importDraft} setDraft={setImportDraft}
             onApply={(preview, selected) => {
               // The brand is a plain fact: fill it when the owner has not typed one.
-              setForm(f => ({ ...applyImportFields(f, preview, selected), brand: f.brand || (preview.details?.brand ?? '').trim().slice(0, 60) }));
+              // So is the price Amazon showed when the page was fetched.
+              setForm(f => ({ ...applyImportFields(f, preview, selected), brand: f.brand || (preview.details?.brand ?? '').trim().slice(0, 60),
+                priceInr: f.priceInr || (preview.details?.price ? String(preview.details.price) : '') }));
+              setImportedPrice(preview.details?.price ?? null);
               setFetchedSpecs(preview.details?.specifications ?? []);
               setAssistance({ provider: preview.provider === 'amazon-page' ? 'amazon-page' : 'owner-content', sourceUrl: preview.sourceUrl });
               setContentAuthorized(false);
@@ -306,7 +323,20 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
               </div>
           </EditorSection>
           <EditorSection title="Compare details" initiallyOpen={false}>
-            <p className="text-sm text-muted-fg">Optional. These let visitors filter finds by tier and will line finds of the same type up side by side. The tier is your own judgement, not a price.</p>
+            <p className="text-sm text-muted-fg">Optional. These let visitors search and filter finds (for example “mouse under 2k, good brand”) and line finds of the same type up side by side. Visitors never see the price, only its band.</p>
+            <div>
+              <label htmlFor="f-priceInr" className="field-label">Amazon price (₹)</label>
+              <input {...fieldProps('priceInr')} aria-describedby={errors.priceInr ? 'e-priceInr' : 'price-hint'} className="field sm:max-w-48" inputMode="numeric" maxLength={12} placeholder="1799" value={form.priceInr}
+                onChange={e => set('priceInr', e.target.value)} />
+              <p id="price-hint" className="text-sm text-muted-fg mt-1">
+                {band ? `Visitors' search sees: ${PRICE_BAND_LABELS[band]}. ` : 'Whole rupees, as Amazon.in shows it today. '}
+                {importedPrice ? `Amazon showed ₹${importedPrice.toLocaleString('en-IN')} when the page was fetched. ` : ''}
+                {product?.priceCheckedAt && priceNumber === product.priceInr
+                  ? `Last checked ${new Date(product.priceCheckedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}${priceIsStale(product.priceCheckedAt) ? ' (over a month ago: check it on Amazon)' : ''}. The daily listing check also updates it.`
+                  : 'The daily listing check keeps it up to date once the find is published.'}
+              </p>
+              {err('priceInr')}
+            </div>
             <div className="grid sm:grid-cols-3 gap-3">
               <div>
                 <label htmlFor="f-brand" className="field-label">Brand</label>
@@ -325,6 +355,12 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
                   <option value="">Not set</option>
                   {TIERS.map(t => <option key={t} value={t}>{TIER_LABELS[t]}</option>)}
                 </select>
+                {suggested && suggested !== form.tier && (
+                  <button type="button" className="text-sm underline font-bold mt-1 text-left" onClick={() => set('tier', suggested)}>
+                    Use the suggestion: {TIER_LABELS[suggested]}
+                  </button>
+                )}
+                {suggested && suggested === form.tier && <p className="text-sm text-muted-fg mt-1">Matches the price for a {form.productType.trim().toLowerCase()}.</p>}
                 {err('tier')}
               </div>
             </div>

@@ -2,6 +2,7 @@
 
 import type { ProductSpec } from './productCopy';
 import type { Tier } from './productFacts';
+import type { PriceBand } from './priceBands';
 
 export type ProductStatus = 'draft' | 'published' | 'archived';
 export type Device = 'Mobile' | 'Desktop' | 'Tablet';
@@ -29,6 +30,7 @@ export interface PublicProduct {
   productType: string | null; // narrower than category, e.g. "Mouse"; finds of one type can be compared
   tier: Tier | null; // the owner's judgement (budget / value for money / premium), never a price
   specs: ProductSpec[]; // comparable rows such as { name: 'Weight', value: '99 g' }
+  priceBand: PriceBand | null; // from the owner-only Amazon price; never the price itself
   featured: boolean;
   store: string; // e.g. "amazon.in", for the "View on Amazon.in" label
   createdAt: string;
@@ -46,6 +48,8 @@ export interface Product extends PublicProduct {
   status: ProductStatus;
   sortOrder: number;
   updatedAt: string;
+  priceInr: number | null; // Amazon price in whole rupees when last seen
+  priceCheckedAt: string | null;
   linkHealthy: boolean; // destination passes the current trusted-host policy
   /** Last listing check; status is null until the link has been checked since it last changed. */
   listing: { status: ListingStatus | null; checkedAt: string | null };
