@@ -5,7 +5,7 @@ new ideas are all welcome.
 
 ## Getting started
 
-1. Fork the repository and clone your fork.
+1. Obtain written permission from the maintainer for the proposed work before using covered material. Then fork the repository and clone your fork.
 2. Follow **Local development** in the [README](README.md). You do not need any
    paid service: leave `DATABASE_URL_DEV` empty and `npm run db:local` starts a
    local Postgres. Put `ENVIRONMENT=development` in `.env.local`.
@@ -34,10 +34,9 @@ For **security problems**, do not open a public issue. Follow [SECURITY.md](SECU
 
 ## Licensing of contributions
 
-The project is published under the [PolyForm Noncommercial 1.0.0](LICENSE) and artwork under
-[CC BY-NC 4.0](LICENSE-ART.md), and the maintainer may also offer commercial licences.
-So that this stays possible, by submitting a contribution you confirm that it is your own
+The [software terms](LICENSE) and [artwork policy](LICENSE-ART.md) apply to project material. Permission to contribute does not grant permission to reuse that material elsewhere.
+
+By submitting a contribution you confirm that it is your own
 work and you grant Hitesh Patil a perpetual, worldwide, royalty-free licence to use,
 change, relicense and distribute it, including commercially, under the
-[MIT License](https://opensource.org/license/mit) terms. Everyone else receives your
-contribution under the project licences above.
+[MIT License](https://opensource.org/license/mit) terms.

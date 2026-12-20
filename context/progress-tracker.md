@@ -6,7 +6,11 @@ Feature-complete for the public (source-available) release; preparing first prod
 
 ### Latest changes
 
+20 Dec 2026 — Updated the software and artwork terms for new work. Added Git exclusions for private production materials and credential files. Kept production notes local. The app passed typechecking, 209 tests and the production build. Public history still contains earlier releases.
+
 19 Dec 2026 — Owner Hub reliability. Protected product saves from stale tabs and overlapping writes, retained listing results on unchanged links, deduplicated bulk image cleanup and preserved other drafts on single-field resets. Manual conversions and CSV now follow the report calendar. Type checking, production build, 209 tests and six Edge checks passed against disposable data. No production writes or migration.
+
+19 Dec 2026 — The hero OO became the logo's eyes (`eye()`, `gazeAt()` in `src/lib/heroLetters.ts`, wired into the `StretchHero` loop with eased gaze and snapshot): a lid at 116u, a 2 : 4 socket shift, and an R9 pupil. They look right at rest and for reduced motion, and follow the wave and pointer. Added three unit tests. Typecheck and all 208 unit tests passed, and the build succeeded. Checked the built client on the QA fixture server (5174, stopped afterwards): the eyes render in dark and light themes, and pointer events drive the gaze to exactly +1 and −1. The browser pane was hidden, so animation frames were throttled and the checks needed longer waits. The dev server on 5173 still fails to start from the preview tool (Miniflare `spawn UNKNOWN`). Not committed.
 
 19 Dec 2026 — Matched R and B maximum extension across the stacked phone and tablet layouts. The tighter artwork or neighbor limit applies to both ends. Added asymmetric geometry coverage and full-extension touch checks at 320 × 568 and 390 × 844. Both phone checks, typecheck, build and 202 tests passed.
 

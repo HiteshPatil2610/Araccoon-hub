@@ -1,13 +1,13 @@
 # Public-repo checklist
 
-Updated 4 November 2026. What has been done to make Araccoon Hub a proper public, source-available project (code under PolyForm Noncommercial, art under CC BY-NC), and what the maintainer still has to do by hand (mostly GitHub settings that cannot live in the repo).
+The repository is public. Verify rights, staged files and privacy before publication. Earlier licensing decisions below are historical.
 
 ## Already in the repository
 
 | Item | File |
 | --- | --- |
-| Code licence (PolyForm Noncommercial 1.0.0) | [`LICENSE`](../LICENSE), `"license": "PolyForm-Noncommercial-1.0.0"` in `package.json` |
-| Artwork licence (CC BY-NC 4.0) and which files it covers | [`LICENSE-ART.md`](../LICENSE-ART.md) |
+| Owner-authored code requires written permission | [LICENSE](../LICENSE) and UNLICENSED package metadata |
+| Artwork and branding require written permission | [LICENSE-ART.md](../LICENSE-ART.md) |
 | Project introduction, quick start, badges, banner | [`README.md`](../README.md) |
 | How to contribute | [`CONTRIBUTING.md`](../CONTRIBUTING.md) |
 | Community rules (Contributor Covenant 2.1) | [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md) |
@@ -71,7 +71,9 @@ After the changes in the Unreleased section are merged:
 
 - [ ] Once a week, review Dependabot's grouped PR. If CI is green, merge it. If it fails, read the log; major version bumps arrive as separate PRs and may need code changes.
 
-## Decisions made (4 November 2026)
+## Historical decisions from 4 November 2026
+
+The current terms supersede these descriptions for newly covered work. Existing grants remain intact.
 
 - **Code licence:** PolyForm Noncommercial 1.0.0. Others may use the code only non-commercially; the owner keeps commercial rights and may sell commercial licences. Earlier copies (up to commit `75551df`) stay MIT. Because of this the project is "source-available", not OSI "open source".
 - **Art licence:** stays CC BY-NC 4.0. Companies may not use the mascot commercially.
@@ -86,9 +88,9 @@ After the changes in the Unreleased section are merged:
 3. Turn on **Block command line pushes that expose my email**.
 4. Optional, for all your other repos too: `git config --global user.email 224592670+HiteshPatil2610@users.noreply.github.com`
 
-### Commercial licence requests
+### Permission requests
 
-People asking for commercial use will open an issue titled "Commercial licence" or contact you on GitHub. Agree the terms (price, scope, duration) in writing; a lawyer can draft a short licence agreement.
+Review requests for commercial and noncommercial use individually. Document the permitted materials, scope, duration and distribution in writing.
 
 ## Still needed for the live site (not licence specific)
 

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { HeroBlackout, HeroDisc, useHeroEntrance, usePrefersReducedMotion } from './cine';
 import { HeroMascot } from './HeroMascot';
-import { glyph, heights, offset, stops, WORD } from '../lib/heroLetters';
+import { gazeAt, glyph, heights, offset, stops, WORD } from '../lib/heroLetters';
 import './stretchHero.css';
 
 // Sample only the artwork on layout changes. The pointer loop never reads pixels.
@@ -48,7 +48,7 @@ function measure(root: HTMLElement, image: HTMLImageElement, svg: SVGSVGElement)
 }
 
 function useWave(reduced: boolean, paused: boolean) {
-  const snapshot = useRef<{ elapsed: number; current: number[] } | null>(null);
+  const snapshot = useRef<{ elapsed: number; current: number[]; gaze: number } | null>(null);
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const root = ref.current!;
@@ -74,6 +74,8 @@ function useWave(reduced: boolean, paused: boolean) {
     let visible = true, dirty = true;
     let layout: ReturnType<typeof measure>;
     let current = snapshot.current?.current ?? Array<number>(12).fill(233);
+    // The OO eyes look right at rest (the logo's pose) and follow the wave or the pointer.
+    let gaze = snapshot.current?.gaze ?? 1;
     function schedule() {
       if (visible && !frame) frame = requestAnimationFrame(tick);
     }
@@ -90,12 +92,14 @@ function useWave(reduced: boolean, paused: boolean) {
       // Keep the exact painted pose across pause/resume. Still clamp after a resize.
       const alpha = reduced || (dirty && !snapshot.current) ? 1 : paused ? 0 : 1 - Math.exp(-10.7 * dt);
       current = current.map((v, i) => Math.min(layout.limits[i]!, v + (target[i]! - v) * alpha));
+      const look = reduced ? 1 : gazeAt(x);
+      gaze += (look - gaze) * alpha;
       dirty = false;
       paths.forEach((path, i) => {
-        const d = glyph(WORD[i]!, current[i]!, current[i + 4]);
+        const d = glyph(WORD[i]!, current[i]!, current[i + 4], gaze);
         if (d && path.getAttribute('d') !== d) path.setAttribute('d', d);
       });
-      if (!reduced && !paused && (cursor === null || current.some((v, i) => Math.abs(v - target[i]!) > .02))) schedule();
+      if (!reduced && !paused && (cursor === null || Math.abs(look - gaze) > .005 || current.some((v, i) => Math.abs(v - target[i]!) > .02))) schedule();
     }
     function point(event: PointerEvent) {
       if (reduced || paused) return;
@@ -127,7 +131,7 @@ function useWave(reduced: boolean, paused: boolean) {
     return () => {
       visible = false;
       resume();
-      snapshot.current = reduced ? null : { elapsed, current };
+      snapshot.current = reduced ? null : { elapsed, current, gaze };
       cancelAnimationFrame(frame);
       observer.disconnect();
       view.disconnect();

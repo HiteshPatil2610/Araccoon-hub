@@ -27,7 +27,7 @@ Updated 3 November 2026. How an AI assistant (or any contributor) should work in
 - Never commit, push, deploy, run production migrations, or change GitHub settings without the owner's explicit go-ahead for that action.
 - Never read out, commit or paste secrets from `.env` / `.env.local`; never put them in `worker-configuration.d.ts`.
 - Do not weaken the security invariants in `code-standards.md` to make something work; find another way or ask.
-- Do not add third-party media (screenshots of other sites, brand logos, copyrighted images or video) to the repo; it is public and open source.
+- Do not add third-party media (screenshots of other sites, brand logos, copyrighted images or video) to the repo; it is public. Keep private artwork, production files and credentials local. Review staged paths before every commit.
 - Destructive operations (history rewrites, deleting data, force pushes) need explicit approval and a backup first.
 
 ## Keeping context current
