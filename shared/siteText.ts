@@ -70,6 +70,14 @@ export const SITE_TEXT_FIELDS = {
     multiline: false,
     default: 'Odd little upgrades.',
   },
+  scoutHello: {
+    group: 'Home page', label: 'Scout greeting', help: 'Speech bubble when Scout waves during the entrance.',
+    max: 24, multiline: false, default: 'Hello!',
+  },
+  scoutPrompt: {
+    group: 'Home page', label: 'Scout search prompt', help: 'Opening question in the raccoon search panel.',
+    max: 100, multiline: false, default: 'I’m Scout! What can I find for you?',
+  },
   heroBlurb: {
     group: 'Home page',
     label: 'Hero introduction',

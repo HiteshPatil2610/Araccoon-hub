@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildVocab, isStrongBrand, matchFinds, parseQuery, removeChip } from '../../src/lib/querySearch';
 import { indexCatalog } from '../../src/lib/discovery';
+import { scoutRequest } from '../../src/lib/scout';
 import type { PublicProduct } from '../../shared/types';
 import { priceBandOf } from '../../shared/priceBands';
 
@@ -30,6 +31,15 @@ const catalog = [
 const vocab = buildVocab(catalog);
 const rows = indexCatalog(catalog);
 const titles = (q: string) => matchFinds(rows, parseQuery(q, vocab), vocab).rows.map(r => r.product.title);
+
+test('Scout routes product sentences to the catalog with brand, price and type intact', () => {
+  for (const sentence of ['mouse under 2k but good brand', 'mouse pad', 'premium Sony headphones']) {
+    const request = scoutRequest('Can you find me a ' + sentence + '?');
+    assert.equal(request.kind, 'search');
+    assert.ok(titles(sentence).length);
+    assert.deepEqual(titles(request.query), titles(sentence));
+  }
+});
 
 test('the owner\'s example: a mouse under 2k from a good brand', () => {
   const q = parseQuery('I want a mouse under 2k but good brand', vocab);

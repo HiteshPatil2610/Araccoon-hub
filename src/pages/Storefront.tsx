@@ -14,6 +14,7 @@ import { findOfTheDay, pickSurprise, siteDay } from '../lib/catalog';
 import { useOutbound } from '../lib/outbound';
 import { useLayoutMorph } from '../lib/useLayoutMorph';
 import { StretchHero } from '../components/StretchHero';
+import { Scout } from '../components/Scout';
 import { Navbar, Footer, Announcement } from '../components/SiteChrome';
 import { ProductCard } from '../components/ProductCard';
 import { HeroEntrance } from '../components/cine';
@@ -345,6 +346,10 @@ export function Storefront() {
 
       <Footer categories={categories} onBrowse={group => { resetFilters(group); toCatalog(); }} />
       <Announcement />
+      <Scout search={search} onSearch={setSearch} results={visible} categories={categories}
+        onCategory={resetFilters} onShow={showResults} onSurprise={surprise}
+        corrections={query.corrections} alternatives={loosen} unpriced={unpriced}
+        loading={!products} error={!!error} onRetry={load} filtered={filtered} />
 
       {(quick || opened || outbound.state) && (
         <Suspense fallback={null}>
