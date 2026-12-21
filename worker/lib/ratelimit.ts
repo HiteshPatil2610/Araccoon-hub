@@ -34,7 +34,7 @@ export function upstashLimiter(url: string, token: string, fetcher: typeof fetch
       const bucket = Math.floor(Date.now() / 1000 / windowSeconds);
       const redisKey = `rl:${key}:${bucket}`;
       const res = await fetcher(`${url.replace(/\/$/, '')}/pipeline`, {
-        method: 'POST', redirect: 'error',
+        method: 'POST', redirect: 'manual',
         signal: AbortSignal.timeout(5000),
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify([

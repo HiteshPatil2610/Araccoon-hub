@@ -1,3 +1,4 @@
+import { upstashLimiter } from '../../worker/lib/ratelimit';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { loadConfig } from '../../worker/config';
@@ -8,6 +9,16 @@ import type { Db } from '../../worker/db/db';
 
 it('keeps the printed recovery format compatible with sign-in', () => {
   for (let i = 0; i < 50; i++) assert.match(generateRecoveryCode(), /^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){2}$/);
+});
+
+it('uses Workers-compatible manual redirects and fails closed on Redis redirects', async () => {
+  let mode: RequestRedirect | undefined;
+  const limiter = upstashLimiter('https://test.upstash.io', 'test', async (_, init) => {
+    mode = init?.redirect;
+    return new Response(null, { status: 307, headers: { location: 'https://example.test' } });
+  });
+  await assert.rejects(limiter.hit('test', 1, 60), /307/);
+  assert.equal(mode, 'manual');
 });
 
 const db: Db = {
@@ -23,7 +34,7 @@ it('isolates provider errors and caches only numeric usage without credentials',
   let calls = 0;
   const fake: typeof fetch = async (url, init) => {
     calls++;
-    assert.equal(init?.redirect, 'error');
+    assert.equal(init?.redirect, 'manual');
     const host = new URL(String(url)).hostname;
     if (host === 'api.cloudflare.com') return Response.json({ data: { viewer: { accounts: [{
       workersInvocationsAdaptive: [{ sum: { requests: 25 } }], hyperdriveQueriesAdaptiveGroups: [{ count: 14 }],
@@ -54,6 +65,7 @@ it('signs image uploads and deletion with SHA-256', async () => {
   const id = IMAGE_FOLDER + '/test';
   const store = cloudinaryStore({ cloudName: 'test', apiKey: 'key', apiSecret: 'private', uploadPreset: 'preset' },
     async (_, init) => {
+      assert.equal(init?.redirect, 'manual');
       const body = init?.body as FormData;
       assert.equal(body.get('signature'), await sha256Hex('public_id=' + id + '&timestamp=' + body.get('timestamp') + 'private'));
       return new Response();
