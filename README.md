@@ -52,7 +52,7 @@ Araccoon Hub is a curated affiliate storefront. Visitors browse real, hand-picke
 | **Motion** | One main animation (the hero wordmark, whose eyes follow the pointer); everything respects `prefers-reduced-motion` |
 | **Themes** | Light and dark, chosen by the visitor |
 
-The full design rules are in [`context/ui-context.md`](context/ui-context.md) and the logo spec in [`design/logo/spec.md`](design/logo/spec.md).
+The full design rules are in [`context/ui-context.md`](context/ui-context.md) and the published icons are in [`public/brand/`](public/brand/).
 
 ### The stack
 

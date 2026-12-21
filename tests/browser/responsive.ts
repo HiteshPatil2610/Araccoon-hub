@@ -254,7 +254,7 @@ test('responsive catalog and owner hub', async t => {
         await dialog.getByRole('button', { name: 'Show 1 find' }).click();
         await dialog.waitFor({ state: 'hidden' });
       }
-      await page.getByRole('searchbox').fill('no matching product');
+      await page.getByRole('combobox', { name: 'Search finds in your own words' }).fill('no matching product');
       await button('Show all finds').click();
       await page.locator('.product-card__save').click();
       await button('Undo').click();

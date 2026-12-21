@@ -16,6 +16,8 @@ Feature-complete for the public (source-available) release; preparing first prod
 
 ### Latest changes
 
+20 Dec 2026 - After the policy merge, removed the remaining hero filmstrip and its generator from tracking and corrected the public logo links. The deployed artwork remains under public/. Earlier Git history is unchanged. Updated the responsive test to locate the search combobox by its accessible name. All six viewport checks passed.
+
 20 Dec 2026 — Rewrote `README.md` in the Cine Daily brand: centered eyes logo and "We dig. You find." header, near-black/crimson badges, a palette/type/logo summary, table-based security overview, collapsible deployment and QA-preview sections, and a branded footer with the Associates disclosure. Content and commands are unchanged; docs only, no code touched.
 
 20 Dec 2026 — Updated the software and artwork terms for new work. Added Git exclusions for private production materials and credential files. Kept production notes local. The app passed typechecking, 209 tests and the production build. Public history still contains earlier releases.
