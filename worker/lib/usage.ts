@@ -29,7 +29,7 @@ export async function readUsage(config: Config, db: Db, fetcher: typeof fetch = 
     const res = await fetcher(url, {
       headers: { Authorization: authorization, 'Content-Type': 'application/json' },
       method: payload ? 'POST' : 'GET', body: payload ? JSON.stringify(payload) : undefined,
-      redirect: 'error', signal: AbortSignal.timeout(4000),
+      redirect: 'manual', signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) throw new Error('Usage unavailable');
     return schema.parse(await res.json());
