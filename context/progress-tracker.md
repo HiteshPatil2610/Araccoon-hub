@@ -1,5 +1,7 @@
 # Progress tracker
 
+**21 Dec 2026 — Sign-in status recovery.** The Worker retries the owner setup count and profile reads once with a fresh Hyperdrive client after a lost database connection. The rate limiter and session update run once. A second disconnect returns HTTP 503 with Retry-After. Typecheck, build and 261 tests passed with no skips, including simulated disconnect, persistent outage and SQL error cases. Production disconnects were not forced.
+
 **21 Dec 2026 — README.** Updated the public brand guide, product search examples, owner review workflow and responsive test count. Reused the published eyes and social card.
 
 **21 Dec 2026 — Storefront search and Owner Hub product review (local).** Search now recognises compact comparisons, price ranges, type aliases and product specs. Improved suggestion dismissal, price chip removal and empty-state copy. Products supports multi-word and ASIN lookup, review filters with counts, a single reset action and separate pending listing states. Editing preserves prices refreshed in the background and checks whole-rupee input. Typecheck, build and all 258 unit and integration tests passed. All six Edge viewport checks passed (320–1440 px) using the built client, local API and disposable database, including price refresh during editing, price validation, search chip removal and clearing bulk selections. No production data or external vendor calls were used.
