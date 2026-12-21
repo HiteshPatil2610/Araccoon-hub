@@ -8,6 +8,7 @@ const TITLES: Record<string, string> = {
   '/admin/collections': 'Collections',
   '/admin/analytics': 'Analytics',
   '/admin/site-text': 'Site text',
+  '/admin/usage': 'Usage',
   '/admin/activity': 'Activity',
   '/admin/settings': 'Account',
   '/admin/login': 'Sign in',

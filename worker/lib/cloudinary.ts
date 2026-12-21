@@ -1,4 +1,4 @@
-import { sha1Hex } from './crypto';
+import { sha256Hex } from './crypto';
 
 // Direct-to-Cloudinary signed uploads. The browser asks the API for a short-
 // lived signature, uploads the file straight to Cloudinary (the signed upload
@@ -20,7 +20,7 @@ type CloudinaryConfig = { cloudName: string; apiKey: string; apiSecret: string; 
 
 async function signParams(params: Record<string, string | number>, apiSecret: string): Promise<string> {
   const toSign = Object.keys(params).sort().map(k => `${k}=${params[k]}`).join('&');
-  return sha1Hex(`${toSign}${apiSecret}`);
+  return sha256Hex(`${toSign}${apiSecret}`);
 }
 
 export function cloudinaryStore(cfg: CloudinaryConfig | null, fetcher: typeof fetch = fetch): ImageStore {
@@ -62,7 +62,7 @@ export function cloudinaryStore(cfg: CloudinaryConfig | null, fetcher: typeof fe
       body.set('timestamp', String(timestamp));
       body.set('api_key', cfg.apiKey);
       body.set('signature', signature);
-      const res = await fetcher(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/destroy`, { method: 'POST', body, signal: AbortSignal.timeout(5000) });
+      const res = await fetcher(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/destroy`, { method: 'POST', redirect: 'error', body, signal: AbortSignal.timeout(5000) });
       return res.ok;
     },
   };

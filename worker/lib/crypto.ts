@@ -19,10 +19,6 @@ export async function sha256Hex(input: string): Promise<string> {
   return toHex(await crypto.subtle.digest('SHA-256', enc.encode(input)));
 }
 
-export async function sha1Hex(input: string): Promise<string> {
-  return toHex(await crypto.subtle.digest('SHA-1', enc.encode(input)));
-}
-
 const keyCache = new Map<string, Promise<CryptoKey>>();
 function hmacKey(secret: string): Promise<CryptoKey> {
   let key = keyCache.get(secret);
@@ -46,13 +42,17 @@ export function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-// Recovery codes: 10 groups of 4 from an unambiguous alphabet (~50 bits each),
-// formatted XXXX-XXXX-XX… so they are easy to type from a printout.
+// Three groups of four. Discard incomplete ranges to sample every symbol uniformly.
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export function generateRecoveryCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const cutoff = 256 - (256 % CODE_ALPHABET.length);
   let out = '';
-  for (let i = 0; i < 12; i++) out += CODE_ALPHABET[bytes[i]! % CODE_ALPHABET.length];
+  while (out.length < 12) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(16))) {
+      if (byte < cutoff) out += CODE_ALPHABET[byte % CODE_ALPHABET.length];
+      if (out.length === 12) break;
+    }
+  }
   return `${out.slice(0, 4)}-${out.slice(4, 8)}-${out.slice(8, 12)}`;
 }
 export function normalizeRecoveryCode(input: string): string {

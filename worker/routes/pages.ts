@@ -53,10 +53,10 @@ type Rendered = { status: 200 | 404; meta: PageMeta; data: { siteText: SiteText;
 async function servePage(c: Ctx, render: () => Promise<Rendered>) {
   const { pageCache } = c.get('deps');
   const key = new Request(new URL(c.req.path, siteOrigin(c)).toString());
-  const hit = await pageCache?.match(key);
+  const hit = await pageCache?.match(key).catch(() => undefined);
   if (hit) {
     const res = new Response(hit.body, hit);
-    res.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+    res.headers.set('Cache-Control', 'public, max-age=15, must-revalidate');
     res.headers.set('X-Page-Cache', 'HIT');
     return res;
   }
@@ -72,7 +72,7 @@ async function servePage(c: Ctx, render: () => Promise<Rendered>) {
   }
   const res = new Response(html, {
     status: page.status,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate', 'X-Page-Cache': 'MISS' },
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': page.cacheable && page.status === 200 ? 'public, max-age=15, must-revalidate' : 'no-store', 'X-Page-Cache': 'MISS' },
   });
   if (pageCache && page.cacheable && page.status === 200) {
     const stored = res.clone();

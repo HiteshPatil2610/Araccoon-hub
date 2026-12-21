@@ -40,6 +40,7 @@ const router = createBrowserRouter([
           { path: 'analytics', ...page(async () => ({ Component: (await import('./admin/Analytics')).Analytics })) },
           { path: 'collections', ...page(async () => ({ Component: (await import('./admin/Collections')).Collections })) },
           { path: 'site-text', ...page(async () => ({ Component: (await import('./admin/SiteText')).SiteTextEditor })) },
+          { path: 'usage', ...page(async () => ({ Component: (await import('./admin/Usage')).Usage })) },
           { path: 'activity', ...page(async () => ({ Component: (await import('./admin/Activity')).ActivityLog })) },
           { path: 'settings', ...page(async () => ({ Component: (await import('./admin/Settings')).Settings })) },
         ],

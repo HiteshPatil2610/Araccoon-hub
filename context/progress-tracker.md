@@ -1,5 +1,7 @@
 # Progress tracker
 
+**21 Dec 2026 — Free-tier monitoring and traffic.** Added Owner Hub usage meters and provider links, bounded catalog caching, short browser caching for public HTML, cross-origin and content-type defenses, uniform recovery-code generation and SHA-256 media signatures. Provider analytics connections are optional and require scoped secrets. No schema changes.
+
 **21 Dec 2026 — Sign-in status recovery.** The Worker retries the owner setup count and profile reads once with a fresh Hyperdrive client after a lost database connection. The rate limiter and session update run once. A second disconnect returns HTTP 503 with Retry-After. Typecheck, build and 261 tests passed with no skips, including simulated disconnect, persistent outage and SQL error cases. Production disconnects were not forced.
 
 **21 Dec 2026 — README.** Updated the public brand guide, product search examples, owner review workflow and responsive test count. Reused the published eyes and social card.

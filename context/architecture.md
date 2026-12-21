@@ -2,6 +2,21 @@
 
 Updated 20 December 2026 (price and sentence search); earlier sections from 3 November and 3 October 2026.
 
+## Traffic, usage and security
+
+Public HTML can be reused for 15 seconds in a browser and 60 seconds at the edge. The Worker stores successful public product, collection and site text lists at the edge for 30 seconds. Product cache keys cover the default request and the first 20 storefront pages of 250 items. Filtered requests bypass this cache. A cache hit avoids the catalog database and Redis calls but still counts as a Worker request. Errors and private data stay out of the cache. Publishing changes can take up to the cache lifetime to reach readers.
+
+Owner Hub → Usage requests `GET /api/admin/analytics/usage` on demand. It requires an owner session and allows six reads per minute per owner. Each Worker isolate keeps the completed numeric snapshot for up to five minutes. Missing and failed readings stay unavailable. No polling, new database tables or paid services are required. Thresholds are free-plan references. Provider dashboards determine actual usage, billing and reset times.
+
+- Cloudinary credits use the existing server credentials. PostgreSQL reports the current database size, which excludes other databases and branches. Redis INFO can supply an approximate memory reading if supported.
+- Cloudflare account estimates use `CF_USAGE_ACCOUNT_ID` and `CF_USAGE_TOKEN` with Account Analytics Read for the relevant account.
+- Neon project compute and transfer require `NEON_USAGE_PROJECT_ID` and `NEON_USAGE_TOKEN` and depend on fields returned by the project API.
+- Upstash monthly commands and storage require `UPSTASH_USAGE_DATABASE_ID` and `UPSTASH_USAGE_BASIC` (the developer API Basic credential, without the scheme). The Redis REST token is a separate credential. Never substitute lifetime command counts for monthly usage.
+
+Use Wrangler secrets for credentials. Only connect appropriately scoped read-only access. If a provider requires a broad management key, leave that integration disconnected and follow its dashboard link. Never expose credentials through Vite, the browser, source control or logs.
+
+Owner JSON requests require application/json. Private APIs reject cross-site and sibling-site fetches. Cloudinary signing uses SHA-256. The browser and Cloudflare negotiate TLS independently of application hashes. A hybrid TLS check on the public host covers that connection only.
+
 ## Discovery update, December 18
 
 Display groups are derived in src/lib/discovery.ts. Existing stored categories, product titles, slugs and legacy filter URLs remain valid. The public search index is built in memory per catalog. Stash uses a shared membership map per immutable snapshot and one cross-tab storage listener. Comparison is shared across collections and personal lists, grouped by product type or matching category and spec keys. No database migration.

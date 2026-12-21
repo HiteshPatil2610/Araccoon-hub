@@ -3,6 +3,12 @@ import { parseHostList } from '../shared/urlPolicy';
 // Secrets/vars that are not declared in wrangler.jsonc (set with
 // `wrangler secret put` in production and in .env locally).
 export interface SecretEnv {
+  CF_USAGE_ACCOUNT_ID?: string;
+  CF_USAGE_TOKEN?: string;
+  NEON_USAGE_PROJECT_ID?: string;
+  NEON_USAGE_TOKEN?: string;
+  UPSTASH_USAGE_DATABASE_ID?: string;
+  UPSTASH_USAGE_BASIC?: string;
   SESSION_SECRET?: string;
   RECOVERY_CODE_PEPPER?: string;
   OWNER_EMAIL?: string;
@@ -31,6 +37,7 @@ export type RawEnv = SecretEnv & {
 };
 
 export interface Config {
+  usage?: { cfId?: string; cfToken?: string; neonId?: string; neonToken?: string; redisId?: string; redisBasic?: string };
   environment: 'production' | 'development' | 'test';
   sessionSecret: string;
   recoveryPepper: string;
@@ -108,6 +115,11 @@ export function loadConfig(env: RawEnv): Config {
 
   return {
     environment,
+    usage: {
+      cfId: env.CF_USAGE_ACCOUNT_ID, cfToken: env.CF_USAGE_TOKEN,
+      neonId: env.NEON_USAGE_PROJECT_ID, neonToken: env.NEON_USAGE_TOKEN,
+      redisId: env.UPSTASH_USAGE_DATABASE_ID, redisBasic: env.UPSTASH_USAGE_BASIC,
+    },
     sessionSecret,
     recoveryPepper,
     ownerEmail: env.OWNER_EMAIL?.trim().toLowerCase() || null,

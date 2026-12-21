@@ -1,3 +1,4 @@
+import type { UsageSnapshot } from '../../shared/usage';
 // The single HTTP boundary for the React app. Owner auth is an HttpOnly cookie
 // (sent automatically, unreadable from JS); nothing secret lives in storage.
 import type { AnalyticsSummary, AuditEntry, OwnerProfile, PasskeyInfo, Product, PublicProduct } from '../../shared/types';
@@ -131,6 +132,7 @@ export const api = {
   updateSiteText: (b: SiteTextPatch) => request<SiteTextState>('PUT', '/api/admin/site-text', b),
 
   // ---- owner: analytics
+  usage: () => request<UsageSnapshot>('GET', '/api/admin/analytics/usage'),
   analytics: (days: number) => request<AnalyticsSummary>('GET', `/api/admin/analytics?days=${days}`),
   exportCsv: async (days: number, through: string) => {
     const res = await fetch(`/api/admin/analytics/export?days=${days}&through=${encodeURIComponent(through)}`, { credentials: 'same-origin' });
