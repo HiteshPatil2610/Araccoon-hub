@@ -8,7 +8,7 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
-import { body, fail, ipKey, limit, type AppEnv, type Ctx } from '../app';
+import { ApiError, body, fail, ipKey, limit, type AppEnv, type Ctx } from '../app';
 import { createSession, endSession, readSession, revokeAllSessions } from '../auth/sessions';
 import { audit } from '../lib/audit';
 import { generateRecoveryCode, hmacHex, normalizeRecoveryCode, safeEqual, sha256Hex } from '../lib/crypto';
@@ -155,18 +155,44 @@ async function signInMethodCount(db: Db): Promise<number> {
 
 export const authRoutes = new Hono<AppEnv>();
 
+function lostConnection(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = 'code' in error ? error.code : undefined;
+  return code === '08006' || code === 'ECONNRESET' || code === 'EPIPE'
+    || /^(?:Connection to the origin database was lost|Connection terminated unexpectedly)\.?$/i.test(error.message);
+}
+
 // What the sign-in page needs to render.
 authRoutes.get('/state', async (c) => {
   await limit(c, 'auth-state', ipKey(c), 120, 60);
   const { config } = c.get('deps');
   const session = await readSession(c);
-  const setupOpen = Boolean(config.ownerEmail && config.ownerSetupToken) && (await signInMethodCount(c.get('db'))) === 0;
-  return c.json({
-    owner: session ? await ownerProfile(c.get('db'), session.ownerId, session.needsPasskey) : null,
-    setupOpen,
-    turnstileSiteKey: config.turnstile.siteKey,
-    devLogin: config.devLoginToken !== null,
-  });
+  // Keep the limiter and session timestamp update outside the retry. A lost
+  // Hyperdrive connection needs a fresh client, even for the next SELECT.
+  const load = async (db: Db) => {
+    const setupOpen = Boolean(config.ownerEmail && config.ownerSetupToken) && (await signInMethodCount(db)) === 0;
+    return {
+      owner: session ? await ownerProfile(db, session.ownerId, session.needsPasskey) : null,
+      setupOpen,
+      turnstileSiteKey: config.turnstile.siteKey,
+      devLogin: config.devLoginToken !== null,
+    };
+  };
+  try {
+    return c.json(await load(c.get('db')));
+  } catch (error) {
+    if (!lostConnection(error)) throw error;
+    const fresh = c.get('deps').openDb();
+    try {
+      return c.json(await load(fresh));
+    } catch (retryError) {
+      if (!lostConnection(retryError)) throw retryError;
+      console.error('[' + c.get('correlationId') + '] Sign-in status database connection lost twice');
+      throw new ApiError(503, 'Service temporarily unavailable. Please try again shortly.', undefined, { 'Retry-After': '2' });
+    } finally {
+      await fresh.close?.();
+    }
+  }
 });
 
 // ---- first-owner setup (only while no passkey exists anywhere)

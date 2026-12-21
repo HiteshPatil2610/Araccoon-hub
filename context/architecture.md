@@ -11,7 +11,7 @@ Display groups are derived in src/lib/discovery.ts. Existing stored categories, 
 The Owner Hub sends the product's updatedAt as expectedUpdatedAt on edit. The Worker checks that version and guards the database update against changes during validation. Product edits and bulk mutations advance the timestamp by at least one millisecond. A conflict returns 409 and leaves the draft in the editor. Listing checks do not change the edit version.
 
 - React 19, React Router, Vite 8, Tailwind 4; Bebas Neue and Archivo are bundled locally via @fontsource.
-- Cloudflare Worker serves static assets and the Hono API, and renders the public pages (see below). PostgreSQL is reached through Hyperdrive. The owner bundle and Recharts load on owner routes.
+- Cloudflare Worker serves static assets and the Hono API, and renders the public pages (see below). PostgreSQL is reached through Hyperdrive. On a lost connection, GET /api/auth/state can open one fresh client to retry only its setup and profile reads. Session updates, rate limits and transactions are never replayed by this handler. The owner bundle and Recharts load on owner routes.
 - `src/lib/api.ts` is the HTTP boundary; shared types and Zod schemas live in `shared/`. The server remains authoritative for validation and authorization.
 - `src/pages/Storefront.tsx` owns discovery and quick view. `src/components/ProductCard.tsx` is the catalog card; `ProductImage.tsx` provides stable image fallbacks.
 - `src/admin/` contains password and passkey sign-in, products/editor, reporting, overview, account/security and audit activity. Existing draft, archive, duplication, bulk operations, account invitations and conversion recording remain supported.
