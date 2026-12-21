@@ -24,6 +24,8 @@ The repository is public. Reuse of newly covered owner-authored code and artwork
 
 ## Features in scope
 
+Scout is a draggable pixel raccoon on the public storefront. Its search panel uses the catalog sentence parser, filters, spelling corrections and suggestions for broadening a search. Visitors can pause Scout or continue using the regular catalog search.
+
 | Area | Features |
 | --- | --- |
 | Storefront (`/`) | Hero, catalog with sentence search (product type, a price limit, named brands, "good brand", cheap/premium wording, e.g. "mouse under 2k, good brand"; understood parts shown as removable chips), category filter, tier filter (Budget / Value for money / Premium, the owner's judgement) and sort, quick view with the owner's optional "Why we picked it" note, outbound notice |

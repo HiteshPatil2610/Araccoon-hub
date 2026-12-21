@@ -1,5 +1,7 @@
 # Progress tracker
 
+**21 Dec 2026 — Scout deployed from codex/scout-production on main a4cfe2d.** Production Worker c9004670-f472-488c-a53d-290557e761d9 serves 100% of traffic, replacing 3bbd0377-b5d9-4680-81a7-4c2878190a8f. Scout shares the production sentence parser, filters, spelling corrections and search alternatives. Typecheck, 273 tests including integration, build and dry run passed. Verified the live greeting, seven public finds, Logitech G304 alone for mouse and mice, HyperX alone for mouse pad, and Show finds at 390 px in Chrome.
+
 **21 Dec 2026 — Legacy mouse search.** Recognize mice from sensor, DPI and tracking or report-rate facts when the owner type is absent. Keep mouse pads and mats separate. All 269 tests, build and deployment checks passed. Deployed Worker e5b5bb5d-5724-4095-a883-d6a188863f47 from main d0f0aa4 plus this fix. Live Chrome at 1366 and 390 px returned only Logitech G304 Lightspeed for “mouse” and “mice”, and only the HyperX pad for “mouse pad”.
 
 **21 Dec 2026 — Free-tier monitoring and traffic.** Added Owner Hub usage meters and provider links, bounded catalog caching, short browser caching for public HTML, cross-origin and content-type defenses, uniform recovery-code generation and SHA-256 media signatures. Provider analytics connections are optional and require scoped secrets. No schema changes.

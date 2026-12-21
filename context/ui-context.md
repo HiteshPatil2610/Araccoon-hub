@@ -4,6 +4,8 @@ Updated 20 December 2026 (search prompt). The Cine Daily design system (handoff 
 
 ## Motion
 
+Scout is the draggable pixel raccoon on the public storefront. Its 64 px artwork uses the logo gaze, grayscale fur, black hoodie and crimson details. The greeting shares the hero entrance clock. Let visitors pause movement, keep chat stationary and skip animation under reduced motion. The regular search field remains available.
+
 The desktop hero starts in Follow, with a Stretch control that extends all letters to their safe limits. The control then says Follow. Phone layouts stay fully stretched, without a mode control, and neither layout has an idle wave. The OO pupils follow mouse or touch in either mode. Reduced motion uses a stretched silhouette and instant rather than eased gaze. During filter changes use the current painted offset for interrupted movement. Quick View keeps native details and summary behavior, with a reversible size transition in supporting browsers.
 
 Keep the first-visit hero entrance. Stop interaction frames offscreen and when the letters and gaze settle. Use interactions.css for control feedback and useLayoutMorph for visible grid changes. Keep movement short and respect prefers-reduced-motion, including changes during the session. Quick View opens from its trigger on desktop and rises as a sheet on mobile.
