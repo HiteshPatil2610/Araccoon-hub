@@ -110,7 +110,7 @@ export interface TestContext {
   close(): Promise<void>;
 }
 
-export async function createTestContext(env: Partial<RawEnv> = {}, productImporter: ProductImportProvider = createOwnerContentProvider()): Promise<TestContext> {
+export async function createTestContext(env: Partial<RawEnv> = {}, productImporter: ProductImportProvider = createOwnerContentProvider(), pageCache?: Pick<Cache, 'match' | 'put'>): Promise<TestContext> {
   const admin = assertDisposableUrl(process.env.TEST_DATABASE_ADMIN_URL!, false);
   const name = `araccoon_test_${crypto.randomBytes(6).toString('hex')}`;
   const adminClient = new pg.Client({ connectionString: admin.toString() });
@@ -141,6 +141,7 @@ export async function createTestContext(env: Partial<RawEnv> = {}, productImport
     human: { verify: async (token) => token === TURNSTILE_PASS },
     images,
     assets: fakeAssets(),
+    pageCache,
     openDb: () => ({ query: db.query, tx: db.tx }), // shared pool; no per-request close
   });
 

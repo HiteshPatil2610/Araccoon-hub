@@ -436,6 +436,9 @@ test('responsive catalog and owner hub', async t => {
         await button('Discard').click();
       }
       await fits(page);
+      await navigate('Usage');
+      await page.getByRole('progressbar', { name: 'Database size' }).waitFor();
+      await fits(page);
       await navigate('Activity');
       await page.getByRole('main').getByRole('listitem').first().waitFor();
       await fits(page);

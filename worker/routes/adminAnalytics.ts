@@ -1,3 +1,4 @@
+import { readUsage } from '../lib/usage';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { body, fail, limit, type AppEnv, type Ctx } from '../app';
@@ -13,6 +14,11 @@ export const adminAnalyticsRoutes = new Hono<AppEnv>();
 adminAnalyticsRoutes.use('*', requireOwner());
 
 const ownerKey = (c: Ctx) => c.get('session')!.ownerId;
+adminAnalyticsRoutes.get('/usage', async c => {
+  await limit(c, 'owner-usage', ownerKey(c), 6, 60);
+  return c.json(await readUsage(c.get('deps').config, c.get('db')));
+});
+
 const rangeQuery = z.object({ days: z.coerce.number().int().min(1).max(730).default(30) });
 
 // Treat the local date as a calendar label. Convert only the range boundaries

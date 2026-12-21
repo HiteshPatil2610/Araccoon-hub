@@ -1,3 +1,4 @@
+import { catalogCache } from './lib/catalogCache';
 import { createApp, type AppDeps } from './app';
 import { authRoutes } from './routes/auth';
 import { publicRoutes } from './routes/public';
@@ -14,6 +15,7 @@ import { createSelectedProductImportProvider } from './lib/productImport/composi
 /** Builds the full API. Shared by the Worker entry point and the test harness. */
 export function buildApp(deps: AppDeps) {
   const app = createApp({ ...deps, productImporter: deps.productImporter ?? createSelectedProductImportProvider() });
+  for (const path of ['/api/products', '/api/collections', '/api/site-text']) app.use(path, catalogCache);
   app.route('/', publicRoutes);
   app.route('/', pageRoutes);
   app.route('/api/auth', authRoutes);

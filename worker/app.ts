@@ -50,6 +50,9 @@ export function fail(status: number, message: string, fields?: Record<string, st
 
 /** Parse and validate a JSON body with a zod schema (400 with field messages on failure). */
 export async function body<T>(c: Ctx, schema: ZodType<T>): Promise<T> {
+  if (/^\/api\/(admin|auth)\//.test(c.req.path) && c.req.header('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+    fail(415, 'Expected application/json.');
+  }
   let raw: unknown;
   try {
     raw = await c.req.json();
@@ -120,6 +123,11 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
   // Measure actual bytes, including chunked bodies and dishonest length headers.
   app.use('/api/*', async (c, next) => {
+    if (/^\/api\/(admin|auth)(\/|$)/.test(c.req.path)) {
+      c.header('Cross-Origin-Resource-Policy', 'same-origin');
+      const site = c.req.header('sec-fetch-site');
+      if (site === 'cross-site' || site === 'same-site') fail(403, 'Cross-origin request rejected.');
+    }
     const max = c.req.path.startsWith('/api/webhooks/') ? 64 * 1024 : MAX_JSON_BYTES;
     const len = Number(c.req.header('content-length') ?? '0');
     if (len > max) fail(413, 'Request body is too large.');

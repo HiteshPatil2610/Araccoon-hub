@@ -66,8 +66,8 @@ describe('hostile requests and infrastructure failures', () => {
 
   it('rejects malformed JSON, unknown fields and cross-origin writes without database work', async () => {
     const { app, queries } = harness();
-    assert.equal((await app.request('/api/auth/login/options', { method: 'POST', headers: { origin: ORIGIN }, body: '{' })).status, 400);
-    assert.equal((await app.request('/api/auth/login/options', { method: 'POST', headers: { origin: ORIGIN }, body: '{"admin":true}' })).status, 400);
+    assert.equal((await app.request('/api/auth/login/options', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: '{' })).status, 400);
+    assert.equal((await app.request('/api/auth/login/options', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: '{"admin":true}' })).status, 400);
     for (const origin of ['https://evil.example', 'null', `${ORIGIN}.evil.example`]) {
       assert.equal((await app.request('/api/admin/products', { method: 'POST', headers: { origin }, body: '{}' })).status, 403);
     }
