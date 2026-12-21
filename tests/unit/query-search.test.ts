@@ -69,6 +69,33 @@ test('price phrasings', () => {
   }
 });
 
+test('compact operators and ranges consume the whole price phrase and preserve chip positions', () => {
+  for (const [phrase, min, max] of [
+    ['<2k', null, 2000], ['<= ₹2,000', null, 2000], ['≥5k', 5000, null], ['> 1000', 1000, null],
+    ['from 1k to 2k', 1000, 2000], ['1000 to 2000', 1000, 2000], ['₹1000 – 2000', 1000, 2000],
+    ['between 1 and 2k', 1000, 2000], ['under 2k and below 5k', null, 2000],
+  ] as const) {
+    const text = 'mouse ' + phrase + ' wireless';
+    const q = parseQuery(text, vocab);
+    assert.deepEqual([q.priceMin, q.priceMax, q.words], [min, max, ['wireless']], phrase);
+    assert.equal(removeChip(text, q.chips.find(c => c.kind === 'price')!), 'mouse wireless');
+  }
+  assert.deepEqual(titles('mouse<2k'), titles('mouse under 2k'));
+  assert.deepEqual(parseQuery('between 2 and 4 buttons', vocab).priceMax, null);
+});
+
+test('synonym types share one vocabulary and product specifications are searchable', () => {
+  const products = [
+    find('Travel', { productType: 'Mice', brand: 'Logitech', specs: [{ name: 'Connectivity', value: 'Bluetooth' }] }),
+    find('Desk', { productType: 'Mouse', brand: 'Logitech' }),
+  ];
+  const v = buildVocab(products);
+  const search = (text: string) => matchFinds(indexCatalog(products), parseQuery(text, v), v).rows.map(r => r.product.id);
+  assert.deepEqual(search('mice'), ['Travel', 'Desk']);
+  assert.deepEqual(search('bluetooth mouse good brand'), ['Travel']);
+  assert.deepEqual(search('connectivity'), ['Travel']);
+});
+
 test('numbers that are not prices stay words', () => {
   for (const text of ['4k monitor', 'monitor in 4k', '75% keyboard', 'mouse with 6 buttons', 'usb 3.0 hub']) {
     const q = parseQuery(text, vocab);

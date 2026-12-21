@@ -37,7 +37,13 @@ interface Token { word: string; key: string; raw: string; start: number; end: nu
 
 function tokenize(text: string): Token[] {
   const out: Token[] = [];
-  for (const m of text.matchAll(/\S+/g)) {
+  for (const m of text.matchAll(/[<>]=?|[≤≥]|[^\s<>≤≥]+/g)) {
+    // Preserve operators and standalone separators, including their original chip offsets.
+    if (/^(?:[<>]=?|[≤≥–—-])$/.test(m[0])) {
+      const word = m[0].replace('≤', '<=').replace('≥', '>=').replace(/[–—]/, '-');
+      out.push({ word, key: '', raw: m[0], start: m.index, end: m.index + m[0].length, dashSuffix: false });
+      continue;
+    }
     const lead = m[0].match(/^[^\p{L}\p{N}₹<>]*/u)![0].length;
     const raw = m[0].slice(lead).replace(/[^\p{L}\p{N}+%]+$/u, '');
     if (!raw) continue;
@@ -47,7 +53,7 @@ function tokenize(text: string): Token[] {
   return out;
 }
 
-export function buildVocab(products: readonly (Pick<PublicProduct, 'productType' | 'brand'> & Partial<Pick<PublicProduct, 'title' | 'description'>>)[]): SearchVocab {
+export function buildVocab(products: readonly (Pick<PublicProduct, 'productType' | 'brand'> & Partial<Pick<PublicProduct, 'title' | 'description' | 'specs'>>)[]): SearchVocab {
   const types = new Map<string, { label: string; phrases: string[] }>();
   const addType = (label: string, phrases: readonly string[]) => {
     const key = specKey(label);
@@ -57,8 +63,12 @@ export function buildVocab(products: readonly (Pick<PublicProduct, 'productType'
     types.set(key, entry);
   };
   for (const [label, phrases] of Object.entries(TYPE_SYNONYMS)) addType(label, phrases);
+  const aliases = new Set<string>();
+  for (const entry of types.values()) for (const phrase of entry.phrases) aliases.add(specKey(phrase));
   // Types the owner uses that the vocabulary does not know yet still work, with a plain plural.
-  for (const p of products) if (p.productType) addType(p.productType, [p.productType, `${p.productType}s`]);
+  for (const p of products) if (p.productType && !aliases.has(specKey(p.productType)) && !types.has(specKey(p.productType))) {
+    addType(p.productType, [p.productType, p.productType + 's']);
+  }
   const typePhrases = new Map<string, string>();
   for (const [key, { phrases }] of types) for (const phrase of [key, ...phrases]) typePhrases.set(specKey(phrase), key);
 
@@ -82,7 +92,10 @@ export function buildVocab(products: readonly (Pick<PublicProduct, 'productType'
     strong.set(specKey(type), set);
   }
   const knownWords = new Set<string>();
-  for (const p of products) for (const w of `${p.title ?? ''} ${p.description ?? ''}`.toLowerCase().match(/\p{L}+/gu) ?? []) knownWords.add(w);
+  for (const p of products) {
+    const text = [p.title, p.description, ...(p.specs ?? []).flatMap(s => [s.name, s.value])].join(' ');
+    for (const w of text.toLowerCase().match(/\p{L}+/gu) ?? []) knownWords.add(w);
+  }
   return { types, typePhrases, brandNames, strong, strongAny, knownWords };
 }
 
@@ -171,20 +184,33 @@ export function parseQuery(text: string, vocab: SearchVocab): ParsedQuery {
   const take = (from: number, to: number) => { for (let k = from; k <= to; k++) used[k] = true; };
   const priceSpans: [number, number][] = [];
   const setPrice = (min: number | null, max: number | null, from: number, to: number) => {
-    if (min !== null) q.priceMin = min;
-    if (max !== null) q.priceMax = max;
-    priceSpans.push(span(from, to));
+    if (min !== null) q.priceMin = Math.max(q.priceMin ?? min, min);
+    if (max !== null) q.priceMax = Math.min(q.priceMax ?? max, max);
+    const previous = priceSpans.at(-1);
+    const current = span(from, to);
+    if (previous && /^\s*(?:and|,)\s*$/i.test(text.slice(previous[1], current[0]))) previous[1] = current[1];
+    else priceSpans.push(current);
     take(from, to);
   };
 
   for (let i = 0; i < tokens.length; i++) {
     if (used[i]) continue;
-    // "between 1k and 3k"
-    if (tokens[i]!.word === 'between') {
-      const a = amountAt(tokens, i + 1);
-      const joiner = a ? tokens[a.end + 1]?.word : undefined;
-      const b = a && (joiner === 'and' || joiner === 'to' || joiner === '-') ? amountAt(tokens, a.end + 2) : null;
-      if (a && b) { setPrice(Math.min(a.value, b.value), Math.max(a.value, b.value), i, b.end); i = b.end; continue; }
+    // Read both endpoints before "from" can consume just the first one.
+    const prefix = tokens[i]!.word;
+    const between = prefix === 'between';
+    const first = amountAt(tokens, between || prefix === 'from' ? i + 1 : i);
+    if (first) {
+      const join = tokens[first.end + 1]?.word;
+      const second = join === 'to' || join === '-' || (between && join === 'and')
+        ? amountAt(tokens, first.end + 2) : null;
+      if (second && (first.currency || first.scaled || second.currency || second.scaled ||
+        (first.value >= 100 && second.value >= 100))) {
+        const low = first.value < 100 && !first.currency && !first.scaled && second.scaled &&
+          /k$/.test(tokens[second.end]!.word) ? first.value * 1000 : first.value;
+        setPrice(Math.min(low, second.value), Math.max(low, second.value), i, second.end);
+        i = second.end;
+        continue;
+      }
     }
     // "under 2k", "below ₹1,500", "more than 5000", "in 2k budget"
     for (const [list, isMax] of [[MAX_WORDS, true], [MIN_WORDS, false]] as const) {
@@ -202,13 +228,9 @@ export function parseQuery(text: string, vocab: SearchVocab): ParsedQuery {
       }
     }
     if (used[i]) continue;
-    const a = amountAt(tokens, i);
+    const a = between || prefix === 'from' ? null : first;
     if (a) {
       const priced = a.currency || a.scaled;
-      // "1k to 3k", "₹1000 - 2000"
-      const joiner = tokens[a.end + 1]?.word;
-      const b = joiner === 'to' || joiner === '-' ? amountAt(tokens, a.end + 2) : null;
-      if (b && (priced || b.currency || b.scaled)) { setPrice(Math.min(a.value, b.value), Math.max(a.value, b.value), i, b.end); i = b.end; continue; }
       // "2k max", "1500 rupees or less", "5k+", "2k budget"
       const maxLen = matchPhrase(tokens, a.end + 1, AFTER_MAX);
       const minLen = matchPhrase(tokens, a.end + 1, AFTER_MIN);
@@ -305,7 +327,7 @@ export function parseQuery(text: string, vocab: SearchVocab): ParsedQuery {
   for (let i = 0; i < tokens.length; i++) {
     if (used[i]) continue;
     const word = tokens[i]!.word.replace(/[^\p{L}\p{N}%+.-]/gu, '');
-    if (word && !STOPWORDS.has(word)) q.words.push(word);
+    if (word && word !== '-' && !STOPWORDS.has(word)) q.words.push(word);
   }
   return q;
 }
@@ -337,7 +359,10 @@ function wordMatches(keywords: string, word: string) {
 }
 
 function isType(product: PublicProduct, types: string[], vocab: SearchVocab) {
-  if (product.productType) return types.includes(specKey(product.productType));
+  if (product.productType) {
+    const key = specKey(product.productType);
+    return types.includes(vocab.typePhrases.get(key) ?? key);
+  }
   // A find without a product type can still match on its title ("… Wireless Mouse").
   const title = ` ${product.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
   return types.some(t => (vocab.types.get(t)?.phrases ?? []).some(p => title.includes(` ${p.toLowerCase()} `)));
@@ -346,7 +371,8 @@ function isType(product: PublicProduct, types: string[], vocab: SearchVocab) {
 export function isStrongBrand(product: PublicProduct, vocab: SearchVocab) {
   if (!product.brand) return false;
   const key = specKey(product.brand);
-  const forType = product.productType ? vocab.strong.get(specKey(product.productType)) : undefined;
+  const type = specKey(product.productType ?? '');
+  const forType = vocab.strong.get(vocab.typePhrases.get(type) ?? type);
   return (forType ?? vocab.strongAny).has(key);
 }
 

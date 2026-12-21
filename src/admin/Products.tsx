@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AlertTriangle, Copy, ExternalLink, Pencil, Plus, RefreshCw, Search, Star, Trash2 } from 'lucide-react';
+import { priceIsStale } from '../../shared/priceBands';
+import { productReview, reviewKeys, reviewProducts, reviews } from './productReview';
 import { api } from '../lib/api';
 import { Pagination, usePagination } from '../components/Pagination';
 import { PageHeader } from './AdminLayout';
@@ -18,9 +20,9 @@ const STATUS_CHIP: Record<ProductStatus, string> = { published: '!bg-mint !text-
 export function Products() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('status') as 'all' | ProductStatus) ?? 'all';
-  const onlyBroken = params.get('broken') === '1';
-  const onlyGone = params.get('gone') === '1';
+  const tab = TABS.find(t => t.key === params.get('status'))?.key ?? 'all';
+  const review = params.get('broken') === '1' ? 'broken' : params.get('gone') === '1' ? 'gone'
+    : reviewKeys.find(key => key === params.get('review')) ?? '';
   const [checking, setChecking] = useState(false);
   const [search, setSearch] = useState('');
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -52,16 +54,14 @@ export function Products() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (products ?? []).filter(p =>
-      (tab === 'all' || p.status === tab) && (!onlyBroken || !p.linkHealthy) && (!onlyGone || p.listing.status === 'gone') &&
-      (!q || `${p.title} ${p.category} ${p.description} ${p.brand ?? ''} ${p.productType ?? ''}`.toLowerCase().includes(q)));
-  }, [products, tab, search, onlyBroken, onlyGone]);
-
-  const results = usePagination(visible, 50, JSON.stringify([tab, search, onlyBroken, onlyGone]));
+  const rows = useMemo(() => {
+    const now = Date.now();
+    return (products ?? []).map(p => productReview(p, now));
+  }, [products]);
+  const { visible, counts: reviewCounts } = useMemo(() => reviewProducts(rows, tab, search, review), [rows, tab, search, review]);
+  const results = usePagination(visible, 50, JSON.stringify([tab, search, review]));
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => { setSelected(new Set()); }, [tab, search, onlyBroken, onlyGone, results.page, products]);
+  useEffect(() => { setSelected(new Set()); }, [tab, search, review, results.page, products]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: products?.length ?? 0 };
@@ -69,11 +69,16 @@ export function Products() {
     return c;
   }, [products]);
 
-  const setTab = (key: string) => {
+  const setFilters = (key: string, issue = review) => {
     const next = new URLSearchParams();
     if (key !== 'all') next.set('status', key);
+    if (issue) next.set('review', issue);
     setParams(next, { replace: true });
     setSelected(new Set());
+  };
+  const clearFilters = () => {
+    setSearch('');
+    setFilters('all', '');
   };
   const toggle = (id: string) => setSelected(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allChecked = results.items.length > 0 && results.items.every(p => selected.has(p.id));
@@ -145,7 +150,7 @@ export function Products() {
       <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between mb-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Product status">
           {TABS.map(t => (
-            <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setTab(t.key)}
+            <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setFilters(t.key)}
               className={`btn !text-lg whitespace-nowrap ${tab === t.key ? 'btn-sun' : ''}`}>
               {t.label} <span className="opacity-70">{counts[t.key] ?? 0}</span>
             </button>
@@ -153,21 +158,22 @@ export function Products() {
         </div>
         <div className="relative md:w-72">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-fg" aria-hidden="true" />
-          <input type="search" aria-label="Search products" className="field !pl-9" placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} />
+          <input type="search" aria-label="Search products" className="field !pl-9" placeholder="Title, brand, spec or ASIN" maxLength={150} value={search} onChange={e => setSearch(e.target.value)} />
         </div>
       </div>
 
-      {onlyGone && (
-        <p className="panel-sm !bg-coral text-on-coral p-3 text-sm font-bold mb-4 flex items-center justify-between gap-3">
-          Showing products whose Amazon listing looks removed. <button type="button" className="underline" onClick={() => setTab(tab)}>Show all</button>
-        </p>
-      )}
-
-      {onlyBroken && (
-        <p className="panel-sm !bg-coral text-on-coral p-3 text-sm font-bold mb-4 flex items-center justify-between gap-3">
-          Showing products whose Amazon link can't be opened. <button type="button" className="underline" onClick={() => setTab(tab)}>Show all</button>
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <label className="flex flex-wrap items-center gap-2 text-sm font-bold min-w-0">
+          Review
+          <select className="field !w-auto max-w-full min-w-0" value={review}
+            onChange={e => setFilters(tab, reviewKeys.find(key => key === e.target.value) ?? '')}>
+            <option value="">All products</option>
+            {reviewKeys.map(key => <option key={key} value={key}>{reviews[key]} ({reviewCounts.get(key) ?? 0})</option>)}
+          </select>
+        </label>
+        {products && <span role="status" className="text-sm text-muted-fg">{visible.length} of {products.length} products</span>}
+        {(review || search || tab !== 'all') && <button type="button" className="btn btn-ghost" onClick={clearFilters}>Clear filters</button>}
+      </div>
 
       {selected.size > 0 && (
         <div className="sticky top-16 lg:top-2 z-20 panel !bg-sky text-on-sky p-3 mb-4 flex flex-wrap items-center gap-2" role="region" aria-label="Bulk actions">
@@ -210,15 +216,20 @@ export function Products() {
                 <div className="min-w-0">
                   <p className="font-bold flex items-start gap-1.5 break-words">{p.featured && <Star className="w-4 h-4 fill-current text-fg shrink-0" aria-label="Featured" />}<span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]" title={p.title}>{p.title}</span></p>
                   <p className="text-xs text-muted-fg truncate">{p.category} · {p.store}{p.badge ? ` · ${p.badge}` : ''}</p>
+                  <p className="text-xs mt-1 break-words">
+                    {p.brand || 'No brand'} · {p.productType || 'No type'} · {p.priceInr == null ? 'No price' : '₹' + p.priceInr.toLocaleString('en-IN')}
+                    {p.priceInr != null && priceIsStale(p.priceCheckedAt) && ' · Review price'}
+                  </p>
                   <div className="flex xl:hidden gap-2 mt-1 flex-wrap">
                     <span className={`chip ${STATUS_CHIP[p.status]}`}>{p.status}</span>
                     {!p.linkHealthy && <span className="chip !bg-coral !text-on-coral">Link blocked</span>}
-                    {p.listing.status === 'gone' && <span className="chip !bg-coral !text-on-coral">Listing gone?</span>}
+                    {p.linkHealthy && p.listing.status === 'unknown' && <span className="chip !bg-muted">Unconfirmed</span>}
+                    {p.linkHealthy && p.listing.status === 'gone' && <span className="chip !bg-coral !text-on-coral">Listing gone?</span>}
                   </div>
                 </div>
                 <span className={`hidden xl:inline-flex chip justify-self-start ${STATUS_CHIP[p.status]}`}>{p.status}</span>
                 <span className="hidden xl:inline-flex">
-                  {p.linkHealthy && p.listing.status === 'gone' ? <span className="chip !bg-coral !text-on-coral" title={`Amazon answered "not found" when checked${p.listing.checkedAt ? ` on ${new Date(p.listing.checkedAt).toLocaleDateString()}` : ''}. Open the test link to confirm.`}><AlertTriangle className="w-3 h-3" /> Gone?</span> : p.linkHealthy ? <span className="chip !bg-sky !text-on-sky !border-line" title={p.listing.status === 'ok' && p.listing.checkedAt ? `Listing found on ${new Date(p.listing.checkedAt).toLocaleDateString()}` : 'Approved Amazon link. Listing not confirmed yet.'}>OK</span> : <span className="chip !bg-coral !text-on-coral" title="Not an approved Amazon host"><AlertTriangle className="w-3 h-3" /> Blocked</span>}
+                  {p.linkHealthy && p.listing.status === 'gone' ? <span className="chip !bg-coral !text-on-coral" title={`Amazon answered "not found" when checked${p.listing.checkedAt ? ` on ${new Date(p.listing.checkedAt).toLocaleDateString()}` : ''}. Open the test link to confirm.`}><AlertTriangle className="w-3 h-3" /> Gone?</span> : p.linkHealthy ? <span className={p.listing.status === 'ok' ? 'chip !bg-sky !text-on-sky !border-line' : 'chip !bg-muted'} title={p.listing.status === 'ok' && p.listing.checkedAt ? `Listing found on ${new Date(p.listing.checkedAt).toLocaleDateString()}` : 'Approved Amazon link. Listing not confirmed yet.'}>{p.listing.status === 'ok' ? 'OK' : p.listing.status ? 'Unknown' : 'Pending'}</span> : <span className="chip !bg-coral !text-on-coral" title="Not an approved Amazon host"><AlertTriangle className="w-3 h-3" /> Blocked</span>}
                 </span>
                 <div className="col-span-3 xl:col-span-1 flex gap-1 justify-end">
                   <button type="button" className="btn btn-ghost !px-2" aria-label={`Edit ${p.title}`} onClick={() => { setEditing(p); setEditorOpen(true); }}><Pencil className="w-4 h-4" /></button>
@@ -237,7 +248,11 @@ export function Products() {
         </div>
       )}
 
-      <ProductEditor open={editorOpen} product={editing} onClose={() => { setEditorOpen(false); setEditing(null); }} onSaved={saved} />
+      <ProductEditor open={editorOpen} product={editing} onClose={() => {
+        setEditorOpen(false);
+        setEditing(null);
+        if (params.has('new')) setFilters(tab);
+      }} onSaved={saved} />
       <ConfirmDialog open={confirm !== null} title={`Delete ${confirm?.label ?? 'product'}?`} danger busy={busy} confirmLabel="Delete product"
         message={<>This removes {confirm?.label} from the store. Past click history is kept. <strong>Tip:</strong> archive instead if you might bring it back. {mutationError && <p role="alert" className="field-error mt-3">{mutationError}</p>}</>}
         onClose={() => { setConfirm(null); setMutationError(''); }} onConfirm={() => confirm && bulk('delete', confirm.ids)} />

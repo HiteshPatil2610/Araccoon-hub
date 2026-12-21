@@ -1,16 +1,18 @@
 <div align="center">
 
 <a href="https://araccoon-hub.raccoon-26-io-2oo5.workers.dev/">
-  <img src="public/brand/icon.svg" alt="Araccoon Hub eyes logo" width="96" height="96">
+  <img src="public/brand/icon.svg" alt="Raccoon Hub eyes" width="96" height="96">
 </a>
 
 # RACCOON HUB
 
 **We dig. You find.**
 
-Desk gear, everyday tech and useful home finds, hand-picked, plus a private owner hub for products, analytics and security.
+Hand-picked desk gear, everyday tech and useful home finds.
 
-[![Live site](https://img.shields.io/badge/LIVE_SITE-open_the_store-E8394A?style=for-the-badge&labelColor=0A0A0A)](https://araccoon-hub.raccoon-26-io-2oo5.workers.dev/)
+**Find it. Stash it. Shop it.**
+
+[![Live site](https://img.shields.io/badge/LIVE_SITE-browse_finds-C8202F?style=for-the-badge&labelColor=0A0A0A)](https://araccoon-hub.raccoon-26-io-2oo5.workers.dev/)
 [![CI](https://img.shields.io/github/actions/workflow/status/HiteshPatil2610/Araccoon-hub/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0A0A0A&color=E8394A)](https://github.com/HiteshPatil2610/Araccoon-hub/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/VERSION-0.1.0-FFFFFF?style=for-the-badge&labelColor=0A0A0A)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/REUSE-written_permission-B51A29?style=for-the-badge&labelColor=0A0A0A)](LICENSE)
@@ -19,6 +21,8 @@ Desk gear, everyday tech and useful home finds, hand-picked, plus a private owne
   <img src="public/og-image.jpg" alt="Raccoon Hub: the raccoon mascot beside the RACCOON HUB wordmark on a near-black background" width="100%">
 </a>
 
+[Product search](#product-search) ·
+[Owner Hub](#owner-hub) ·
 [Quick start](#-quick-start) ·
 [Local development](#-local-development) ·
 [Editing content](#-editing-content) ·
@@ -33,37 +37,57 @@ Desk gear, everyday tech and useful home finds, hand-picked, plus a private owne
 
 ---
 
-## ◉◉ What it is
+## ◉◉ Less searching. More finding.
 
-Araccoon Hub is a curated affiliate storefront. Visitors browse real, hand-picked finds in Bento or Classic layouts, save them to a Stash, compare them and read articles. The owner runs everything from a private **Owner Hub**: products, collections, site text, analytics and account security.
+Raccoon Hub is a curated Amazon affiliate storefront. Start with what you need, compare a few picks, then keep the ones worth coming back to.
+
+| Find it | Stash it | Shop it |
+| --- | --- | --- |
+| Search in your own words or browse a collection. | Save finds to named lists in your browser and share a shortlist. | Compare specs, open a quick view and check the current price on Amazon. |
+
+### Product search
+
+Try **“wireless mouse under 2k”**. Remove the budget chip to widen the search while keeping the other words.
+
+| Try typing | What the catalog checks |
+| --- | --- |
+| `bluetooth mouse` | Product type plus text, including specification names and values |
+| `headphones from 2k to 5k` | Headphones in price bands that fit entirely within the range |
+| `mouse <2k good brand` | Budget and the curated brand list for mice |
+| `budget keyboard` | Budget picks first, with other matching keyboards still included |
+
+The browser searches the public catalog. Exact prices stay in the Owner Hub. Products without a price band are left out of budget-limit searches. Results depend on the current catalog.
+
+### Owner Hub
+
+In **Products**, search by title, brand, spec or Amazon ASIN. Choose **Live**, **Drafts** or **Archived**, then use **Review** to find missing brands or types, missing or stale prices, and listings that need a check. Counts follow your search and status. **Clear filters** returns to the full list.
+
+The private hub also manages collections, site copy, analytics and account security.
 
 > [!IMPORTANT]
 > **Reuse requires written permission.** Read the [software terms](LICENSE) and the [artwork policy](LICENSE-ART.md) before using any project material. They keep earlier grants and third-party rights in place.
 
-**Status:** version 0.1.0, feature-complete and [live](https://araccoon-hub.raccoon-26-io-2oo5.workers.dev/). Changes are listed in the [changelog](CHANGELOG.md).
-
-### The look: Cine Daily
+### Cine Daily brand identity
 
 | | |
 |---|---|
-| **Palette** | ![](https://img.shields.io/badge/-%230A0A0A-0A0A0A?style=flat-square) near-black · ![](https://img.shields.io/badge/-%23FFFFFF-FFFFFF?style=flat-square) white · ![](https://img.shields.io/badge/-%23E8394A-E8394A?style=flat-square) one crimson |
+| **Palette** | ![](https://img.shields.io/badge/-%230A0A0A-0A0A0A?style=flat-square) near-black · ![](https://img.shields.io/badge/-%23FFFFFF-FFFFFF?style=flat-square) white · ![](https://img.shields.io/badge/-%23C8202F-C8202F?style=flat-square) signature crimson |
 | **Type** | **Bebas Neue** for display, **Archivo** for text |
-| **Logo** | The eyes mark: the two O's of RACCOON drawn as half-closed eyes, always looking right, on a crimson gradient tile (`#E8394A` → `#B51A29` → `#650A13`) |
-| **Motion** | One main animation (the hero wordmark, whose eyes follow the pointer); everything respects `prefers-reduced-motion` |
+| **Logo** | The two O’s in RACCOON form the eyes. The app icon uses a crimson gradient (`#E8394A` → `#B51A29` → `#650A13`) |
+| **Motion** | The hero eyes blink, settle into the wordmark and follow the pointer. Reduced motion shows the finished hero immediately. |
 | **Themes** | Light and dark, chosen by the visitor |
 
 The full design rules are in [`context/ui-context.md`](context/ui-context.md) and the published icons are in [`public/brand/`](public/brand/).
 
 ### The stack
 
-| Part | Technology | Free tier |
-|---|---|---|
-| Website + API | Cloudflare Workers (static React assets + Hono API in one Worker) | 100k API requests/day; static pages unlimited |
-| Database | Neon Postgres via Cloudflare Hyperdrive | 1 GB, 100 CU-hours/month |
-| Product images | Cloudinary (signed direct uploads, auto re-encoding) | 25 credits/month |
-| Rate limits | Upstash Redis (REST) | 500k commands/month |
-| Bot check | Cloudflare Turnstile | Unlimited |
-| Owner sign-in | Email + password or passkeys (WebAuthn), plus one-time recovery codes | Built in, no service |
+| Part | Technology |
+| --- | --- |
+| Website and API | Cloudflare Workers with static React assets and a Hono API |
+| Database | Neon Postgres via Cloudflare Hyperdrive |
+| Product images | Cloudinary with signed direct uploads |
+| Rate limits and bot checks | Upstash Redis and Cloudflare Turnstile |
+| Owner sign-in | Email and password or WebAuthn passkeys, with one-time recovery codes |
 
 React 19 · TypeScript · Tailwind CSS 4 · Vite · Hono · zod · Motion · Recharts
 
@@ -115,7 +139,7 @@ npm run dev                           # http://localhost:5173
 | `npm run typecheck` | Strict TypeScript for client, Worker and tests |
 | `npm test` | Unit and integration tests against a throwaway Postgres cluster (never `.env`); visibly skips integration suites if PostgreSQL is unavailable |
 | `npm run test:security` | Full suite including adversarial security tests; fails if PostgreSQL integration tests cannot run |
-| `npm run test:responsive` | Build, then test the storefront and Owner Hub at five viewport sizes. Needs PostgreSQL and Chrome (or `CHROME_CHANNEL=msedge`). Uses only disposable test data |
+| `npm run test:responsive` | Build, then test the storefront and Owner Hub at six viewport sizes. Needs PostgreSQL and Chrome (or `CHROME_CHANNEL=msedge`). Uses only disposable test data |
 | `npm run build` | Type-check and production build |
 | `npm run db:migrate -- --target=dev\|prod` | Apply versioned migrations (you must name the target) |
 | `npm run articles` | Compile `content/articles/*.md` (also runs before build, typecheck and test, and during dev) |

@@ -57,8 +57,9 @@ function toInput(f: Form) {
 
 /** "₹1,799" and "1799" both mean 1799; anything else is passed on so the schema can say what is wrong. */
 function priceValue(text: string): number | null {
-  const plain = text.replace(/[₹,\s]/g, '');
-  return plain ? Number(plain) : null;
+  if (!text.trim()) return null;
+  const amount = text.trim().match(/^(?:₹|rs\.?|inr)?\s*(\d+|\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)(?:\.0{1,2})?$/i);
+  return amount ? Number(amount[1]!.replace(/,/g, '')) : NaN;
 }
 
 async function uploadToCloudinary(file: File, onProgress: (pct: number) => void): Promise<{ url: string; publicId: string }> {
@@ -199,6 +200,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
     if (!parsed.success) {
       const next: Record<string, string> = {};
       for (const issue of parsed.error.issues) next[String(issue.path[0])] ??= issue.message;
+      if (Number.isNaN(priceNumber)) next.priceInr = 'Enter a whole rupee amount, such as 1799 or ₹1,799.';
       showErrors(next);
       return;
     }
@@ -211,7 +213,10 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
     setErrors({});
     try {
       const input: ProductInput = parsed.data;
-      onSaved(product ? await api.updateProduct(product, input) : assistance
+      // A listing check can refresh the price without changing the edit version.
+      // Only submit a price on edit if the owner actually changed it.
+      const { priceInr, ...otherFields } = input;
+      onSaved(product ? await api.updateProduct(product, priceInr === product.priceInr ? otherFields : input) : assistance
         ? await api.createAssistedDraft(input, { ...assistance, contentAuthorized: true }) : await api.createProduct(input));
       onClose();
     } catch (err) {
@@ -326,7 +331,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
             <p className="text-sm text-muted-fg">Optional. These let visitors search and filter finds (for example “mouse under 2k, good brand”) and line finds of the same type up side by side. Visitors never see the price, only its band.</p>
             <div>
               <label htmlFor="f-priceInr" className="field-label">Amazon price (₹)</label>
-              <input {...fieldProps('priceInr')} aria-describedby={errors.priceInr ? 'e-priceInr' : 'price-hint'} className="field sm:max-w-48" inputMode="numeric" maxLength={12} placeholder="1799" value={form.priceInr}
+              <input {...fieldProps('priceInr')} aria-describedby={errors.priceInr ? 'e-priceInr' : 'price-hint'} className="field sm:max-w-48" inputMode="numeric" maxLength={20} placeholder="1799" value={form.priceInr}
                 onChange={e => set('priceInr', e.target.value)} />
               <p id="price-hint" className="text-sm text-muted-fg mt-1">
                 {band ? `Visitors' search sees: ${PRICE_BAND_LABELS[band]}. ` : 'Whole rupees, as Amazon.in shows it today. '}
