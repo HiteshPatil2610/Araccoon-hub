@@ -254,7 +254,18 @@ test('responsive catalog and owner hub', async t => {
         await dialog.getByRole('button', { name: 'Show 1 find' }).click();
         await dialog.waitFor({ state: 'hidden' });
       }
-      await page.getByRole('combobox', { name: 'Search finds in your own words' }).fill('no matching product');
+      const prompt = page.getByRole('combobox', { name: 'Search finds in your own words' });
+      await prompt.fill('mou');
+      await page.getByRole('listbox').waitFor();
+      await prompt.press('ArrowUp');
+      await prompt.press('Escape');
+      assert.equal(await prompt.inputValue(), 'mou');
+      await page.getByRole('listbox').waitFor({ state: 'hidden' });
+      await prompt.fill('concrete <2k');
+      await button('Remove from search: Under ₹2,000').click();
+      assert.equal(await prompt.inputValue(), 'concrete');
+      await page.locator('.product-card').waitFor();
+      await prompt.fill('no matching product');
       await button('Show all finds').click();
       await page.locator('.product-card__save').click();
       await button('Undo').click();
@@ -304,6 +315,24 @@ test('responsive catalog and owner hub', async t => {
       await fits(page);
       await navigate('Products');
       await button('All 1').waitFor();
+      const review = page.getByRole('combobox', { name: 'Review', exact: true });
+      const ownerSearch = page.getByRole('searchbox', { name: 'Search products' });
+      await ownerSearch.fill('b0test0001 concrete');
+      await page.getByRole('checkbox', { name: /^Select Concrete/ }).check();
+      const bulk = page.getByRole('region', { name: 'Bulk actions' });
+      await bulk.waitFor();
+      await review.selectOption('price');
+      await bulk.waitFor({ state: 'hidden' });
+      await button('Live 1').click();
+      assert.equal(await review.inputValue(), 'price');
+      await button(/^Edit Concrete/).waitFor();
+      await review.selectOption('stale');
+      await page.getByText('Nothing matches these filters.').waitFor();
+      await fits(page);
+      await button('Clear filters').click();
+      await button(/^Edit Concrete/).waitFor();
+      assert.equal(await ownerSearch.inputValue(), '');
+      assert.equal(await review.inputValue(), '');
       await fits(page);
       await button('Add product').click();
       const sections = dialog.locator('details.editor-section');
@@ -329,6 +358,10 @@ test('responsive catalog and owner hub', async t => {
       await edit.click();
       const status = dialog.getByLabel('Status', { exact: true });
       await status.selectOption('draft');
+      if (width === 1440) {
+        // Simulate the daily listing refresh while the owner's editor is open.
+        await ctx.db.query('UPDATE products SET price_inr = 1799, price_checked_at = now() WHERE id = $1', [product.body.id]);
+      }
       await button('Save product').click();
       await dialog.waitFor({ state: 'hidden' });
       await button('Dismiss').click();
@@ -336,6 +369,15 @@ test('responsive catalog and owner hub', async t => {
       await button('Drafts 1').click();
       await edit.click();
       assert.equal(await status.inputValue(), 'draft');
+      if (width === 1440) {
+        const price = dialog.locator('#f-priceInr');
+        assert.equal(await price.inputValue(), '1799');
+        if (!await price.isVisible()) await dialog.getByText('Compare details', { exact: true }).click();
+        await price.fill('1e3');
+        await button('Save product').click();
+        await dialog.locator('#e-priceInr').waitFor();
+        await price.fill('₹1,999');
+      }
       await status.selectOption('published');
       await button('Save product').click();
       await dialog.waitFor({ state: 'hidden' });
@@ -345,6 +387,7 @@ test('responsive catalog and owner hub', async t => {
       if (width === 1440) {
         await button('Live 1').click();
         await edit.click();
+        assert.equal(await dialog.locator('#f-priceInr').inputValue(), '1999');
         await status.selectOption('draft');
         const other = await owner.patch('/api/admin/products/' + product.body.id, { featured: true });
         assert.equal(other.status, 200);

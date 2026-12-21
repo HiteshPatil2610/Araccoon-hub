@@ -37,12 +37,13 @@ export function SearchPrompt({ value, onChange, dictionary, examples, onSubmit }
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     // The list sits above the line with the best match nearest to it, so Up walks into the list.
     if (open && e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.min(a + 1, options.length - 1)); return; }
     if (open && e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.max(a - 1, -1)); return; }
     if (!open && options.length && focused && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); setDismissed(false); return; }
-    if (open && active >= 0 && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pick(options[active]!.text); return; }
-    if (open && e.key === 'Escape') { e.preventDefault(); setDismissed(true); return; }
+    if (open && active >= 0 && options[active] && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pick(options[active].text); return; }
+    if (open && e.key === 'Escape') { e.preventDefault(); setActive(-1); setDismissed(true); return; }
     if (e.key === 'Enter') { e.preventDefault(); onSubmit(); }
   };
 
@@ -71,7 +72,7 @@ export function SearchPrompt({ value, onChange, dictionary, examples, onSubmit }
         <Sparkles className="ask__spark" size={22} aria-hidden="true" />
         <div className="ask__field">
           <input ref={input} id="catalog-search" type="search" role="combobox" aria-label="Search finds in your own words"
-            aria-describedby={`${id}-hint`} aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-list`}
+            aria-describedby={`${id}-hint`} aria-autocomplete="list" aria-expanded={open} aria-controls={open ? `${id}-list` : undefined}
             aria-activedescendant={open && active >= 0 ? `${id}-opt-${active}` : undefined}
             autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" maxLength={100} value={value}
             onChange={e => { onChange(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); }}

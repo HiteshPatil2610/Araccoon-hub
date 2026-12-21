@@ -279,8 +279,8 @@ export function Storefront() {
               )}
               {(query.priceMax !== null || query.priceMin !== null) && products && (
                 <p className="basis-full text-muted-fg">
-                  Prices are grouped in bands from when we last checked; Amazon shows today’s price.
-                  {unpriced > 0 && ` ${unpriced} ${unpriced === 1 ? 'find has' : 'finds have'} no price yet and ${unpriced === 1 ? 'is' : 'are'} not shown.`}
+                  Only price bands fully within your budget are included. Check Amazon for today’s price.
+                  {visible.length > 0 && unpriced > 0 && ` ${unpriced} ${unpriced === 1 ? 'find has' : 'finds have'} no price yet and ${unpriced === 1 ? 'is' : 'are'} not shown.`}
                 </p>
               )}
             </div>

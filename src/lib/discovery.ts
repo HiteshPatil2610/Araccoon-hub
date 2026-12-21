@@ -27,7 +27,7 @@ export function indexCatalog(products: PublicProduct[]) {
   return products.map(product => {
     const groups = shelves(product);
     const { title, description, category, brand, productType } = product;
-    const keywords = [title, description, category, brand, productType, ...groups].join(' ').toLowerCase();
+    const keywords = [title, description, category, brand, productType, ...groups, ...product.specs.flatMap(s => [s.name, s.value])].join(' ').toLowerCase();
     return { product, groups, keywords };
   });
 }

@@ -44,7 +44,7 @@ export function bandWithin(band: PriceBand, min: number | null, max: number | nu
 export const PRICE_STALE_DAYS = 30;
 
 export function priceIsStale(checkedAt: string | null, now = Date.now()): boolean {
-  if (!checkedAt) return true;
+  if (!checkedAt || !Number.isFinite(Date.parse(checkedAt))) return true;
   return now - Date.parse(checkedAt) > PRICE_STALE_DAYS * 86_400_000;
 }
 
