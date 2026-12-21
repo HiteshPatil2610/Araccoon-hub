@@ -1,5 +1,7 @@
 # Progress tracker
 
+**21 Dec 2026 — Legacy mouse search.** Recognize mice from sensor, DPI and tracking or report-rate facts when the owner type is absent. Keep mouse pads and mats separate. All 269 tests, build and deployment checks passed. Deployed Worker e5b5bb5d-5724-4095-a883-d6a188863f47 from main d0f0aa4 plus this fix. Live Chrome at 1366 and 390 px returned only Logitech G304 Lightspeed for “mouse” and “mice”, and only the HyperX pad for “mouse pad”.
+
 **21 Dec 2026 — Free-tier monitoring and traffic.** Added Owner Hub usage meters and provider links, bounded catalog caching, short browser caching for public HTML, cross-origin and content-type defenses, uniform recovery-code generation and SHA-256 media signatures. Provider analytics connections are optional and require scoped secrets. No schema changes.
 
 **21 Dec 2026 — Sign-in status recovery.** The Worker retries the owner setup count and profile reads once with a fresh Hyperdrive client after a lost database connection. The rate limiter and session update run once. A second disconnect returns HTTP 503 with Retry-After. Typecheck, build and 261 tests passed with no skips, including simulated disconnect, persistent outage and SQL error cases. Production disconnects were not forced.

@@ -113,6 +113,20 @@ test('product types: synonyms, plurals and the longest phrase', () => {
   assert.deepEqual(titles('mouse pad'), ['Gaming Mouse Pad XL']);
 });
 
+test('legacy mice and mouse pads match their own types without owner metadata', () => {
+  const products = [
+    find('HyperX Pulsefire Mat Gaming Mouse Pad - Medium'),
+    find('Logitech G304 Lightspeed', { description: 'Sensor: HERO optical sensor\nSensitivity: 12,000 DPI\nTracking speed: 400 IPS' }),
+    find('Camera', { description: 'Optical sensor' }),
+    find('Typed pad', { productType: 'Mouse pad', description: 'Sensor: optical, 800 DPI, report rate: 1 ms' }),
+  ];
+  const local = buildVocab(products);
+  const ids = (q: string) => matchFinds(indexCatalog(products), parseQuery(q, local), local).rows.map(row => row.product.id);
+  assert.deepEqual(ids('mouse'), ['Logitech G304 Lightspeed']);
+  assert.deepEqual(ids('mice'), ids('mouse'));
+  assert.deepEqual(ids('mouse pad'), ['HyperX Pulsefire Mat Gaming Mouse Pad - Medium', 'Typed pad']);
+});
+
 test('a find without a product type can match on its title', () => {
   assert.ok(titles('mouse').includes('Generic Wired Optical Mouse'));
 });

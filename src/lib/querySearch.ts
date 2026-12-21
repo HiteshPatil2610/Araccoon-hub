@@ -365,7 +365,15 @@ function isType(product: PublicProduct, types: string[], vocab: SearchVocab) {
   }
   // A find without a product type can still match on its title ("… Wireless Mouse").
   const title = ` ${product.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
-  return types.some(t => (vocab.types.get(t)?.phrases ?? []).some(p => title.includes(` ${p.toLowerCase()} `)));
+  return types.some(t => {
+    if (t === 'mouse') {
+      if (/ mouse ?(?:pad|mat)s? /.test(title)) return false;
+      // Older imports may have only a model name and formatted sensor facts.
+      if (/\bsensor\b/i.test(product.description) && /\bDPI\b/i.test(product.description) &&
+          /\b(?:tracking speed|report rate)\b/i.test(product.description)) return true;
+    }
+    return (vocab.types.get(t)?.phrases ?? []).some(p => title.includes(` ${p.toLowerCase()} `));
+  });
 }
 
 export function isStrongBrand(product: PublicProduct, vocab: SearchVocab) {
