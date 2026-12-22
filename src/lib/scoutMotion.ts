@@ -1,4 +1,4 @@
-import { clamp, idleCycle, savedPosition, type Position } from './scout';
+import { actionDuration, actionProgress, clamp, idleCycle, savedPosition, type Outfit, type Position } from './scout';
 import { drawScout } from './scoutArt';
 
 const storageKey = 'araccoon_scout_position';
@@ -34,11 +34,13 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
   const events = new AbortController();
   const { signal } = events;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let outfit: Outfit = 'Original';
   let position = initialPosition();
   let drag: Drag | null = null;
   let route: ReturnType<typeof walkTo> | null = null;
   let leg = 0, lastVisit = performance.now(), landing = -Infinity, helloAt = -Infinity, until = -Infinity;
   let gazeX = 1, gazeY = 0, ignoreClick = false, paused = false;
+  let actionAt = -Infinity;
   let timer = 0, frame = 0;
 
   function place() {
@@ -88,14 +90,15 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
     const held = drag?.moved ? drag : null;
     hint.hidden = t - helloAt >= 2650 || still;
     pet.classList.toggle('is-held', !!held && !still);
-    drawScout(ctx, { t, seconds, gazeX, gazeY, route, stride, helloAt, landing, drag: held, still, until });
+    const action = still || drag ? 0 : actionProgress(t - actionAt, seconds);
+    drawScout(ctx, { t, action, seconds, gazeX, gazeY, route, stride, helloAt, landing, drag: held, still, until }, outfit);
     if (route) frame = requestAnimationFrame(render);
-    else if (!still) timer = window.setTimeout(render, held || !hint.hidden || t - landing < 300 ? 60 : 105);
+    else if (!still) timer = window.setTimeout(render, action || held || !hint.hidden || t - landing < 300 ? 60 : 105);
   }
 
   function wake() {
     lastVisit = performance.now();
-    helloAt = -Infinity;
+    actionAt = helloAt = -Infinity;
     render();
   }
   function save() {
@@ -186,7 +189,12 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
       render();
       place();
     },
-    update(frozen: boolean) { paused = frozen; wake(); place(); },
+    update(frozen: boolean, look: Outfit) { paused = frozen; outfit = look; wake(); place(); },
+    perform() {
+      if (motion.matches || paused || drag || performance.now() - actionAt < actionDuration) return;
+      lastVisit = actionAt = performance.now();
+      render();
+    },
     found() { until = performance.now() + 1400; render(); },
     dispose() { stop(); events.abort(); resize.disconnect(); isolation.disconnect(); },
   };

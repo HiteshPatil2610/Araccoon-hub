@@ -24,7 +24,7 @@ The repository is public. Reuse of newly covered owner-authored code and artwork
 
 ## Features in scope
 
-Scout is a draggable pixel raccoon on the public storefront. Its search panel uses the catalog sentence parser, filters, spelling corrections and suggestions for broadening a search. Visitors can pause Scout or continue using the regular catalog search.
+Raccoon is a draggable pixel raccoon on the public storefront. Its search panel uses the catalog sentence parser, filters, spelling corrections and suggestions for broadening a search. Visitors can choose a local nickname and one of six outfits with its own replayable action, pause movement or continue using the regular catalog search.
 
 | Area | Features |
 | --- | --- |
