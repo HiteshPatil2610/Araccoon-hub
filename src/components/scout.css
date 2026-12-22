@@ -26,7 +26,7 @@
   justify-content: center; min-height: 44px; min-width: 44px;
   border-radius: var(--radius-pill); font-size: 13px; font-weight: 700;
 }
-.scout-row strong { margin-right: auto; text-transform: uppercase; letter-spacing: .25em; font-size: 12px; }
+.scout-row strong { margin-right: auto; min-width: 0; font-size: 15px; line-height: 1.1; }
 .scout-reply { font-weight: 700; font-size: 18px; line-height: 1.25; margin: 6px 0 12px; }
 .scout-message { color: var(--muted-text); font-size: 13px; text-align: right; }
 .scout-options { flex-wrap: wrap; margin-bottom: 12px; }
@@ -39,3 +39,39 @@
 #scout-chat form button:disabled { opacity: .6; }
 @media (max-width: 650px) { .scout-pet { width: 92px; height: 92px; } }
 @media (prefers-reduced-motion: no-preference) { .scout-pet canvas { transition: transform .16s ease-out; } }
+
+.scout-row button { flex-shrink: 0; }
+.pet-wardrobe { max-width: 360px; margin: auto; }
+.pet-stage { display: grid; place-items: center; margin-bottom: 16px; }
+.pet-stage::before, .pet-stage canvas { grid-area: 1 / 1; }
+.pet-stage::before {
+  content: ''; width: min(184px, 23dvh); aspect-ratio: 1; border-radius: 50%;
+  background: var(--primary);
+}
+.pet-stage canvas[aria-hidden] { opacity: 1; position: relative; translate: -4% 0; width: min(192px, 24dvh); image-rendering: pixelated; }
+.pet-picker {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--foreground); color: var(--background); border-radius: var(--radius-pill);
+  padding: 4px; margin-bottom: 18px;
+}
+.pet-picker button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.pet-picker button:is(:hover, :focus-visible) { background: var(--primary); color: var(--on-primary); }
+.pet-picker button:active { transform: scale(.94); }
+.pet-picker small { margin-left: 8px; font-weight: 400; }
+.pet-wardrobe label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.pet-wardrobe input {
+  background: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-pill);
+  padding: 12px 18px; width: 100%; font-size: 18px; font-weight: 700;
+}
+#pet-help { font-size: 13px; margin: 6px 0 18px; color: var(--muted-text); }
+@media (prefers-reduced-motion: no-preference) {
+  .pet-stage[data-frozen="false"] canvas { animation: pet-change .22s ease-out; }
+  @keyframes pet-change { from { transform: translateY(5px) scale(.94); } 65% { transform: scale(1.04); } }
+}
+
+.pet-replay {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+  margin: -12px auto 4px; padding: 0 16px; font-size: 14px; font-weight: 700; border-radius: var(--radius-pill);
+}
+.pet-replay:hover { background: var(--muted); }
+.pet-replay:active { color: var(--primary); }

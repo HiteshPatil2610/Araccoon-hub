@@ -71,12 +71,12 @@ export const SITE_TEXT_FIELDS = {
     default: 'Odd little upgrades.',
   },
   scoutHello: {
-    group: 'Home page', label: 'Scout greeting', help: 'Speech bubble when Scout waves during the entrance.',
+    group: 'Home page', label: 'Pet greeting', help: 'Speech bubble when the pet waves. Use {name} for its nickname.',
     max: 24, multiline: false, default: 'Hello!',
   },
   scoutPrompt: {
-    group: 'Home page', label: 'Scout search prompt', help: 'Opening question in the raccoon search panel.',
-    max: 100, multiline: false, default: 'I’m Scout! What can I find for you?',
+    group: 'Home page', label: 'Pet search prompt', help: 'Opening question in the search panel. Use {name} for the pet’s nickname.',
+    max: 100, multiline: false, default: 'I’m {name}! What can I find for you?',
   },
   heroBlurb: {
     group: 'Home page',

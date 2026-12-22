@@ -1,5 +1,11 @@
 # Progress tracker
 
+**22 Dec 2026 — Pet release checks (PR #55).** CI flagged parse5 7.3.0 via Cheerio. Overrode it to 8.1.1, with zero findings in the runtime audit. The importer uses cheerio/slim. Recheck this override when Cheerio updates its parser dependencies.
+
+**22 Dec 2026 — Outfit actions (local).** Added one action per outfit with wardrobe preview, manual replay and an idle performance before walking. Chrome at 1280 px verified motion in all six previews, chat replay, pause, idle bubble and catalog search. At 375 px reduced motion kept the previews still. Typecheck, 276 tests and production build passed. Local only.
+
+**22 Dec 2026 — Raccoon wardrobe (local).** Matched the six launch film outfits and defined a browser-only nickname and outfit preference. Added the Make it yours dialog, custom greeting and animated wardrobe. All 275 tests and typecheck passed. Phone and desktop checks caught a global canvas opacity rule, now overridden in the picker. Applied migrations 10–12 to local Postgres. Chrome at 375 and 1280 px verified all six outfits, save, reload, cancel, nickname greetings and two desk search matches. Inspected 42 pose samples. Final typecheck, 275 tests and production build passed. Physical device and live deployment checks remain open.
+
 **21 Dec 2026 — Scout deployed from codex/scout-production on main a4cfe2d.** Production Worker c9004670-f472-488c-a53d-290557e761d9 serves 100% of traffic, replacing 3bbd0377-b5d9-4680-81a7-4c2878190a8f. Scout shares the production sentence parser, filters, spelling corrections and search alternatives. Typecheck, 273 tests including integration, build and dry run passed. Verified the live greeting, seven public finds, Logitech G304 alone for mouse and mice, HyperX alone for mouse pad, and Show finds at 390 px in Chrome.
 
 **21 Dec 2026 — Legacy mouse search.** Recognize mice from sensor, DPI and tracking or report-rate facts when the owner type is absent. Keep mouse pads and mats separate. All 269 tests, build and deployment checks passed. Deployed Worker e5b5bb5d-5724-4095-a883-d6a188863f47 from main d0f0aa4 plus this fix. Live Chrome at 1366 and 390 px returned only Logitech G304 Lightspeed for “mouse” and “mice”, and only the HyperX pad for “mouse pad”.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { idleCycle, savedPosition, scoutRequest } from '../../src/lib/scout';
+import { actionProgress, actionDuration, petActions, defaultPet, outfits, petName, petText, savedPet, idleCycle, savedPosition, scoutRequest } from '../../src/lib/scout';
 
 test('Scout keeps product phrases intact and handles standalone commands', () => {
   assert.deepEqual(scoutRequest('Can you find me a mouse pad?'), { kind: 'search', query: 'mouse pad' });
@@ -22,4 +22,31 @@ test('stored positions stay inside the viewport and tolerate invalid storage', (
   assert.deepEqual(savedPosition('[0.25,0.36]'), [.25, .36]);
   assert.deepEqual(savedPosition('[-1,2]'), [0, 1]);
   for (const raw of ['broken', 'null', '[1,"2"]']) assert.deepEqual(savedPosition(raw), savedPosition(null));
+});
+
+test('pet preferences validate both fields independently', () => {
+  for (const raw of [null, 'broken', 'null', '{}', '{"name":9,"outfit":"bad"}']) assert.deepEqual(savedPet(raw), defaultPet);
+  for (const outfit of outfits) {
+    assert.deepEqual(savedPet(JSON.stringify({ name: '  Mochi  ', outfit })), { name: 'Mochi', outfit });
+  }
+  assert.equal(petName('   '), '');
+  assert.equal(petName('a'.repeat(19)), '');
+  assert.equal(petName('小  熊'), '小 熊');
+  assert.deepEqual(savedPet('{"name":"Mochi","outfit":"other"}'), { name: 'Mochi', outfit: 'Original' });
+});
+
+test('pet greetings support nicknames without changing product searches', () => {
+  assert.equal(petText('Hi {name}!', '$&'), 'Hi $&!');
+  assert.equal(petText('I’m Scout!', 'Mochi'), 'I’m Mochi!');
+  assert.equal(scoutRequest('Hi Raccoon!').kind, 'hello');
+  assert.equal(scoutRequest('Hey MOCHI!', 'Mochi').kind, 'hello');
+  assert.deepEqual(scoutRequest('Find me headphones', 'Headphones'), { kind: 'search', query: 'headphones' });
+});
+
+test('each outfit has a distinct action between the entrance and the first walk', () => {
+  assert.equal(new Set(outfits.map(outfit => petActions[outfit])).size, outfits.length);
+  assert.equal(actionProgress(actionDuration / 2), .5);
+  assert.equal(actionProgress(actionDuration), 0);
+  for (const seconds of [0, 3, 5, 9, 16, 23, 34]) assert.equal(actionProgress(Infinity, seconds), 0);
+  assert.equal(actionProgress(Infinity, 6 + actionDuration / 2000), .5);
 });

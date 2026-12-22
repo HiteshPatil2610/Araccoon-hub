@@ -87,7 +87,7 @@ The owner groups finds to compare by putting them in a collection (e.g. "Mice");
 
 ## Visitor extras
 
-- Scout (`src/components/Scout.tsx`) shares the storefront's search, filters, results and hero clock. The command parser runs in the browser. The existing query parameter stores the search term. Only position and pause preferences are saved for Scout in local storage. Canvas drawing and pointer handling live in `src/lib/scoutArt.ts` and `src/lib/scoutMotion.ts`.
+- Scout (`src/components/Scout.tsx`) shares the storefront's search, filters, results and hero clock. The command parser runs in the browser. The existing query parameter stores the search term. Position, pause, nickname and outfit stay in local storage. The pet profile is validated on read and is never added to searches or analytics. Canvas drawing and pointer handling live in `src/lib/scoutArt.ts` and `src/lib/scoutMotion.ts`.
 
 - **Surprise me** (`pickSurprise` in `src/lib/catalog.ts`): a random find from the filtered list (or the whole catalog when the filters match nothing), never the open one and none twice until all were shown; it opens the find's `/find/` address with `surprise` in the navigation state.
 - **More like this in Quick View** (`relatedFinds` in `src/lib/catalog.ts`, wired in `ProductOverlays` through `browse`, `pool` and `onShow`): a row of other finds from the page's finds (the whole catalog on the storefront). On the storefront opening one replaces the `/find/` address and keeps the `inApp` navigation state, so closing still returns in one step. Previous/next stepping was removed on 9 December 2026; `neighbours` is still in `catalog.ts` with its unit tests, but nothing in the app uses it.

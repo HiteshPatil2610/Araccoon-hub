@@ -1,6 +1,10 @@
+import type { Outfit } from './scout';
+import { drawAction, fabrics, wear } from './scoutOutfits';
+
 const colors = { k: '#0a0a0a', d: '#19191b', g: '#303034', a: '#515056', m: '#898589', f: '#bcb7b2', c: '#e9e4de', w: '#fff', r: '#c8202f', h: '#e8394a', s: '#780f1c' };
 
 interface ScoutFrame {
+  action?: number;
   t: number;
   seconds: number;
   gazeX: number;
@@ -15,23 +19,28 @@ interface ScoutFrame {
 }
 
 // All artwork uses a 64 × 64 pixel grid. Keep coordinates integral at every scale.
-export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
+export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outfit: Outfit = 'Original') {
   const { t, seconds, gazeX, gazeY, route, stride, helloAt, landing, drag, still, until } = frame;
+  const fabric = outfit === 'Original' ? null : fabrics[outfit];
   const held = drag !== null, waving = t - helloAt < 2650;
   const lag = held && !still ? Math.round(drag.pull * Math.exp(-(t - drag.time) / 170)) : 0;
   const squash = still ? 0 : Math.round(3 * Math.max(0, 1 - (t - landing) / 250));
   const walking = !!route;
   const ramp = (a: number, b: number) => Math.min(1, Math.max(0, (seconds - a) / (b - a)));
   const sit = still ? +(seconds >= 23) : ramp(23, 23.55), nap = still ? +(seconds >= 34) : ramp(34, 34.9);
-  const curious = seconds >= 6, asleep = nap > 0.5;
+  const action = still || held || waving || walking ? 0 : frame.action ?? 0;
+  const curious = !action && seconds >= 6;
+  const asleep = nap > 0.5 || (outfit === 'Sleepy' && action > 0 && action < .8);
   const phase = Math.floor(seconds / 1.45) % 6;
   let [look, lookY]: readonly [number, number] = curious ? ([[1, -1], [0, -1], [-1, 0], [-1, 1], [0, 0], [1, 0]] as const)[phase]! : [gazeX, gazeY];
   const up = held ? 2 : still ? 0 : Math.floor(t / (asleep ? 1250 : 730)) % 2;
-  if (waving) {
+  if (waving || action) {
     look = 0;
     lookY = 0;
   }
-  const offset = squash + Math.round(sit * 6 + nap * 8) - up;
+  const nod = outfit === 'Gamer' ? Math.round(3 * Math.sin(action * Math.PI * 4) ** 2)
+    : outfit === 'Streetwear' ? Math.round(3 * Math.sin(action * Math.PI) ** 2) : 0;
+  const offset = nod + squash + Math.round(sit * 6 + nap * 8) - up;
   const turn = curious && !asleep ? look : 0;
   ctx.clearRect(0, 0, 64, 64);
   ctx.save();
@@ -45,6 +54,9 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
   }
   // Fill scanlines directly so diagonal edges never antialias.
   function poly(c: keyof typeof colors, ...v: number[]) {
+    polygon(colors[c], ...v);
+  }
+  function polygon(color: string, ...v: number[]) {
     for (let y = 0; y < 64; y++) {
       let xs = [];
       for (let i = 0, j = v.length - 2; i < v.length; j = i, i += 2) {
@@ -52,7 +64,8 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
         if ((a > y + 0.5) !== (b > y + 0.5)) xs.push(Math.round(v[i]! + (v[j]! - v[i]!) * (y + 0.5 - a) / (b - a)));
       }
       xs.sort((a, b) => a - b);
-      for (let i = 0; i < xs.length; i += 2) rect(xs[i]!, y, xs[i + 1]! - xs[i]!, 1, c);
+      ctx.fillStyle = color;
+      for (let i = 0; i < xs.length; i += 2) ctx.fillRect(xs[i]!, y, xs[i + 1]! - xs[i]!, 1);
     }
   }
   if (route) {
@@ -71,7 +84,7 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
     }, arm = function(dir: number) {
       const x = 34 + Math.round(dir * 9 * Math.cos(phase2 * Math.PI * 2)), y = 50 + Math.round(3 * Math.abs(Math.sin(phase2 * Math.PI * 2)));
       poly('k', 29, 39, 38, 39, x + 5, y - 2, x + 3, y + 2, x - 3, y + 2, x - 5, y - 2);
-      poly('g', 31, 40, 36, 40, x + 3, y - 3, x - 3, y - 3);
+      polygon(fabric?.[0] ?? colors.g, 31, 40, 36, 40, x + 3, y - 3, x - 3, y - 3);
       rect(x - 3, y - 4, 6, 2, 'r');
       rect(x - 2, y - 1, 4, 2, 'a');
     };
@@ -93,8 +106,8 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
     ctx.restore();
     arm(1);
     poly('k', 24, 35, 42, 35, 46, 49, 44, 55, 24, 55, 22, 51);
-    poly('d', 26, 36, 40, 36, 44, 49, 42, 53, 25, 53);
-    poly('g', 25, 37, 32, 40, 26, 50, 24, 50);
+    polygon(fabric?.[0] ?? colors.d, 26, 36, 40, 36, 44, 49, 42, 53, 25, 53);
+    polygon(fabric?.[1] ?? colors.g, 25, 37, 32, 40, 26, 50, 24, 50);
     rect(41, 41, 2, 9, 'r');
     rect(41, 49, 2, 1, 'm');
     arm(-1);
@@ -128,6 +141,7 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
     rect(31, 38, 6, 5, 'k');
     rect(32, 39, 4, 3, 'a');
     rect(33, 40, 3, 2, 'g');
+    if (outfit !== 'Original') wear(ctx, outfit, 'profile', t, polygon);
     ctx.restore();
     return;
   }
@@ -186,6 +200,14 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
     rect(26, 53, 10, 1, 'k');
     ctx.restore();
   });
+  if (outfit !== 'Original') {
+    if (waving) {
+      ctx.beginPath();
+      ctx.rect(0, 0, 46, 64);
+      ctx.clip();
+    }
+    wear(ctx, outfit, 'coat', t, polygon);
+  }
   ctx.restore();
   if (sit > 0.2) {
     ctx.save();
@@ -224,7 +246,7 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
       rect(x + 5, y + 7, 1, 1, 'w');
       continue;
     }
-    if (blink) {
+    if (blink || (outfit === 'Streetwear' && x === 29 && action > .38 && action < .65)) {
       rect(x, y + 7, 6, 1, 'w');
       continue;
     }
@@ -255,6 +277,7 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
   });
   rect(31, 41, 10, 2, 'k');
   rect(32, 41, 8, 1, 'r');
+  if (outfit !== 'Original') wear(ctx, outfit, 'head', still ? 0 : t * .012, polygon, action);
   if (t < until && !still) {
     rect(58, 11, 1, 7, 'r');
     rect(56, 14, 5, 1, 'r');
@@ -267,7 +290,7 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
     const ex = 49 + Math.round(5 * raised), ey = 49 - Math.round(7 * raised);
     const px = ex + Math.round(raised * (2 + 3 * angle)), py = ey + Math.round(3 - 13 * raised + Math.abs(angle));
     poly('k', 44, 40, 49, 39, ex + 4, ey - 2, ex + 3, ey + 5, ex - 3, ey + 6, 43, 46);
-    poly('g', 46, 41, 49, 41, ex + 2, ey, ex, ey + 4, 45, 45);
+    polygon(fabric?.[0] ?? colors.g, 46, 41, 49, 41, ex + 2, ey, ex, ey + 4, 45, 45);
     poly('k', ex - 4, ey + 3, px - 4, py, px + 4, py, ex + 4, ey + 3);
     poly('a', ex - 3, ey + 2, px - 3, py, px + 2, py, ex + 2, ey + 2);
     const cx = Math.round(px * 0.55 + ex * 0.45), cy = Math.round(py * 0.55 + ey * 0.45);
@@ -281,6 +304,7 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame) {
     for (let j = -2; j <= 2; j += 2) rect(j, -3, 1, 2, 'k');
     ctx.restore();
   }
+  if (action) drawAction(ctx, outfit, action);
   if (nap > 0) {
     ctx.save();
     ctx.translate(Math.round(-45 * (1 - nap)), 0);
