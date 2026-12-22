@@ -69,6 +69,7 @@
     "workerd@1.20261208.1": true
   },
   "overrides": {
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "parse5": "8.1.1"
   }
 }

@@ -1,5 +1,7 @@
 # Progress tracker
 
+**22 Dec 2026 — Pet release checks (PR #55).** CI flagged parse5 7.3.0 via Cheerio. Overrode it to 8.1.1, with zero findings in the runtime audit. The importer uses cheerio/slim. Recheck this override when Cheerio updates its parser dependencies.
+
 **22 Dec 2026 — Outfit actions (local).** Added one action per outfit with wardrobe preview, manual replay and an idle performance before walking. Chrome at 1280 px verified motion in all six previews, chat replay, pause, idle bubble and catalog search. At 375 px reduced motion kept the previews still. Typecheck, 276 tests and production build passed. Local only.
 
 **22 Dec 2026 — Raccoon wardrobe (local).** Matched the six launch film outfits and defined a browser-only nickname and outfit preference. Added the Make it yours dialog, custom greeting and animated wardrobe. All 275 tests and typecheck passed. Phone and desktop checks caught a global canvas opacity rule, now overridden in the picker. Applied migrations 10–12 to local Postgres. Chrome at 375 and 1280 px verified all six outfits, save, reload, cancel, nickname greetings and two desk search matches. Inspected 42 pose samples. Final typecheck, 275 tests and production build passed. Physical device and live deployment checks remain open.
