@@ -24,6 +24,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["scripts/ui-fixture-preview.mjs"],
       "port": 5174
+    },
+    {
+      "name": "storefront-previews",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["design/storefront-study/previews/serve.mjs"],
+      "port": 8770
     }
   ]
 }

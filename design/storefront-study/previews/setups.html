@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Themed setups · Raccoon Hub preview</title>
+<link rel="icon" href="../../../public/brand/icon.svg"><link rel="stylesheet" href="preview.css">
+<style>
+.intro { padding-block: var(--s7) var(--s6); } .intro h1 { font-size: clamp(56px, 8vw, 140px); } .intro .sub { font-size: 1.1rem; }
+.rooms { display: grid; grid-template-columns: repeat(6, 1fr); gap: clamp(32px, 4vw, 72px) clamp(16px, 2vw, 36px); }
+.cmp { position: relative; overflow-x: auto; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); } .cmp table { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; table-layout: fixed; } .cmp th, .cmp td { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 15px; } .cmp thead th { font: 400 26px/1 var(--display); text-transform: uppercase; vertical-align: bottom; } .cmp tbody th { font-weight: 500; color: var(--muted-fg); } .cmp td a { font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; } .cmp td a:hover { text-decoration-color: currentColor; } .cmp .no { color: var(--muted-fg); } .rooms > * { grid-column: span 2; } .rooms.few > *, .rooms > :nth-child(-n+2) { grid-column: span 3; } .rooms > :nth-last-child(-n+4):nth-child(n+6) { grid-column: span 3; }
+.intro { padding-bottom: var(--s5); } @media (max-width: 700px) { .rooms { grid-template-columns: minmax(0, 1fr); } .rooms > * { grid-column: auto !important; } }
+</style></head><body>
+<main id="main"><div class="wrap"><div class="intro"><h1>Themed setups<span class="dot">.</span></h1><p class="sub">Four desks and five corners of a home, each built around one mood. Open one to see where everything goes and swap what you like.</p><div class="tabs" role="group" aria-label="Room" id="by" style="margin-top:24px"></div></div><div id="n1"></div><div class="rooms" id="rooms"></div></div>
+<section class="wrap" id="table"><div class="head"><div><h2>What goes in each<span class="dot">.</span></h2><p class="sub" id="what"></p></div></div><div id="n2"></div><div class="cmp" tabindex="0" role="region" aria-label="What goes in each setup"><table id="cmp"></table></div></section></main>
+<script src="art.js"></script><script src="data.js"></script><script src="preview.js"></script>
+<script>
+chrome('setups');
+$('#n1').innerHTML = note('IKEA, Razer, Starforge and Fictioo', 'IKEA filters its room photos with one row of room names. The other three sell by theme. Razer and Starforge show themed collections as large pictures; Fictioo shows whole desks. Here each theme is a drawn room, and its lights come up when you point at it.');
+$('#n2').innerHTML = note('Starforge', 'Its series sit side by side with matching rows. The same idea compares rooms here.');
+let place = PLACES[query.get('room')] ? query.get('room') : '';
+$('#by').innerHTML = [['', { name: 'All' }], ...Object.entries(PLACES)].map(([k, r]) => '<button class="chip" type="button" data-room="' + k + '">' + r.name + '<small>' + (k ? setupsIn(k) : SETUPS).length + '</small></button>').join('');
+const table = list => { const names = [...new Set(list.flatMap(s => s.slots.map(x => x.n)))]; return '<thead><tr><td></td>' + list.map(s => '<th scope="col">' + s.title + '</th>').join('') + '</tr></thead><tbody>' + names.map(n => '<tr><th scope="row">' + n + '</th>' + list.map(s => { const x = s.slots.find(x => x.n === n), f = x && pickIn(s, x); return f ? '<td><a href="' + findUrl(f) + '">' + f.title + '</a></td>' : '<td class="no"><span aria-hidden="true">–</span><span class="sr">Not used</span></td>'; }).join('') + '</tr>').join('') + '</tbody>'; };
+function draw(d) {
+  const list = place ? setupsIn(place) : SETUPS, few = list.length < 5, html = list.map(s => poster(s)).join(''), side = setupsIn(place || 'desk');
+  $('#rooms').classList.toggle('few', few); d ? swap($('#rooms'), html, d) : $('#rooms').innerHTML = html; $$('#by button').forEach(b => b.setAttribute('aria-pressed', b.dataset.room === place));
+  $('#table').hidden = side.length < 2; $('#what').textContent = 'The ' + side.length + (side.length === 2 ? ' living rooms' : ' desks') + ', side by side.'; $('#cmp').innerHTML = table(side);
+}
+$('#by').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.room === place) return; const o = ['', ...Object.keys(PLACES)], d = o.indexOf(b.dataset.room) > o.indexOf(place) ? 1 : -1; place = b.dataset.room; draw(d); $('#live').textContent = count(place ? setupsIn(place).length : SETUPS.length, 'setup'); try { history.replaceState(null, '', 'setups.html' + (place ? '?room=' + place : '')); } catch { /* opened as a file */ } };
+draw();
+</script></body></html>

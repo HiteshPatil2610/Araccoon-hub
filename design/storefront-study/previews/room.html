@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Rooms · Raccoon Hub preview</title>
+<link rel="icon" href="../../../public/brand/icon.svg"><link rel="stylesheet" href="preview.css">
+<style>
+.places { display: flex; gap: clamp(18px, 2.4vw, 44px); overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--line); } .places .th { width: 60px; height: 44px; border-radius: var(--r-s); overflow: hidden; flex: none; } .places button { flex: none; display: flex; align-items: center; gap: 12px; min-height: 72px; font-weight: 600; font-size: 15px; color: var(--muted-fg); box-shadow: inset 0 0 0 var(--red); transition: color var(--fast), box-shadow var(--fast); } .places button:focus-visible { outline-offset: -3px; } .places [aria-selected=true] { color: var(--fg); box-shadow: inset 0 -3px var(--red); } @media (hover: hover) { .places button:hover { color: var(--fg); } }
+.title { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); padding-block: var(--s5) var(--s4); flex-wrap: wrap; } .title h1 { font-size: clamp(50px, 6.2vw, 108px); } .title .sub { margin-top: 4px; font-size: 1.05rem; } .moods { display: flex; gap: 8px; flex-wrap: wrap; }
+.look { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 460px); gap: clamp(20px, 3vw, 56px); align-items: start; } .scene { overflow-x: auto; scrollbar-width: none; border-radius: var(--r-l); } .scene .pic-room { border-radius: var(--r-l); } .in h2 { font-size: clamp(32px, 2.8vw, 50px); } .in > p { color: var(--muted-fg); margin: 4px 0 12px; }
+.it2 { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; gap: 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .it2 .th { height: 52px; background: var(--photo); border-radius: var(--r-s); padding: 5px; color: var(--black); display: grid; place-items: center; transition: box-shadow var(--fast); } .it2 .th > * { width: 100%; height: 42px; object-fit: contain; mix-blend-mode: multiply; } .it2 strong { display: block; font-weight: 600; line-height: 1.2; font-size: 15px; } .it2 a::after { content: ''; position: absolute; inset: 0; } .it2 .save { position: relative; top: auto; right: auto; } .it2.hot .th { box-shadow: inset 0 0 0 2px var(--red); } .in .btn { margin-top: 14px; width: 100%; }
+.bar3 { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); margin-bottom: var(--s5); flex-wrap: wrap; } .bar3 .tabs { margin: 0; padding: 0; flex-wrap: wrap; } .bar3 .seg { width: 260px; }
+#out .grid { animation: none; }
+@media (max-width: 1080px) { .look { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .scene { margin-inline: calc(var(--gutter) * -1); border-radius: 0; } .scene .pic-room { width: 560px; border-radius: 0; } .bar3 .tabs { flex-wrap: nowrap; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); max-width: 100vw; } .bar3 .seg { width: 100%; } }
+</style></head><body>
+<main id="main"><div class="wrap"><div class="places" role="tablist" aria-label="Rooms" id="places"></div><div id="n1" style="margin-top:16px"></div>
+<div id="room" role="tabpanel" aria-label="Room"></div></div>
+<section class="wrap"><div class="head"><div><h2 id="all"></h2></div><a class="link" id="more"></a></div><div id="n2"></div><div class="bar3"><div class="tabs" role="group" aria-label="Shelf" id="kinds"></div><div class="seg two" role="group" aria-label="How to show the finds" id="how" style="--at:0"><button type="button" data-how="" aria-pressed="true">Photos</button><button type="button" data-how="in" aria-pressed="false">In the room</button></div></div><div id="out"></div></section></main>
+<script src="art.js"></script><script src="data.js"></script><script src="preview.js"></script>
+<script>
+chrome('room');
+$('#n1').innerHTML = note('IKEA and Govee', 'IKEA lets you shop by product or by room, with points on its room photos. Govee asks “which moment” and changes the scene and the products together. Here a room, its moods and its finds sit on one page. Point at the picture and the matching line lights up, and the other way round.');
+$('#n2').innerHTML = note('Freedom Tree and IKEA', 'Freedom Tree shows most products in a styled room. IKEA swaps to a room photo on hover, one card at a time. A switch does it for every card at once (the rooms are drawn, because the pieces can be swapped), so nothing changes under your pointer.');
+const KEYS2 = Object.keys(PLACES); let place = PLACES[query.get('id')] ? query.get('id') : 'living', S = setupsIn(place)[0], shelf = '', how = '';
+$('#places').innerHTML = KEYS2.map(k => '<button type="button" role="tab" aria-controls="room" aria-selected="' + (k === place) + '"><span class="th">' + placePic(k) + '</span>' + PLACES[k].name + '</button>').join('');
+
+const look = () => { const r = PLACES[place], mates = setupsIn(place); return '<div class="title"><div><h1>' + r.name + '<span class="dot">.</span></h1><p class="sub">' + r.line + '</p></div>' + (mates.length > 1 ? '<div class="moods" role="group" aria-label="Themes for this room">' + mates.map(s => '<button class="chip" type="button" data-theme="' + s.id + '" aria-pressed="' + (s === S) + '">' + s.title + '</button>').join('') + '</div>' : '') + '</div>'
+  + '<div class="look"><div class="scene"><div class="pic-room lit">' + ART.room(S, x => pickIn(S, x)) + pins(S) + '</div></div><div class="in"><h2>' + S.title + '</h2><p>' + S.line + '</p>' + S.slots.map(x => { const f = pickIn(S, x); return '<div class="it2" data-row="' + f.id + '"><span class="th">' + picture(f, 'th') + '</span><div><strong><a href="' + findUrl(f) + '">' + f.title + '</a></strong><span class="eyebrow">' + x.n + (f.live ? '' : ' · Sample') + '</span></div>' + saveBtn(f) + '</div>'; }).join('') + '<a class="btn btn-inv" href="setup.html?id=' + S.id + '">Change this setup</a></div></div>'; };
+
+// A find is shown in the room when one of this room's setups has a place for it; otherwise it stays on white.
+const inRoom = f => { const s = setupsIn(place).find(s => s.slots.some(x => x.picks.includes(f.id))), slot = s?.slots.find(x => x.picks.includes(f.id)); return s && ART.close(s, slot, x => x === slot ? f : byId(x.picks[x.on])); };
+const tile = f => { const r = how && inRoom(f), c = card(f); return r ? c.replace(/<div class="shot">(<img[^>]*>|<svg[\s\S]*?<\/svg>)/, () => '<div class="shot">' + r) : c; };
+const grid = () => { const list = inPlace(place).filter(f => !shelf || deptOf(f) === shelf); return '<div class="grid">' + list.map(tile).join('') + '</div>'; };
+const kinds = () => { const all = inPlace(place); $('#all').innerHTML = 'Everything for ' + PLACES[place].of + '<span class="dot">.</span>'; $('#more').href = 'browse.html?room=' + place; $('#more').innerHTML = 'Filter in Browse ' + ic('arrow');
+  $('#kinds').innerHTML = [['', { name: 'All' }], ...Object.entries(DEPTS)].map(([k, d]) => [k, d.name, k ? all.filter(f => deptOf(f) === k).length : all.length]).filter(x => x[2]).map(([k, n, c]) => '<button class="chip" type="button" data-shelf="' + k + '" aria-pressed="' + (k === shelf) + '">' + n + '<small>' + c + '</small></button>').join(''); };
+const url = () => { try { history.replaceState(null, '', 'room.html?id=' + place); } catch { /* opened as a file */ } };
+$('#room').innerHTML = look(); kinds(); $('#out').innerHTML = grid();
+
+tabs($('#places'), (i, d) => { place = KEYS2[i]; S = setupsIn(place)[0]; shelf = ''; swap($('#room'), look(), d); kinds(); swap($('#out'), grid(), d); url(); $('#live').textContent = PLACES[place].name + ', ' + count(inPlace(place).length); });
+$('#main').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.theme && b.dataset.theme !== S.id) { const m = setupsIn(place), n = setupById(b.dataset.theme), d = m.indexOf(n) > m.indexOf(S) ? 1 : -1; S = n; const old = $('.look'); $('#room').innerHTML = look(); if (old && !still()) { const l = $('.look'); l.style.setProperty('--dx', 18 * d + 'px'); l.classList.add('swap'); } $('[data-theme="' + S.id + '"]').focus({ preventScroll: true }); $('#live').textContent = S.title; }
+  else if ('shelf' in b.dataset) { shelf = b.dataset.shelf; $$('[data-shelf]').forEach(x => x.setAttribute('aria-pressed', x.dataset.shelf === shelf)); swap($('#out'), grid(), 1); $('#live').textContent = count($$('#out .card').length); }
+  else if ('how' in b.dataset && b.dataset.how !== how) { how = b.dataset.how; $$('[data-how]').forEach(x => x.setAttribute('aria-pressed', x.dataset.how === how)); $('#how').style.setProperty('--at', how ? 1 : 0); $('#out').classList.remove('swap'); $('#out').innerHTML = grid(); if (!still()) $$('#out .shot > :first-child').forEach(x => x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })); } });
+
+// The picture and the list point at each other.
+const pair = (id, on) => { $$('[data-pin="' + id + '"]').forEach(p => p.classList.toggle('hot', on)); $$('[data-row="' + id + '"]').forEach(r => r.classList.toggle('hot', on)); };
+if (matchMedia('(hover: hover)').matches) for (const [t, on] of [['mouseover', true], ['mouseout', false]]) $('#room').addEventListener(t, e => { const x = e.target.closest('[data-pin],[data-row]'); if (x && !x.contains(e.relatedTarget)) pair(x.dataset.pin ?? x.dataset.row, on); });
+</script></body></html>
