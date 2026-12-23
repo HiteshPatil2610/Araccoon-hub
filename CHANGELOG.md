@@ -10,6 +10,10 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 
 ### Added
 
+- Shelves and rooms: every find sits on one of eight shelves, read from its product type (or its title when that is empty), and shows in the rooms it suits. `/browse` filters by room, kind, level and what a find is good for, and `/rooms` shows each room as a picture with points on its finds.
+- Themed setups (`/setups`): nine drawn rooms filled with real finds. Visitors add them in three steps, swap items, dim the lights and save the whole room to a list. A room appears once three of its places have a find.
+- Help me choose (`/finder`): up to four questions, a box that empties as you answer, and Back to undo one.
+- A menu with every shelf and room, and product type hints in the product editor.
 - Sentence search: visitors type what they want ("mouse under 2k but good brand") and the catalog shows only matching finds. It understands product types, price limits, named brands, "good brand" (strong brands per product type) and cheap/premium wording. Understood parts appear as removable chips; when nothing matches, it offers to drop one part. Runs entirely in the browser.
 - Search prompt: the search box is a prompt-style panel with an example-typing placeholder, a crimson focus ring, a send button and "Try" examples built from the catalog. While visitors type, completions and spelling fixes appear above the line (arrow keys, Enter, Tab, Escape or the pointer), and a misspelt type or brand is read as the real one ("mosue" → Mouse).
 - Owner-only Amazon price on products (migration 12): read from Amazon.in at import, refreshed by the daily listing check, and used to suggest the tier from per-type price limits. Visitors receive only a price band, for search.
@@ -27,6 +31,7 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 
 ### Changed
 
+- Finds open on their own page instead of Quick View, with four facts first, all details, level comparison, size beside a sheet of A4, and the rooms they fit. Old home page links with a search or filter lead to Browse.
 - Added a pause and resume control for the wordmark, refined interrupted grid transitions and animated the native Quick View disclosure where supported.
 - Smoother product filtering, Quick View, saves and Stash navigation, with reduced-motion support. The hero wave resumes after a swipe.
 

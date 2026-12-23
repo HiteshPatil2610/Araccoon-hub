@@ -30,6 +30,12 @@ export const SPEC_TEMPLATES: Record<string, readonly string[]> = {
   Charger: ['Max output', 'Ports', 'Fast charging', 'Cable included'],
   Speaker: ['Connection', 'Output power', 'Battery life', 'Water resistance', 'Weight'],
   'Desk lamp': ['Brightness', 'Colour temperature', 'Dimming', 'Power source', 'Mount'],
+  Lamp: ['Height', 'Power', 'Light', 'Dimming', 'Bulb', 'Weight'],
+  Rug: ['Size', 'Material', 'Care'],
+  Cushion: ['Size', 'Material', 'Care'],
+  Vase: ['Size', 'Material'],
+  Mirror: ['Size', 'Frame', 'Fixing'],
+  Basket: ['Size', 'Material', 'Handles'],
   Webcam: ['Resolution', 'Frame rate', 'Field of view', 'Microphone', 'Connection'],
 };
 

@@ -18,7 +18,9 @@ import { Swap, TabList } from './Tabs';
 export function RoomStage({ products, ready }: { products: readonly PublicProduct[]; ready: readonly Setup[] }) {
   const rooms = useMemo(() => readyRooms(ready), [ready]);
   const byRoom = rooms.length > 1;
-  const tabs = byRoom ? rooms.map(room => ready.find(s => s.room === room)!.id) : ready.map(s => s.id);
+  // The stage is dark, so a desk opens on its night setup.
+  const opening = (list: readonly Setup[]) => list.find(s => s.id === 'heist') ?? list[0]!;
+  const tabs = byRoom ? rooms.map(room => opening(ready.filter(s => s.room === room)).id) : [opening(ready), ...ready.filter(s => s !== opening(ready))].map(s => s.id);
   const [picked, setPicked] = useState(tabs[0]!);
   const [hot, setHot] = useState<string | null>(null);
   const { chosen } = useSetupChoices();

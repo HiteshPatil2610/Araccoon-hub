@@ -14,13 +14,19 @@
 		"not_found_handling": "single-page-application",
 		// …except the API, the short outbound redirect links, and the public pages the
 		// Worker renders with their data, titles and share tags (worker/routes/pages.ts),
-		// including each find's shareable /find/<slug> address and each collection page.
+		// including each find's /find/<slug> page, the browsing pages, rooms, setups and collections.
 		"run_worker_first": [
 			"/api/*",
 			"/r/*",
 			"/",
 			"/articles",
 			"/articles/*",
+			"/browse",
+			"/finder",
+			"/rooms",
+			"/rooms/*",
+			"/setups",
+			"/setups/*",
 			"/find/*",
 			"/collections/*",
 			"/robots.txt",

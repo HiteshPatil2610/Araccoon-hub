@@ -10,6 +10,9 @@ import { findBySlug, findIdPrefix, findPath } from '../../shared/finds';
 import { COLLECTION_SLUG, collectionPath, type CollectionSummary, type PublicCollection } from '../../shared/collections';
 import { getPublicCollection, listPublicCollections } from '../repo/collections';
 import { formatProductCopy } from '../../shared/productCopy';
+import { BROWSE_META, FINDER_META, ROOMS_META, SETUPS_META } from '../../shared/sitePages';
+import { ROOMS, isRoom, roomsOf } from '../../shared/shelves';
+import { readyRooms, readySetups, setupById, setupsWith } from '../../shared/setups';
 import type { PublicProduct } from '../../shared/types';
 
 // Public pages are served by the Worker (see run_worker_first in wrangler.jsonc)
@@ -126,7 +129,7 @@ pageRoutes.get('/', (c) => servePage(c, async () => {
       `<p>${escapeHtml(siteText.heroBlurb)}</p>`,
       list.length ? `<h2>The current finds</h2><ul>${list.map(p => `<li><strong>${escapeHtml(p.title)}</strong> — ${escapeHtml(p.category)}</li>`).join('')}</ul>` : '',
       collections?.length ? `<h2>Collections</h2><ul>${collections.map(col => `<li><a href="${collectionPath(col.slug)}">${escapeHtml(col.title)}</a></li>`).join('')}</ul>` : '',
-      `<p>Turn on JavaScript to browse the finds and open them on Amazon. <a href="/articles">Read the journal</a>.</p>`,
+      `<p>Turn on JavaScript to browse the finds and open them on Amazon. <a href="/browse">All finds</a> · <a href="/setups">Themed setups</a> · <a href="/articles">Read the journal</a>.</p>`,
       `<p>As an Amazon Associate I earn from qualifying purchases.</p>`,
     ].join(''),
   };
@@ -140,8 +143,69 @@ function summary(text: string, max = 200): string {
   return `${cut.slice(0, cut.lastIndexOf(' ') > 80 ? cut.lastIndexOf(' ') : cut.length)}…`;
 }
 
-// A find's own address. The page is the storefront and the
-// app opens that find's quick view; only the head tags and the noscript text differ.
+/** A list of finds as plain links, for the noscript version of a page. */
+const findLinks = (finds: readonly PublicProduct[]) => finds.length ? `<ul>${finds.slice(0, 60).map(p => {
+  const { title } = formatProductCopy(p.title, p.description);
+  return `<li><a href="${findPath({ id: p.id, title })}">${escapeHtml(title)}</a></li>`;
+}).join('')}</ul>` : '';
+
+interface BrowsingPage { path: string; title: string; description: string; heading: string; finds: readonly PublicProduct[]; links?: string; /** Too few finds to be worth a search result yet. */ thin?: boolean }
+
+/** Pages that show the catalog some way: the app renders them from the same embedded finds as the home page. */
+async function browsingPage(c: Ctx, describe: (finds: PublicProduct[]) => BrowsingPage): Promise<Rendered> {
+  const { siteText, products, ok } = await loadData(c, true);
+  const page = describe(products ?? []);
+  const url = `${siteOrigin(c)}${page.path}`;
+  return {
+    status: 200,
+    cacheable: ok,
+    meta: {
+      title: page.title, description: page.description, url, image: absolute(c, SHARE_IMAGE), imageAlt: SHARE_IMAGE_ALT, type: 'website', noindex: !isProduction(c) || !ok || Boolean(page.thin),
+      jsonLd: [{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: page.heading, description: page.description, url, isPartOf: { '@type': 'WebSite', name: 'Raccoon Hub', url: `${siteOrigin(c)}/` } }],
+    },
+    data: { siteText, products: products && products.length <= EMBED_MAX ? products : undefined },
+    noscript: [
+      `<h1>${escapeHtml(page.heading)}</h1>`, `<p>${escapeHtml(page.description)}</p>`, page.links ?? '', findLinks(page.finds),
+      '<p><a href="/">Raccoon Hub home</a></p>', '<p>As an Amazon Associate I earn from qualifying purchases.</p>',
+    ].join(''),
+  };
+}
+
+pageRoutes.get('/browse', (c) => servePage(c, () => browsingPage(c, finds => ({ ...BROWSE_META, path: '/browse', heading: 'All finds', finds }))));
+pageRoutes.get('/finder', (c) => servePage(c, () => browsingPage(c, finds => ({ ...FINDER_META, path: '/finder', heading: 'Help me choose', finds }))));
+pageRoutes.get('/rooms', (c) => servePage(c, () => browsingPage(c, finds => ({
+  ...ROOMS_META, path: '/rooms', heading: 'Shop by room', finds, thin: !readySetups(finds).length,
+  links: `<ul>${readyRooms(readySetups(finds)).map(room => `<li><a href="/rooms/${room}">${ROOMS[room].name}</a></li>`).join('')}</ul>`,
+}))));
+pageRoutes.get('/setups', (c) => servePage(c, () => browsingPage(c, finds => ({
+  ...SETUPS_META, path: '/setups', heading: 'Themed setups', finds: [], thin: !readySetups(finds).length,
+  links: `<ul>${readySetups(finds).map(s => `<li><a href="/setups/${s.id}">${escapeHtml(s.title)}</a> — ${escapeHtml(s.line)}</li>`).join('')}</ul>`,
+}))));
+
+const notHere = async (c: Ctx): Promise<Rendered> => ({
+  status: 404, cacheable: false, data: { siteText: (await loadData(c, false)).siteText },
+  meta: { title: 'Page not found — Raccoon Hub', description: 'This page does not exist.', url: `${siteOrigin(c)}/`, image: absolute(c, SHARE_IMAGE), imageAlt: SHARE_IMAGE_ALT, type: 'website', noindex: true },
+  noscript: '<h1>Nothing here</h1><p><a href="/browse">See all finds</a></p>',
+});
+
+pageRoutes.get('/rooms/:room', (c) => servePage(c, () => {
+  const room = c.req.param('room');
+  if (!isRoom(room)) return notHere(c);
+  return browsingPage(c, finds => ({
+    path: `/rooms/${room}`, title: `${ROOMS[room].name} finds — Raccoon Hub`, description: `${ROOMS[room].line} Hand-picked finds for ${ROOMS[room].of}, in place or one by one.`,
+    heading: `${ROOMS[room].name} finds`, finds: finds.filter(p => roomsOf(p).includes(room)), thin: !readyRooms(readySetups(finds)).includes(room),
+  }));
+}));
+pageRoutes.get('/setups/:setup', (c) => servePage(c, () => {
+  const setup = setupById(c.req.param('setup'));
+  if (!setup) return notHere(c);
+  return browsingPage(c, finds => ({
+    path: `/setups/${setup.id}`, title: `${setup.title} — Raccoon Hub`, description: `${setup.line} See what goes where in this ${ROOMS[setup.room].name.toLowerCase()} setup and swap what you like.`,
+    heading: setup.title, finds: finds.filter(p => setupsWith([setup], p).length), thin: !readySetups(finds).includes(setup),
+  }));
+}));
+
+// A find's own address, with its title, description and photo for link previews.
 pageRoutes.get('/find/:slug', (c) => servePage(c, async () => {
   const { siteText, products, collections, ok } = await loadData(c, true, true);
   const slug = c.req.param('slug');
@@ -350,9 +414,13 @@ pageRoutes.get('/robots.txt', (c) => {
 pageRoutes.get('/sitemap.xml', async (c) => {
   // Finds are listed when the database answers; an outage still serves the rest of the sitemap.
   let finds: { loc: string; lastmod: string | undefined }[] = [];
+  let rooms: { loc: string; lastmod: undefined }[] = [];
   try {
     const [rows, collections] = await Promise.all([sitemapProducts(c.get('db')), listPublicCollections(c.get('db'))]);
     finds = collections.map(col => ({ loc: absolute(c, collectionPath(col.slug)), lastmod: col.updatedAt.slice(0, 10) }));
+    // Rooms and setups are listed only once they have enough finds to be worth a visit.
+    const ready = readySetups(rows.map(r => ({ id: r.id, title: r.title, description: r.description, productType: r.product_type, tier: null })));
+    if (ready.length) rooms = ['/rooms', '/setups', ...readyRooms(ready).map(r => `/rooms/${r}`), ...ready.map(s => `/setups/${s.id}`)].map(path => ({ loc: absolute(c, path), lastmod: undefined }));
     finds.push(...rows.map(r => ({ loc: absolute(c, findPath({ id: r.id, title: formatProductCopy(r.title, r.description).title })), lastmod: r.updated_at.toISOString().slice(0, 10) })));
   } catch (err) {
     console.error(`[${c.get('correlationId')}] sitemap finds unavailable: ${err instanceof Error ? err.message : err}`);
@@ -360,6 +428,9 @@ pageRoutes.get('/sitemap.xml', async (c) => {
   const latest = ARTICLES.map(a => a.updated ?? a.date).sort().at(-1);
   const urls = [
     { loc: `${siteOrigin(c)}/`, lastmod: undefined as string | undefined },
+    { loc: `${siteOrigin(c)}/browse`, lastmod: undefined },
+    { loc: `${siteOrigin(c)}/finder`, lastmod: undefined },
+    ...rooms,
     { loc: `${siteOrigin(c)}/articles`, lastmod: latest },
     ...ARTICLES.filter(a => !a.draft).map(a => ({ loc: absolute(c, articlePath(a.slug)), lastmod: a.updated ?? a.date })),
     ...finds,

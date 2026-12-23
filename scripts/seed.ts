@@ -3,7 +3,8 @@
 // The first six are added to an empty catalog. The comparison samples (three mice, three keyboards,
 // three headphones, one per tier) are added whenever one with that title is missing, so running it
 // again on a catalog that already has products adds them too, and so is a published collection for
-// each of the three types (its page shows the Compare section). All of them are invented.
+// each of the three types (its page shows the Compare section). The home samples fill the other shelves
+// and rooms in the same way. All of them are invented.
 import { createPoolDb } from '../worker/db/db';
 import { insertProduct } from '../worker/repo/products';
 import { insertCollection } from '../worker/repo/collections';
@@ -74,6 +75,49 @@ const COMPARE_SAMPLES = [
   rating: 0, reviewCount: 0, imageUrl: img(s.photo), affiliateUrl: `https://www.amazon.in/dp/B0SAMPLE${i + 11}`, sortOrder: 100 + i,
 }));
 
+// One or more of each home type, so every shelf, room and themed setup has something in it. All invented.
+const HOME_SAMPLES = ([
+  { title: 'Dabba Glow L1', brand: 'Dabba', tier: 'budget', type: 'Lamp', photo: 'photo-1570974802254-4b0ad1a755f5', blurb: 'A plain bedside lamp with a fabric shade and one switch.',
+    specs: [['Height', '34 cm'], ['Power', 'Plug-in'], ['Light', 'Warm white'], ['Dimming', 'No'], ['Bulb', 'E27, not included'], ['Weight', '900 g']] },
+  { title: 'Tanuki Dusk L2', brand: 'Tanuki', tier: 'value', type: 'Lamp', photo: 'photo-1786325835316-6af65bd31231', blurb: 'A dome lamp you can carry from the sofa to the bedside.',
+    specs: [['Height', '28 cm'], ['Power', 'USB-C, 12 hours'], ['Light', 'Warm to cool white'], ['Dimming', 'Tap, 3 steps'], ['Bulb', 'Built in'], ['Weight', '780 g']] },
+  { title: 'Kestrel Halo L3', brand: 'Kestrel', tier: 'premium', type: 'Lamp', photo: 'photo-1693763824929-bd6b4b959e2b', blurb: 'A ring of light that fades through the evening by itself.',
+    specs: [['Height', '41 cm'], ['Power', 'Plug-in'], ['Light', 'White and colour'], ['Dimming', 'Smooth, by app'], ['Bulb', 'Built in'], ['Weight', '1,600 g']] },
+  { title: 'Reach-Over Floor Lamp', brand: null, tier: null, type: 'Floor lamp', photo: 'photo-1675767528117-963ce219b52a', blurb: 'Leans over the sofa, so there is no need for a ceiling light.',
+    specs: [['Height', '178 cm'], ['Reach', '90 cm'], ['Power', 'Plug-in']] },
+  { title: 'Stick-On Light Strip', brand: null, tier: null, type: 'Light strip', photo: 'photo-1618403323851-ac3d38029495', blurb: 'Hides behind a screen or under a shelf and lights the wall instead of your eyes.',
+    specs: [['Length', '3 m'], ['Fixing', 'Self-adhesive'], ['Power', 'USB-A']] },
+  { title: 'Checked Cushion Cover', brand: null, tier: null, type: 'Cushion', photo: 'photo-1575276510120-92a4f77b9e28', blurb: 'One loud square for a quiet sofa.',
+    specs: [['Size', '45 x 45 cm'], ['Material', 'Cotton'], ['Care', 'Machine wash']] },
+  { title: 'Striped Flatweave Rug', brand: null, tier: null, type: 'Rug', photo: 'photo-1762356317094-5826049a3641', blurb: 'Flat enough for a door to pass over, and it hides crumbs well.',
+    specs: [['Size', '160 x 230 cm'], ['Material', 'Cotton'], ['Care', 'Shake or vacuum']] },
+  { title: 'Ribbed Table Vase', brand: null, tier: null, type: 'Vase', photo: 'photo-1597385326531-bfbf6c51c800', blurb: 'Looks finished with three dry stems and nothing else.',
+    specs: [['Size', '14 x 32 cm'], ['Material', 'Stoneware'], ['Holds water', 'Yes']] },
+  { title: 'Round Wall Mirror', brand: null, tier: null, type: 'Mirror', photo: 'photo-1619378396304-7ef156537d7e', blurb: 'Sends window light back across the room.',
+    specs: [['Size', '60 cm across'], ['Frame', 'Metal'], ['Fixing', 'One screw']] },
+  { title: 'Rope Storage Basket', brand: null, tier: null, type: 'Basket', photo: 'photo-1777869779118-2389f6c951eb', blurb: 'For blankets, toys and anything you want off the floor in ten seconds.',
+    specs: [['Size', '38 x 32 cm'], ['Material', 'Cotton rope'], ['Handles', 'Two']] },
+  { title: 'Stacking Drawer Box', brand: null, tier: null, type: 'Drawer box', photo: 'photo-1783099780079-35fef232e686', blurb: 'Three small drawers for keys, post and spare batteries.',
+    specs: [['Size', '24 x 30 cm'], ['Drawers', '3'], ['Stacks', 'Yes']] },
+  { title: 'Five-Hook Rail', brand: null, tier: null, type: 'Hooks', photo: 'photo-1785185219165-5864bed2ec8a', blurb: 'Coats, bags and an umbrella on one line.',
+    specs: [['Size', '70 x 12 cm'], ['Hooks', '5'], ['Fixing', 'Two screws']] },
+  { title: 'Two-Tier Shoe Rack', brand: null, tier: null, type: 'Shoe rack', photo: 'photo-1502238074616-a146498d5158', blurb: 'Six pairs in the space of a doormat.',
+    specs: [['Size', '68 x 38 cm'], ['Holds', '6 pairs'], ['Material', 'Steel']] },
+  { title: 'Stacking Glass Jars', brand: null, tier: null, type: 'Jar', photo: 'photo-1559837957-bab8edc53c85', blurb: 'See what is running out before you go shopping.',
+    specs: [['Set of', '3'], ['Material', 'Glass, steel lids'], ['Dishwasher', 'Jars only']] },
+  { title: 'Two-Tone Mugs', brand: null, tier: null, type: 'Mug', photo: 'photo-1536936812504-0e77dc3f0b40', blurb: 'A pair that looks good left out on a shelf.',
+    specs: [['Set of', '2'], ['Holds', '320 ml'], ['Material', 'Stoneware']] },
+  { title: 'Fold-Flat Dish Rack', brand: null, tier: null, type: 'Dish rack', photo: 'photo-1780930425732-6fe2d9de072f', blurb: 'Dries the plates, then folds away and gives the counter back.',
+    specs: [['Size', '42 x 24 cm'], ['Folded', '4 cm thick'], ['Material', 'Steel']] },
+  { title: 'Leaning Chopping Boards', brand: null, tier: null, type: 'Chopping board', photo: 'photo-1610659591961-e392e0901cd1', blurb: 'Two boards that stand against the wall instead of filling a drawer.',
+    specs: [['Set of', '2'], ['Size', '26 x 38 cm'], ['Material', 'Wood']] },
+] as { title: string; brand: string | null; tier: Tier | null; type: string; photo: string; blurb: string; specs: [string, string][] }[]).map((s, i) => productInputSchema.parse({
+  title: s.title, category: s.type === 'Light strip' ? 'Tech & Gadgets' : 'Home & Living', brand: s.brand, productType: s.type, tier: s.tier,
+  description: s.blurb, specs: s.specs.map(([name, value]) => ({ name, value })),
+  pickNote: 'Sample for testing. The product and its details are made up.',
+  rating: 0, reviewCount: 0, imageUrl: img(s.photo), affiliateUrl: `https://www.amazon.in/dp/B0SAMPLE${i + 31}`, sortOrder: 200 + i,
+}));
+
 console.log(`Seeding ${describeUrl(url)} …`);
 const db = createPoolDb(url);
 try {
@@ -91,6 +135,12 @@ try {
   const missing = COMPARE_SAMPLES.filter(s => !have.has(s.title));
   for (const s of missing) await insertProduct(db, s);
   console.log(missing.length ? `Added ${missing.length} comparison samples (mice, keyboards, headphones).` : 'Comparison samples already exist — skipping.');
+
+  const homes = await db.query<{ title: string }>('SELECT title FROM products WHERE title = ANY($1)', [HOME_SAMPLES.map(s => s.title)]);
+  const haveHome = new Set(homes.rows.map(r => r.title));
+  const missingHome = HOME_SAMPLES.filter(s => !haveHome.has(s.title));
+  for (const s of missingHome) await insertProduct(db, s);
+  console.log(missingHome.length ? `Added ${missingHome.length} home samples (lamps, decor, storage, kitchen).` : 'Home samples already exist — skipping.');
 
   // One collection per sample type, holding that type's samples in tier order.
   const groups = [

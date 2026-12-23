@@ -624,6 +624,7 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
 .ask__eyebrow { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font: 600 11px var(--font-sans); letter-spacing: .32em; text-transform: uppercase; color: var(--muted-text); }
 .ask__eyebrow img { width: 22px; height: 22px; border-radius: 6px; }
 .ask__eyebrow b { color: var(--cd-red-500); font-weight: 600; }
+:root.dark .ask__eyebrow b { color: var(--cd-red-400); }
 .ask__eyebrow-note { margin-left: auto; letter-spacing: .12em; }
 .ask__box { position: relative; isolation: isolate; display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 10px 10px 22px;
   border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--muted);
@@ -762,7 +763,7 @@ button, a, input, select, textarea { touch-action: manipulation; }
 /* Phones: two compact cards per row and one scrolling row of category pills (both picked by the owner from previews, 13 November 2026).
    The owner badge sits on the photo so titles line up, and the save disc keeps a 44px tap area. */
 @media (max-width: 639px) {
-  .product-card__save { top: 6px; right: 6px; width: 36px; height: 36px; }
+  .product-card__save { width: 36px; height: 36px; }
   .product-card__save::before { content: ''; position: absolute; inset: -4px; }
   .category-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none;
     margin-inline: calc(-1 * var(--page-gutter)); padding-inline: var(--page-gutter) 40px; scroll-padding-inline: var(--page-gutter);

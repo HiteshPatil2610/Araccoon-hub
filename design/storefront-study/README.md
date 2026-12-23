@@ -14,6 +14,8 @@ The goal is a storefront that feels less cluttered and makes finds easier to rea
 - [The preview pages](#the-preview-pages)
 - [How this was measured](#how-this-was-measured)
 
+> **Built on 23 December 2026** (branch `v3`). The site differs from the previews in three ways: only real finds are shown, a room stays hidden until three of its places have a find, and types are split a little finer (rugs and cushions, wallpaper and mirrors).
+
 ## What to do first
 
 The live catalogue has seven finds, and none of them has a product type, level or structured specs filled in. Most ideas here help people sort through many products, so adding them all today would create clutter.

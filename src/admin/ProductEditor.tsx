@@ -6,6 +6,7 @@ import { ProductImage } from '../components/ProductImage';
 import { api, HttpError } from '../lib/api';
 import { productInputSchema, type ProductInput } from '../../shared/schemas';
 import { normalizeAffiliateUrl, parseHostList } from '../../shared/urlPolicy';
+import { PRODUCT_TYPES, ROOMS, SHELVES, placeOfType } from '../../shared/shelves';
 import { CATEGORIES, type Product } from '../../shared/types';
 import { ProductImportPanel, emptyImportDraft } from './ProductImportPanel';
 import { applyImportFields, type OwnerContentSource } from '../../shared/productImport';
@@ -351,7 +352,8 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
               <div>
                 <label htmlFor="f-productType" className="field-label">Product type</label>
                 <input {...fieldProps('productType')} className="field" maxLength={40} list="product-types" placeholder="Mouse" value={form.productType} onChange={e => set('productType', e.target.value)} />
-                <datalist id="product-types">{Object.keys(SPEC_TEMPLATES).map(t => <option key={t} value={t} />)}</datalist>
+                <datalist id="product-types">{[...new Set([...PRODUCT_TYPES, ...Object.keys(SPEC_TEMPLATES)])].map(t => <option key={t} value={t} />)}</datalist>
+                <TypePlace type={form.productType} />
                 {err('productType')}
               </div>
               <div>
@@ -512,5 +514,16 @@ function EditorSection({ title, initiallyOpen, children }: {
       </summary>
       <div className="min-w-0 space-y-4 pt-2 pb-3">{children}</div>
     </details>
+  );
+}
+
+/** Where the typed product type puts the find on the storefront, so the owner sees the effect before saving. */
+function TypePlace({ type }: { type: string }) {
+  if (!type.trim()) return <p className="text-sm text-muted-fg mt-1">Decides the shelf and rooms. Left empty, it is read from the title.</p>;
+  const place = placeOfType(type);
+  return (
+    <p className="text-sm text-muted-fg mt-1">
+      {place ? `Shows on ${SHELVES[place.shelf].name}, for ${place.rooms.map(r => ROOMS[r].name.toLowerCase()).join(', ')}.` : `Not a type the shelves know, so it shows on ${SHELVES.odds.name}.`}
+    </p>
   );
 }

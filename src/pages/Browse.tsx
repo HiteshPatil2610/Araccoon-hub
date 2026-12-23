@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowRight, ChevronDown, Dices, LayoutGrid, List, SlidersHorizontal, X } from 'lucide-react';
 import type { PublicProduct } from '../../shared/types';
@@ -287,7 +288,8 @@ function Filters({ children, count, picked, onClear }: { children: ReactNode; co
   return (
     <>
       <button type="button" className="chip-btn filters-btn" aria-haspopup="dialog" onClick={() => setOpen(true)}><SlidersHorizontal size={16} aria-hidden="true" /> Filters{picked > 0 && <small>{picked}</small>}</button>
-      {open !== null && (
+      {/* Out of the sticky bar, whose layer would keep the sheet underneath the header. */}
+      {open !== null && createPortal(
         <Suspense fallback={null}>
           <FilterDialog title="Filters" animated open={open} onClose={() => setOpen(false)}>
             <div className="filter-sheet">{children}</div>
@@ -296,8 +298,7 @@ function Filters({ children, count, picked, onClear }: { children: ReactNode; co
               <button type="button" className="btn btn-primary" onClick={() => setOpen(false)}>Show {finds(count)}</button>
             </div>
           </FilterDialog>
-        </Suspense>
-      )}
+        </Suspense>, document.body)}
     </>
   );
 }

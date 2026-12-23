@@ -42,6 +42,7 @@ test('the flaps play only when entering or leaving Your lists', () => {
   assert.deepEqual(flapWords('in', '/stash'), ['Your', ' stash']);
   assert.deepEqual(flapWords('out', '/'), ['The', ' finds']);
   assert.deepEqual(flapWords('out', '/find/lamp-12345678'), ['The', ' finds']);
+  assert.deepEqual(flapWords('out', '/browse'), ['The', ' finds']);
   assert.deepEqual(flapWords('out', '/articles'), ['Raccoon', ' Hub']);
 });
 
@@ -50,6 +51,8 @@ test('the stash page home button goes back where the visitor came from, else to 
   assert.deepEqual(stashBack('/find/lamp-12345678', true), { to: '/find/lamp-12345678', viaHistory: true, label: 'Back to the finds' });
   assert.equal(stashBack('/articles/welcome', true).label, 'Back to the journal');
   assert.equal(stashBack('/collections/desk', true).label, 'Back to the collection');
+  assert.equal(stashBack('/browse', true).label, 'Back to the finds');
+  assert.equal(stashBack('/setups/clean', true).label, 'Back to the room');
   assert.equal(stashBack('/stash/shared', true).label, 'Back to the shared list');
   assert.equal(stashBack('/admin', true).label, 'Back to the previous page');
   const home = { to: '/', viaHistory: false, label: 'Go to the home page' };

@@ -15,11 +15,11 @@ export function storeLabel(store: string) {
 }
 
 /** The bookmark disc: saves to the list used last, or opens the list picker for a saved find. */
-export function SaveDisc({ product, className = '' }: { product: PublicProduct; className?: string }) {
+export function SaveDisc({ product }: { product: PublicProduct }) {
   const save = useSaveToList(product);
   const pickerId = `save-${product.id}`;
   return (
-    <span className={`save-disc ${save.open ? 'is-picking' : ''} ${className}`}>
+    <span className={`save-disc ${save.open ? 'is-picking' : ''}`}>
       <button ref={save.trigger} type="button" onClick={save.press} aria-expanded={save.open} aria-controls={save.open ? pickerId : undefined}
         title="Lists are kept in this browser only"
         className={`stash-btn product-card__save ${save.saved ? 'stash-btn--on' : ''}`}
@@ -59,7 +59,7 @@ export const ProductCard = memo(function ProductCard({ product, daily, from, pic
           </dl>
         )}
       </div>
-      <SaveDisc product={product} className="absolute top-3 right-3" />
+      <SaveDisc product={product} />
       <span className="product-card__category">
         {product.productType ?? SHELVES[shelfOf(product)].name}{product.tier && <> · {TIER_LABELS[product.tier]}</>}
       </span>

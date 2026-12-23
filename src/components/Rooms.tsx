@@ -58,6 +58,8 @@ export function Points({ places, hot, onHot, from }: {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
+    // On phones the room scrolls sideways: bring the whole label into view.
+    root.current?.querySelector('.is-open .point__label')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(null); };
     const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
     document.addEventListener('pointerdown', outside);

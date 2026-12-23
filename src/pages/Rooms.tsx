@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import type { PublicProduct } from '../../shared/types';
@@ -64,6 +64,13 @@ function RoomView({ products, ready, rooms, room }: { products: readonly PublicP
   const shown = shelf ? suits.filter(p => shelfOf(p) === shelf) : suits;
   const tabs = rooms.includes(room) ? rooms : [...rooms, room];
 
+  // On phones the picture is wider than the screen: start in the middle of the room, not at its wall.
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+  }, [setup?.id]);
+
   /** The find standing in one of this room's setups, when any of them has a place for it. */
   const standing = (find: PublicProduct) => {
     for (const s of setups) {
@@ -97,7 +104,7 @@ function RoomView({ products, ready, rooms, room }: { products: readonly PublicP
         {!setup ? <Unready room={room} count={suits.length} /> : (
           <Swap id={setup.id} order={setups.indexOf(setup)}>
             <div className="look">
-              <div className="look__scene"><div className="room-picture is-lit"><Scene setup={setup} places={places} /><Points places={places} hot={hot} onHot={setHot} /></div></div>
+              <div ref={scroller} className="look__scene"><div className="room-picture is-lit"><Scene setup={setup} places={places} /><Points places={places} hot={hot} onHot={setHot} /></div></div>
               <div className="look__list">
                 <h2>{setup.title}</h2>
                 <p>{setup.line}</p>

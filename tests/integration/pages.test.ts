@@ -215,4 +215,37 @@ describe('site text and Worker-rendered pages', { skip: integrationSkipReason },
     assert.match(sitemap.text, /<loc>http:\/\/localhost\/articles<\/loc>/);
     for (const a of ARTICLES.filter(x => !x.draft)) assert.ok(sitemap.text.includes(`/articles/${a.slug}</loc>`), a.slug);
   });
+
+  it('renders the browsing pages with their own titles, finds and links, and lists rooms once they are furnished', async () => {
+    const visitor = t.browser();
+    for (const path of ['/browse', '/finder', '/rooms', '/setups', '/rooms/desk', '/setups/heist']) {
+      const res = await visitor.get(path);
+      assert.equal(res.status, 200, path);
+      assert.ok(!res.text.includes('<title>Static title</title>'), path);
+      assert.match(res.text, /<meta property="og:title"/, path);
+    }
+    for (const path of ['/rooms/castle', '/setups/nope']) {
+      const res = await visitor.get(path);
+      assert.equal(res.status, 404, path);
+      assert.match(res.text, /<meta name="robots" content="noindex">/);
+    }
+    const bare = (await visitor.get('/sitemap.xml')).text;
+    assert.ok(bare.includes('/browse</loc>') && bare.includes('/finder</loc>'));
+    assert.ok(!bare.includes('/rooms') && !bare.includes('/setups'), 'empty rooms stay out of search');
+
+    for (const [title, productType] of [['Bright & wide', 'Monitor'], ['Click', 'Mouse'], ['Hush', 'Headphones']]) {
+      const made = await owner.post('/api/admin/products', { ...VALID_PRODUCT, title, productType });
+      assert.equal(made.status, 201, made.text);
+    }
+    const draft = await owner.post('/api/admin/products', { ...VALID_PRODUCT, title: 'Secret rug', productType: 'Rug', status: 'draft' });
+    assert.equal(draft.status, 201, draft.text);
+    const room = await visitor.get('/rooms/desk');
+    assert.match(room.text, /<title>Desk finds — Raccoon Hub<\/title>/);
+    assert.ok(room.text.includes('Bright &amp; wide</a>'), 'finds are plain links without JavaScript');
+    assert.equal(embedded(room.text).products!.length, 3);
+    assert.ok(!room.text.includes('Secret rug') && !room.text.includes('affiliateUrl'));
+    const furnished = (await visitor.get('/sitemap.xml')).text;
+    for (const path of ['/rooms/desk', '/setups/heist']) assert.ok(furnished.includes(path + '</loc>'), path);
+    assert.ok(!furnished.includes('/rooms/kitchen'));
+  });
 });

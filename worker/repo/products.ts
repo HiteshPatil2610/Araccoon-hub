@@ -59,8 +59,8 @@ export async function publishedFind(db: Db, prefix: string) {
 }
 
 export async function sitemapProducts(db: Db) {
-  const { rows } = await db.query<Pick<Row, 'id' | 'title' | 'description' | 'updated_at'>>(
-    `SELECT id, title, description, updated_at FROM products WHERE status = 'published' ${ORDER}`);
+  const { rows } = await db.query<Pick<Row, 'id' | 'title' | 'description' | 'product_type' | 'updated_at'>>(
+    `SELECT id, title, description, product_type, updated_at FROM products WHERE status = 'published' ${ORDER}`);
   return rows;
 }
 

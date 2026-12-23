@@ -43,7 +43,7 @@ Raccoon Hub is a curated Amazon affiliate storefront. Start with what you need, 
 
 | Find it | Stash it | Shop it |
 | --- | --- | --- |
-| Search in your own words or browse a collection. | Save finds to named lists in your browser and share a shortlist. | Compare specs, open a quick view and check the current price on Amazon. |
+| Search in your own words, or browse by shelf, room or themed setup. | Save finds to named lists in your browser and share a shortlist. | Compare specs, open a find's page and check the current price on Amazon. |
 
 ### Product search
 
@@ -139,7 +139,7 @@ npm run dev                           # http://localhost:5173
 | `npm run typecheck` | Strict TypeScript for client, Worker and tests |
 | `npm test` | Unit and integration tests against a throwaway Postgres cluster (never `.env`); visibly skips integration suites if PostgreSQL is unavailable |
 | `npm run test:security` | Full suite including adversarial security tests; fails if PostgreSQL integration tests cannot run |
-| `npm run test:responsive` | Build, then test the storefront and Owner Hub at six viewport sizes. Needs PostgreSQL and Chrome (or `CHROME_CHANNEL=msedge`). Uses only disposable test data |
+| `npm run test:responsive` | Build, then test the storefront and Owner Hub at six viewport sizes, and shelves, rooms, setups and the finder on desktop and phone. Needs PostgreSQL and Chrome (or `CHROME_CHANNEL=msedge`). Uses only disposable test data |
 | `npm run build` | Type-check and production build |
 | `npm run db:migrate -- --target=dev\|prod` | Apply versioned migrations (you must name the target) |
 | `npm run articles` | Compile `content/articles/*.md` (also runs before build, typecheck and test, and during dev) |

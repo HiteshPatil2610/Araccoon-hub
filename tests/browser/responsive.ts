@@ -1,36 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { chromium, type Page } from 'playwright-core';
-import { createTestContext, ORIGIN, VALID_PRODUCT, type TestContext } from '../support/testApp';
-
-// Serve the production client and the real API entirely in process. No live database or vendor requests.
-async function connect(page: Page, app: TestContext['app']) {
-  const root = path.resolve('dist/client');
-  await page.route('**/*', async route => {
-    const req = route.request();
-    const url = new URL(req.url());
-    if (url.hostname === 'res.cloudinary.com') return route.fulfill({ path: path.join(root, 'favicon.png') });
-    if (url.origin !== ORIGIN) return route.abort();
-    if (url.pathname.startsWith('/api/')) {
-      const res = await app.fetch(new Request(url, {
-        method: req.method(), headers: await req.allHeaders(), body: req.postData(),
-      }));
-      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) });
-    }
-    const file = path.resolve(root, req.isNavigationRequest() ? 'index.html' : '.' + url.pathname);
-    if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) return route.abort();
-    return route.fulfill({ path: file });
-  });
-}
-
-async function fits(page: Page) {
-  const overflow = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(
-    'main#owner-main section, [role="dialog"], [role="dialog"] > div, nav, header, main table, main details[open] > div',
-  )].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 2).map(el => el.tagName + '.' + el.className));
-  assert.deepEqual(overflow, []);
-}
+import { connect, fits } from '../support/browserPage';
+import { createTestContext, ORIGIN, VALID_PRODUCT } from '../support/testApp';
 
 async function assertTheme(page: Page, dark: boolean) {
   const mode = dark ? 'dark' : 'light';
@@ -204,7 +176,7 @@ test('responsive catalog and owner hub', async t => {
         if (width === 390) await assertPhoneIntroSettles(page);
       }
       assert.equal(await page.locator('#hero-title .wordmark > path').count(), 10);
-      assert.equal(await page.locator('header a[href="/articles"]').count(), 0);
+      assert.equal(await page.locator('header a[href="/articles"]').filter({ visible: true }).count(), 0, 'the journal waits in the menu');
       if (width === 320 || width === 390) {
         const wasDark = width === 390;
         await assertTheme(page, wasDark);
@@ -225,10 +197,10 @@ test('responsive catalog and owner hub', async t => {
       if (width < 1024) await assertPhoneWordmark(page);
       if (width === 1440) await assertDesktopWordmark(page);
       await button('Browse the finds').click();
-      await page.locator('.product-card__badge').waitFor();
+      await page.locator('.product-card').waitFor();
       if (width === 1440) {
         // Wait for the Browse scroll before hovering so automation doesn't scroll
-        // the card footer into view and leave the bookmark behind the fixed nav.
+        // the card into view and leave the bookmark behind the fixed nav.
         await page.waitForFunction(() => {
           const heading = document.querySelector('#catalog-heading')!;
           const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
@@ -236,7 +208,7 @@ test('responsive catalog and owner hub', async t => {
           return Math.abs(heading.getBoundingClientRect().top - top) < 2;
         });
         const image = page.locator('.product-card__photo img').first();
-        await button(/^Quick view: Concrete/).hover();
+        await page.getByRole('link', { name: /^Concrete/ }).hover();
         await page.waitForFunction(() => getComputedStyle(document.querySelector('.product-card__photo img')!).transform !== 'none');
         assert.ok(await page.locator('.product-card__save').first().evaluate(save => {
           const box = save.getBoundingClientRect();
@@ -248,9 +220,12 @@ test('responsive catalog and owner hub', async t => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
       }
       assert.equal(await page.locator('header a[href="/admin"]').count(), 0);
+      await page.getByRole('link', { name: 'All 1 find' }).click();
+      await page.getByRole('heading', { name: 'All finds.' }).waitFor();
+      await page.getByLabel('Sort', { exact: true }).selectOption('recent');
+      await page.locator('.product-card__badge').waitFor();
       if (width < 640) {
         await button('Filters').click();
-        await dialog.getByLabel('Sort by').selectOption('recent');
         await dialog.getByRole('button', { name: 'Show 1 find' }).click();
         await dialog.waitFor({ state: 'hidden' });
       }
@@ -271,39 +246,27 @@ test('responsive catalog and owner hub', async t => {
       await button('Undo').click();
       await page.locator('.product-card__save:not(.stash-btn--on)').waitFor();
       await fits(page);
-      await button(/^Quick view: Concrete/).click();
-      await button('Show full title').waitFor();
-      const contentMotion = await dialog.locator('.quick-view__body').evaluate(el => getComputedStyle(el).animationName);
-      assert.equal(contentMotion, width === 320 ? 'none' : 'content-in');
-      assert.ok(await dialog.locator(':scope > div').last().evaluate(el => el.clientHeight) > Math.min(400, height * 0.55));
-      const disclosure = dialog.locator('.quick-view__details');
-      await disclosure.locator('summary').press('Enter');
-      await disclosure.locator('summary').press('Space');
-      await disclosure.locator('summary').press('Enter');
-      await page.waitForFunction(() => {
-        const el = document.querySelector<HTMLDetailsElement>('.quick-view__details');
-        return el?.open && el.offsetHeight > el.querySelector('summary')!.offsetHeight && !el.getAnimations().length;
-      });
-      await disclosure.locator('summary').press('Enter');
-      assert.equal(await disclosure.evaluate(el => el.hasAttribute('open')), false);
-      await button('Show full title').click();
-      assert.equal(await dialog.getByRole('heading', { name: title }).count(), 1);
+      await page.getByRole('link', { name: /^Concrete/ }).click();
+      await page.getByRole('heading', { level: 1, name: /^Concrete/ }).waitFor();
+      await page.waitForFunction(() => window.scrollY === 0);
+      await page.locator('.find-full-title').getByText(title, { exact: true }).waitFor();
+      const answer = page.locator('.answer').first();
+      await answer.locator('summary').press('Enter');
+      await answer.getByText(/^On Amazon\./).waitFor();
+      await answer.locator('summary').press('Enter');
+      assert.equal(await answer.evaluate(el => el.hasAttribute('open')), false);
       await fits(page);
-      await button('Show less').click();
-      await dialog.getByRole('button', { name: 'Save to a list' }).click();
-      const picker = dialog.getByRole('group', { name: /Save to a list/i });
+      await button('Save to a list').click();
+      const picker = page.getByRole('group', { name: /Save to a list/i });
       await picker.waitFor();
+      await fits(page);
       await page.keyboard.press('Escape');
       await picker.waitFor({ state: 'hidden' });
-      assert.ok(await dialog.isVisible());
-      await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'hidden' });
-      await button('Surprise me').first().click();
-      await dialog.waitFor();
       await page.reload();
-      await dialog.waitFor();
-      await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'hidden' });
+      await page.getByRole('heading', { level: 1, name: /^Concrete/ }).waitFor();
+      await page.goBack();
+      await page.getByRole('heading', { name: 'All finds.' }).waitFor();
+      assert.equal(await page.getByLabel('Sort', { exact: true }).inputValue(), 'recent', 'Back keeps the way the finds were sorted');
 
       await page.context().addCookies([...owner.cookies].map(([name, value]) => ({ name, value, url: ORIGIN.replace('http:', 'https:') + '/', secure: true, httpOnly: true })));
       await page.goto(ORIGIN + '/admin');

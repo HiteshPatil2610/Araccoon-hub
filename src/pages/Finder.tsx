@@ -4,7 +4,7 @@ import { ArrowRight, Check, RotateCcw, X } from 'lucide-react';
 import type { PublicProduct } from '../../shared/types';
 import { findPath } from '../../shared/finds';
 import { ROOMS, SHELVES, factsOf, isRoom, isShelf } from '../../shared/shelves';
-import { fillSetup, readySetups, setupsWith } from '../../shared/setups';
+import { SETUPS, fillSetup, readySetups, setupsWith } from '../../shared/setups';
 import { FINDER_META } from '../../shared/sitePages';
 import { ANY, answerLabel, applyAnswers, nextQuestion, parseAnswers, type Answer, type Question } from '../lib/finder';
 import { cardTitle } from '../lib/discovery';
@@ -104,8 +104,8 @@ function OptionPicture({ question, value, products }: { question: Question; valu
     return <span className="thumb"><ProductImage src={shelfList(products).find(s => s.key === value)?.finds.find(f => f.imageUrl)?.imageUrl ?? ''} title={SHELVES[value].name} compact /></span>;
   }
   if (question.key === 'room') {
-    const setup = readySetups(products).find(s => s.room === value);
-    return setup ? <span className="room-picture"><Scene setup={setup} places={fillSetup(setup, products)} /></span> : null;
+    const setup = SETUPS.find(s => s.room === value)!;
+    return <span className="room-picture"><Scene setup={setup} places={fillSetup(setup, products)} /></span>;
   }
   return null;
 }

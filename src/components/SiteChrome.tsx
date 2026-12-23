@@ -111,19 +111,19 @@ export function Footer() {
               const list = inAisle(shelves, aisle);
               return list.length > 0 && (
                 <div key={aisle}>
-                  <SectionLabel>{AISLES[aisle]}</SectionLabel>
+                  <SectionLabel trail={false}>{AISLES[aisle]}</SectionLabel>
                   <ul>{list.map(({ key }) => <li key={key}><Link to={`/browse?shelf=${key}`} className={footerLink}>{SHELVES[key].name}</Link></li>)}</ul>
                 </div>
               );
             })}
             {rooms.length > 1 && (
               <div>
-                <SectionLabel>Rooms</SectionLabel>
+                <SectionLabel trail={false}>Rooms</SectionLabel>
                 <ul>{rooms.map(room => <li key={room}><Link to={`/rooms/${room}`} className={footerLink}>{ROOMS[room].name}</Link></li>)}</ul>
               </div>
             )}
             <div>
-              <SectionLabel>Explore</SectionLabel>
+              <SectionLabel trail={false}>Explore</SectionLabel>
               <ul>
                 <li><Link to="/browse" className={footerLink}>All finds</Link></li>
                 <li><Link to="/setups" className={footerLink}>Setups</Link></li>

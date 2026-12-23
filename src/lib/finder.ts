@@ -69,7 +69,8 @@ export function nextQuestion(finds: readonly PublicProduct[], answers: readonly 
     // Someone open to any shelf is not choosing between mice and mugs.
     if (key === 'type' && answers.some(a => a.key === 'shelf' && a.value === ANY)) continue;
     const options = optionsFor(key, pool).map(o => ({ ...o, count: applyAnswers(pool, [{ key, value: o.value }]).length })).filter(o => o.count);
-    if (options.some(o => o.count < pool.length)) return { key, ...COPY[key], options: options.filter(o => o.count < pool.length || key === 'type') };
+    // An answer that fits everything stays on offer when others narrow the box: leaving "Desk" out would look like a mistake.
+    if (options.some(o => o.count < pool.length)) return { key, ...COPY[key], options: key === 'tag' ? options.filter(o => o.count < pool.length) : options };
   }
   return null;
 }
