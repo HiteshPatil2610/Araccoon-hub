@@ -1,10 +1,11 @@
 import { MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter } from 'react-router';
+import { Outlet, ScrollRestoration, createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import './index.css';
 import './components/interactions.css';
+import './storefront.css';
 import { Storefront } from './pages/Storefront';
 import { ToastProvider } from './components/Toasts';
 import { SiteTextProvider } from './lib/siteText';
@@ -15,9 +16,15 @@ import { PageLoadError } from './pages/PageLoadError';
 // The owner hub (and the charting library) load only when /admin is visited.
 const page = (load: () => Promise<{ Component: React.ComponentType }>) => ({ lazy: load });
 
-const router = createBrowserRouter([
-  // /find/<slug> is the storefront with one find's quick view open; as a child route it keeps the page mounted.
-  { path: '/', element: <Storefront />, ErrorBoundary: PageLoadError, children: [{ index: true, element: null }, { path: 'find/:slug', element: null }] },
+// New pages open at the top and Back returns to where the visitor was. Filter changes keep the scroll themselves.
+const router = createBrowserRouter([{ element: <><Outlet /><ScrollRestoration /></>, children: [
+  { path: '/', element: <Storefront />, ErrorBoundary: PageLoadError },
+  { path: '/browse', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Browse')).BrowsePage })) },
+  { path: '/find/:slug', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Find')).FindPage })) },
+  { path: '/rooms/:room?', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Rooms')).RoomsPage })) },
+  { path: '/setups', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Setups')).SetupsPage })) },
+  { path: '/setups/:setup', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Setups')).SetupPage })) },
+  { path: '/finder', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Finder')).FinderPage })) },
   { path: '/articles', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Articles')).ArticleList })) },
   { path: '/articles/:slug', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Articles')).ArticlePage })) },
   { path: '/collections/:slug', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Collection')).CollectionPage })) },
@@ -48,7 +55,7 @@ const router = createBrowserRouter([
     ],
   },
   { path: '*', element: <NotFound />, ErrorBoundary: PageLoadError },
-]);
+] }]);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

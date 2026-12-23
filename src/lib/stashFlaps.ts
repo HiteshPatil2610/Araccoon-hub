@@ -19,17 +19,21 @@ export function stashDirection(from: string, to: string): StashDirection | null 
   return null;
 }
 
+// Pages that show the catalog: leaving Your lists for one of these is going back to the finds.
+const isFinds = (path: string) => path === '/' || path === '/browse' || path.startsWith('/find/');
+
 /** The wordmark on the flaps: white first word, black second word. */
 export function flapWords(direction: StashDirection, to: string): [string, string] {
   if (direction === 'in') return ['Your', ' stash'];
-  return to === '/' || to.startsWith('/find/') ? ['The', ' finds'] : ['Raccoon', ' Hub'];
+  return isFinds(to) ? ['The', ' finds'] : ['Raccoon', ' Hub'];
 }
 
 /** The stash page's back button: Back to the page the visitor came from, else the storefront. */
 export function stashBack(previous: string | null, canGoBack: boolean): { to: string; viaHistory: boolean; label: string } {
   if (!canGoBack || previous === null || isStash(previous)) return { to: '/', viaHistory: false, label: 'Go to the home page' };
-  const label = previous === '/' || previous.startsWith('/find/') ? 'Back to the finds'
+  const label = isFinds(previous) ? 'Back to the finds'
     : previous.startsWith('/articles') ? 'Back to the journal'
+    : previous.startsWith('/rooms') || previous.startsWith('/setups') ? 'Back to the room'
     : previous.startsWith('/collections/') ? 'Back to the collection'
     : previous.startsWith('/stash/shared') ? 'Back to the shared list'
     : 'Back to the previous page';

@@ -6,8 +6,8 @@ import type { PublicProduct } from '../../shared/types';
 import { LIST_MAX, NAME_MAX, cleanName, uniqueName, useStashLists } from '../lib/stash';
 
 /**
- * The save button's behaviour, shared by product cards and Quick View: an unsaved find goes straight
- * into the list used last (one tap, like a wishlist heart) with Undo on cards and an inline picker inside the dialog;
+ * The save button's behaviour, shared by product cards and find pages: an unsaved find goes straight
+ * into the list used last (one tap, like a wishlist heart) with Undo on cards and an inline picker on the find's page;
  * a saved find opens the picker.
  */
 export function useSaveToList(product: PublicProduct, inline = false) {
@@ -37,19 +37,19 @@ export function useSaveToList(product: PublicProduct, inline = false) {
   return { saved: inLists.length > 0, inLists, open, close: () => setOpen(false), press, trigger, status };
 }
 
-/** Quick View's save pill and its picker, which opens on a row of its own under the pill. */
-export function QuickViewSave({ product }: { product: PublicProduct }) {
+/** The save pill on a find's own page, with its picker on a row underneath. */
+export function FindSave({ product }: { product: PublicProduct }) {
   const save = useSaveToList(product, true);
   const pickerId = useId();
-  const label = !save.saved ? 'Save to a list' : save.inLists.length === 1 ? `In “${save.inLists[0]!.name}”` : `In ${save.inLists.length} lists`;
+  const label = !save.saved ? 'Save' : save.inLists.length === 1 ? `In “${save.inLists[0]!.name}”` : `In ${save.inLists.length} lists`;
   return (
     <>
       <button ref={save.trigger} type="button" className={`btn ${save.saved ? 'btn-mint' : ''}`} aria-expanded={save.open} aria-controls={save.open ? pickerId : undefined}
-        title="Lists are kept in this browser only" onClick={save.press}>
+        title="Lists are kept in this browser only" aria-label={save.saved ? undefined : 'Save to a list'} onClick={save.press}>
         <Bookmark className="w-4 h-4" aria-hidden="true" fill={save.saved ? 'currentColor' : 'none'} /> <span className="truncate max-w-[16ch]">{label}</span>
       </button>
       {save.open && (
-        <div id={pickerId} className="quick-view__picker">
+        <div id={pickerId} className="find-save__picker">
           <ListPicker product={product} onClose={save.close} trigger={save.trigger} status={save.status} />
         </div>
       )}
@@ -59,7 +59,7 @@ export function QuickViewSave({ product }: { product: PublicProduct }) {
 
 /**
  * "Save to a list": tick the lists a find belongs in, or start a new one. A small panel, not a
- * dialog, so it also works inside Quick View. Escape, Done and a click outside close it.
+ * dialog, so it can float over a card or sit in the page. Escape, Done and a click outside close it.
  */
 export function ListPicker({ product, onClose, trigger, status, className = '' }: {
   product: PublicProduct; onClose: () => void;

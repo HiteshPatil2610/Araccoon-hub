@@ -26,3 +26,10 @@ export function takeInitialProducts(): PublicProduct[] | null {
   productsTaken = true;
   return initialData().products ?? null;
 }
+
+// Article pages embed only the finds the article lists, which must not pass for the whole catalog.
+// Read once at startup: later pages in the app have other addresses but the same embedded data.
+const embedsCatalog = typeof window !== 'undefined' && !window.location.pathname.startsWith('/articles');
+
+/** The embedded finds, only when they are the complete catalog. */
+export const takeInitialCatalog = () => (embedsCatalog ? takeInitialProducts() : null);

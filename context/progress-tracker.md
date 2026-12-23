@@ -1,5 +1,63 @@
 # Progress tracker
 
+**23 Dec 2026 — v3 storefront (branch v3, unfinished).** Building the storefront study into the site. Done: shelves, rooms, tags and themed setups derived from product type (shared/shelves.ts, shared/setups.ts, no migration), one shared catalog, new Home, /browse, /rooms, /setups, /finder and a full page at /find/<slug> in place of Quick View, new menu and footer, styles in src/storefront.css. Not done: Worker-rendered titles, previews and sitemap entries for the new pages (and run_worker_first in wrangler.jsonc), product type hints in the editor, new and updated tests (stash flaps, pages, responsive), context docs and changelog, and all visual checks on desktop and phone. The older local Scout and search files were superseded by main and are kept in a git stash named "Local work before v3".
+
+**23 Dec 2026 — Home stores added to the study and previews (local only).** Studied DailyObjects, Joseph Joseph, Govee, Philips Hue, Nestasia, Freedom Tree and IKEA, and added them to `design/storefront-study/README.md`. The previews now hold gaming and home finds together: eight shelves in two aisles, five rooms, nine themed setups, a new Rooms page, a size drawing on finds and a finder that starts with the room (7 public finds, 32 marked samples). Sample photos are linked from Unsplash, not stored. Checked in Chrome at 1440, 375 and 320 px, light and dark at the first two, including all finder routes, filters, room points, swaps, missing photos and reduced motion. No storefront code changed. Not tested on a real phone.
+
+**23 Dec 2026 — Storefront study and previews (local only).** Studied Keychron, Razer, Higround, Starforge, Fictioo, SCUF and XOTIC PC for product display, content, finding and motion. Findings, timings and a use, change or skip list are in `design/storefront-study/README.md`. Added standalone preview pages in `design/storefront-study/previews` (home, browse, setups, setup, find, finder, motion) using the seven public finds and marked samples with original drawings, plus a `storefront-previews` launch configuration on port 8770. Checked in Chrome at 1440, 375 and 320 px, light and dark at the first two, with filters, saving, tabs, finder, phone sheet and reduced motion. Second round after owner feedback: finds now sit on exactly one of five shelves used everywhere, four themed setups have their own area with steps and swaps, and Home, Browse and the finder were rebuilt. The nine motion samples are unchanged. The storefront is unchanged. Open: whether to replace the live Desk, Tech, Home and Fun shelves, which ideas to build, whether a find gets a full page or keeps Quick View, and whether the finder is a page or part of Scout. The live finds need type, level and specs before most ideas can work.
+
+**Teaser thumbnail headline.** Updated the product-free cover to “LESS SEARCHING. BETTER FINDS.” and verified the replacement JPG in Downloads. The video remains unchanged.
+
+**Gaming setup cover revision.** Removed product imagery from the teaser thumbnail and centered the pixel raccoon. Verified the replacement JPEG in Downloads. The video is unchanged.
+
+**Gaming setup teaser cover.** Added a matching portrait JPEG in `video/launch-film/reviews/feature-teaser-v03` and verified the Downloads copies of the 25-second MP4 and thumbnail by SHA-256.
+
+**Gaming setup teaser v03.** Expanded the portrait preview to 25 seconds with a named Stash list, link sharing and Surprise Me after the mouse recommendation. Verified all 1,500 frames, inspected the closing title and checked audio levels in `video/launch-film/reviews/feature-teaser-v03`. The G304 remains an illustrative budget pick.
+
+**We Dig, You Find teaser v02.** Replaced the comparison story with a giant logo drop and a request for a budget gaming mouse leading to one illustrated G304 recommendation in `video/launch-film/reviews/feature-teaser-v02`. Verified 900 frames at 60 fps. The demo product has no assigned tier, so the budget pick needs editorial confirmation before release.
+
+**Faster Picks feature teaser v01.** Created a 15-second portrait preview in `video/launch-film/reviews/feature-teaser-v01` with an illustrated headphone comparison, Save to Stash and the original Coming Soon ending. Product weight sources are recorded in the manifest. Verified 900 decoded frames at 1080 × 1920, 60 fps. Review and promotional photo permissions remain open.
+
+**Launch thumbnails v01.** Created separate portrait and landscape compositions with the hero mascot, Stolen Eyes pixel raccoon and stacked wordmark in `video/launch-film/reviews/thumbnails-v01`. Checked reduced previews and 4K PNG and JPEG dimensions. Both JPEGs are under 1.2 MB.
+
+**Final 4K launch films v10.** Rendered the approved v09 Stolen Eyes opening at native resolution in both formats and assembled the remaining scenes from hash-verified v08 lossless frames. Both MP4s in `video/launch-film/reviews/final-4k-v10` decoded to 2,850 frames at 60 fps (47.5 seconds). Compared every frame at reduced resolution against v09 and verified identical decoded audio.
+
+**22 Dec 2026 — Full launch previews v09.** Replaced the opening nine seconds of both v08 films with the approved Stolen Eyes v02 intro. Adapted the throw, exit and logo placement for landscape. Both Full HD previews in `video/launch-film/reviews/launch-v09` decoded to 2,850 frames at 60 fps (47.5 seconds). Checked logo continuity and audio sync at five points. Original 4K masters preserved.
+
+**22 Dec 2026 — Stolen Eyes grip revision.** Redrew the paws and sleeves and adjusted the two-handed throw in `video/launch-film/reviews/stolen-eyes-v02`. Verified the 390-frame preview, 144-frame slow-motion detail and identical audio mix. Both launch films remain unchanged pending review.
+
+**22 Dec 2026 — Stolen Eyes standalone preview.** Rendered 210 new frames followed by 180 frames of the existing website reveal in `video/launch-film/reviews/stolen-eyes-v01`. Verified 390 decoded frames, listened to the mix and inspected the quarter-speed join. Pending approval before integration into either film.
+
+**22 Dec 2026 — Combined intro study.** Rendered the zipper and stolen eyes concept as a separate 4.5-second rough preview, `intro-studies/04-06-Secret.mp4`. Decoded 108 frames at 24 fps. Awaiting selection.
+
+**22 Dec 2026 — Intro studies.** Seven four-second portrait rough cuts in `video/launch-film/reviews/intro-studies`. Verified 672 frames in the combined 24 fps reel. Selection pending. Final launch cuts unchanged.
+
+**22 Dec 2026 — Final 4K cuts v08.** Both 53-second exports in `video/launch-film/reviews/final-4k-v08` feature six concurrent animated looks from 19.5 to 26 seconds. Removed the individual action sounds and one four-second music loop. Rendered landscape at 3840 × 2160 from source, portrait at 2160 × 3840. Verified 3,180 frames per cut, matching stereo AAC, closing hold and transition samples. Physical playback remains unchecked.
+
+**22 Dec 2026 — Original soundtrack touch-up v07.** Restored v02 and attenuated selected swishes and high notes over 4.73 seconds in total. Verified identical source audio before 34 seconds and after 51 seconds, unchanged picture streams and 57-second duration across all three exports in `video/launch-film/reviews/with-raccoon-v07`. The 26-second excerpt starts at 31 seconds.
+
+**22 Dec 2026 — Launch music v06.** Restored a continuous 120 BPM groove from the headphone reveal, with a shorter pause before the surprise. Verified unchanged opening WAV through frame 1989, preserved picture streams and matched stereo audio across three 57-second exports in `video/launch-film/reviews/with-raccoon-v06`. Review clip starts at 29 seconds. Physical device listening remains open.
+
+**22 Dec 2026 — Headphone reveal and ending v05.** Kept the v02 WAV through frame 1989 and rescored from frame 1990. In `video/launch-film/reviews/with-raccoon-v05`, all three full previews decode to 3,420 frames with identical v02 picture streams. The 26-second review clip starts at 31 seconds. Physical device listening remains open.
+
+**22 Dec 2026 — Quieter soundtrack v04.** Stripped back the score and effects in `video/launch-film/reviews/with-raccoon-v04`. Verified all three 57-second exports against v03 for identical picture streams and confirmed matching new audio across formats. Physical device listening remains open.
+
+**22 Dec 2026 — Launch soundtrack v03.** Replaced music and effects in both cuts and the 4K portrait export under `video/launch-film/reviews/with-raccoon-v03`. Verified unchanged video streams against v02, 3,420 decoded frames per file, matched stereo AAC and 57-second duration. Physical device listening remains open.
+
+**22 Dec 2026 — Outfit action video previews.** Added the six deployed actions to both full launch cuts in `video/launch-film/reviews/with-raccoon-v02`. Verified 57 seconds at 60 fps, matching audio and unchanged source frames outside the wardrobe. Physical device review remains open.
+
+**21 Dec 2026 — Launch video previews.** Full portrait and landscape review cuts in `video/launch-film/reviews/with-raccoon-v01` include the Raccoon naming and outfit concept at 00:16–00:26. Both run 49 seconds at 60 fps. Original cuts are preserved. Customization remains a planned feature.
+
+**21 Dec 2026 — Scout deployed from codex/scout-production on main a4cfe2d.** Production Worker c9004670-f472-488c-a53d-290557e761d9 serves 100% of traffic, replacing 3bbd0377-b5d9-4680-81a7-4c2878190a8f. Scout shares the production sentence parser, filters, spelling corrections and search alternatives. Typecheck, 273 tests including integration, build and dry run passed. Verified the live greeting, seven public finds, Logitech G304 alone for mouse and mice, HyperX alone for mouse pad, and Show finds at 390 px in Chrome. The release source is in the .tmp/scout-production worktree and has not been committed or pushed.
+
+**21 Dec 2026 — Scout storefront integration (local).** Connected the hero greeting, chat, movement, pause and pickup to the storefront. Scout uses the existing catalog results, search field, categories, Surprise me and URL. Added editable greeting and prompt fields. Moved the default position above the phone blurb and restored full canvas opacity. Typecheck, all 226 tests and production build passed. Local Chrome at 1366, 390 and 375 px covered the hero greeting, reload, reduced motion, both themes, mouse and emulated touch drag, idle walking, pause, category, no results and reset. With 15 dev products, “Find me a mouse” set q=mouse and showed five matches with the G304 first. This checkout uses the local search below, not the newer production worktree. No deployment or physical phone test.
+
+**21 Dec 2026 — Scout artwork and controls (local).** Ported the approved pixel artwork and separated idle timing, position preferences and search commands from rendering. Verification is recorded above.
+
+**21 Dec 2026 — Production mouse search.** The older local implementation below was superseded for deployment by a change to the sentence search on main d0f0aa4 in the codex/mouse-search worktree. All 269 tests passed. Deployed Worker e5b5bb5d-5724-4095-a883-d6a188863f47. Verified live in Chrome at 1366 and 390 px. “Mouse” and “mice” returned only the Logitech G304, and “mouse pad” returned only the HyperX pad.
+
+**21 Dec 2026 — Storefront search (local).** Keep original listing titles searchable and recognize model-only mice from sensor, DPI and tracking or report-rate facts. Recommended prioritizes matching types over accessory mentions. Confirmed the public G304 record lacks a product type. Typecheck, 223 tests and production build passed. Local Chrome at 1366 and 390 px with the seven public products showed the G304 before the HyperX pad for “mouse” and only the pad for “mouse pad”. No deployment or catalog edits.
+
 **22 Dec 2026 — Pet release checks (PR #55).** CI flagged parse5 7.3.0 via Cheerio. Overrode it to 8.1.1, with zero findings in the runtime audit. The importer uses cheerio/slim. Recheck this override when Cheerio updates its parser dependencies.
 
 **22 Dec 2026 — Outfit actions (local).** Added one action per outfit with wardrobe preview, manual replay and an idle performance before walking. Chrome at 1280 px verified motion in all six previews, chat replay, pause, idle bubble and catalog search. At 375 px reduced motion kept the previews still. Typecheck, 276 tests and production build passed. Local only.

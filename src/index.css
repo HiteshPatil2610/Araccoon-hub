@@ -35,8 +35,9 @@
   --ease-out: cubic-bezier(.2,.8,.2,1);
   --ease-pop: cubic-bezier(.34,1.45,.55,1);
   --ease-curtain: cubic-bezier(.83,0,.17,1);
-  --dur-fast: 160ms; --dur-base: 320ms; --dur-slow: 700ms; --dur-reveal: 1100ms;
+  --dur-fast: 160ms; --dur-mid: 240ms; --dur-base: 320ms; --dur-slow: 700ms; --dur-reveal: 1100ms;
   --stagger-step: 120ms;
+  --photo: #F5F5F4; /* behind product photos, in both themes: packshots come on white */
 }
 @media (max-width: 1023px) { :root { --nav-height: 80px; } }
 @media (max-width: 639px) { :root { --nav-height: 68px; } }
@@ -522,10 +523,6 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
 }
 
 /* Product tile image: always on white so Amazon packshots read cleanly in both themes */
-/* A collection link on the storefront: thumbnail, name and count in one tappable row. */
-.collection-card { display: flex; align-items: center; gap: 14px; min-height: 88px; padding: 12px 16px 12px 12px; transition: border-color var(--dur-fast, 150ms) var(--ease-cine), transform var(--dur-fast, 150ms) var(--ease-cine); }
-@media (hover: hover) { .collection-card:hover { border-color: var(--cd-red-500); transform: translateY(-2px); } }
-@media (prefers-reduced-motion: reduce) { .collection-card:hover { transform: none; } }
 /* Nav stash button (StashNavButton): the theme toggle's outline circle with a crimson count badge. On a save it
    fills crimson while the bookmark turns over and lands filled, two rings ripple out and the count rolls up
    (1100ms, picked by the owner on 12 November 2026). Reduced motion: no animation, the count just changes. */
@@ -579,7 +576,7 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
 .stash-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; background: #fff; color: var(--cd-ink-900, #0a0a0a); border: 1px solid rgb(0 0 0 / .18); transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast); }
 @media (hover: hover) { .stash-btn:hover { border-color: var(--cd-red-500); color: var(--cd-red-500); } }
 .stash-btn--on, .stash-btn--on:hover { background: var(--cd-red-500); border-color: var(--cd-red-500); color: #fff; }
-/* "Save to a list": a small panel (not a dialog) under the save button, on a card or in Quick View. */
+/* "Save to a list": a small panel (not a dialog) under the save button, on a card or a find's page. */
 .list-picker { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--card); color: var(--foreground); box-shadow: 0 18px 40px rgb(0 0 0 / .22); text-align: left; }
 .list-picker__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .list-picker__close { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -6px -6px -6px 0; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
@@ -600,17 +597,11 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
 .list-picker__link { display: inline-flex; align-items: center; min-height: 40px; font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .list-picker__done { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
 @media (hover: hover) { .list-picker__done:hover:not(:disabled) { background: var(--cd-red-500); border-color: var(--cd-red-500); color: #fff; } }
-/* On a card the picker floats over the photo; the card is lifted so the next row of cards cannot cover it. */
-.product-card--picking { z-index: 5; }
-.product-card__picker { position: absolute; top: 64px; left: 10px; right: 10px; z-index: 3; }
-.quick-view__picker { flex-basis: 100%; min-width: 0; }
 /* /stash: the row of lists, and the selected list's title with its actions. */
 .stash-lists { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
 .stash-lists__new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .stash-lists__new .field { width: min(320px, 100%); }
 .stash-list__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-/* Product card: a click anywhere opens Quick View. The real control is the "Quick view" button; its ::after
-   covers the card, so there is one focusable control (plus Save, layered above it). */
 /* Catalog controls and shared cards */
 .browse-head, .browse-tools, .browse-search, .browse-sort { display: flex; align-items: center; gap: 10px; }
 .browse-head { justify-content: space-between; flex-wrap: wrap; gap: 18px; }
@@ -702,19 +693,12 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
 }
 .search-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--foreground); color: var(--background); border-color: var(--foreground); }
 .find-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 28px clamp(12px,1.65vw,30px); }
-.browse-feature { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-m); background: var(--cd-red-500); color: white; text-align: left; overflow-wrap: anywhere; font: clamp(32px,4vw,60px)/.95 var(--font-display); }
-.browse-feature span { padding: 18px 14px 10px; font: 600 11px var(--font-sans); text-transform: uppercase; letter-spacing: .12em; }
-.browse-feature strong { padding-inline: 14px; font-weight: 400; }
-.browse-feature img { width: 100%; height: 0; min-height: 135px; flex: 1; object-fit: contain; object-position: center bottom; }
-.product-card__photo { background: #f5f5f4; border-radius: var(--radius-m); aspect-ratio: 1.09; }
+.product-card__photo { background: var(--photo); border-radius: var(--radius-m); aspect-ratio: 1.09; }
 .product-card__photo img { position: absolute; padding: 15% 9% 8%; mix-blend-mode: multiply; }
 .product-card__save { z-index: 2; }
 .product-card__badge { position: absolute; top: 12px; left: 10px; max-width: calc(100% - 70px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 6px 9px; border-radius: 22px; font-size: 11px; font-weight: 600; color: white; background: var(--cd-red-500); }
 .product-card__category { font-size: 11px; font-weight: 600; color: var(--muted-text); letter-spacing: .15em; text-transform: uppercase; margin: 14px 0 6px; }
 .product-card__title { font: 600 clamp(16px,1.5vw,22px)/1.18 var(--font-sans); letter-spacing: -.02em; text-transform: none; overflow-wrap: anywhere; }
-.product-card__open { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; min-height: 40px; }
-.product-card__open::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: var(--radius-m); }
-.product-card__open:focus-visible::after { outline: 2px solid var(--primary); outline-offset: 3px; }
 @media (hover: hover) {
   .browse-pill:hover, .browse-sort:hover { border-color: var(--foreground); }
 }
@@ -739,47 +723,10 @@ html.hero-opening body { animation: hero-opening-hold 4s step-end; }
   .report-table { font-size: .75rem; }
   .report-table :is(td, th) + :is(td, th) { padding-left: .375rem; }
 }
-/* Quick View opened by "Surprise me": the box mascot beside a one-line caption. */
-/* Quick view: image + actions on the left (sticky inside the dialog's scroll area), details on the right.
-   On phones it stacks image, actions, details so the Amazon button is reached before long spec lists. */
-@media (max-width: 639px) {
-  [role="dialog"]:has(.quick-view) { height: 100dvh; max-height: 100dvh; border-radius: 0; }
-  .quick-view__aside { display: contents !important; }
-  .quick-view__frame { grid-row: 1; }
-  .quick-view__surprise { grid-row: 5; }
-  .quick-view__body { grid-row: 2; }
-  .quick-view__buy { grid-row: 4; position: sticky; bottom: 0; z-index: 2; background: var(--card); padding-block: 8px max(8px, env(safe-area-inset-bottom)); }
-  .quick-view__frame { max-height: 34dvh; width: 100%; }
-}
-.quick-view { display: grid; gap: 20px; min-width: 0; }
-.quick-view__aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.quick-view__body { min-width: 0; }
-.quick-view__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Labels stay on one line; a button that does not fit moves to its own full-width row. */
-.quick-view__actions > .btn { flex: 1 1 auto; white-space: nowrap; padding-inline: 1rem; }
-.quick-view__surprise { margin: 0; }
-@media (min-width: 640px) {
-  .quick-view { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 28px; align-items: start; }
-  .quick-view__surprise { grid-column: 1 / -1; }
-  @media (min-height: 760px) { .quick-view__aside { position: sticky; top: 0; } }
-  /* Short windows: the white frame gets shorter (photo stays contained) so the actions still fit beside the scrolling details. */
-  .quick-view__aside .cd-still { max-height: 44vh; max-height: 44dvh; }
-  .quick-view__body { align-self: stretch; padding-left: 28px; border-left: 1px solid var(--line); margin-left: -1px; }
-}
-/* "More like this": a row of small tiles under the details; each one opens that find in place. */
-.quick-view__more { min-width: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-.quick-view__more-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
-.quick-view__tile { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; padding: 6px 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-m); background: transparent; color: inherit; text-align: left; cursor: pointer; transition: border-color var(--dur-fast) var(--ease-cine); }
-@media (hover: hover) { .quick-view__tile:hover { border-color: var(--cd-red-500); } }
-@media (hover: hover) { .quick-view__tile:hover img { transform: scale(1.04); } }
-.quick-view__tile-image { display: block; aspect-ratio: 1; border-radius: calc(var(--radius-m) - 4px); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06); }
-.quick-view__tile-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding: 0 4px; font-family: var(--font-display); font-size: 18px; line-height: 1; text-transform: uppercase; letter-spacing: var(--ls-display); overflow-wrap: anywhere; }
-@media (min-width: 640px) {
-  .quick-view__more-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
+/* A find opened by "Surprise me": the box mascot beside a one-line caption. */
 .surprise-note { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
 .surprise-note img { height: 56px; width: auto; flex: none; user-select: none; }
-/* The owner's own note in Quick View: a quiet pull quote with the one crimson accent. */
+/* The owner's own note on a find's page: a quiet pull quote with the one crimson accent. */
 .pick-note { margin: 16px 0 0; padding-left: 14px; border-left: 2px solid var(--cd-red-500); min-width: 0; }
 .pick-note blockquote { margin: 0; font-size: 1.0625rem; line-height: 1.45; font-weight: 500; overflow-wrap: anywhere; }
 .cd-still { position: relative; overflow: hidden; border-radius: var(--radius-m); background: #fff; }
@@ -813,12 +760,10 @@ button, a, input, select, textarea { touch-action: manipulation; }
 .skip-link:focus { transform: none; }
 [role=dialog] { overscroll-behavior: contain; }
 /* Phones: two compact cards per row and one scrolling row of category pills (both picked by the owner from previews, 13 November 2026).
-   The spec line moves out (Quick View has it), the owner badge sits on the photo so titles line up, and the save disc keeps a 44px tap area. */
+   The owner badge sits on the photo so titles line up, and the save disc keeps a 44px tap area. */
 @media (max-width: 639px) {
   .product-card__save { top: 6px; right: 6px; width: 36px; height: 36px; }
   .product-card__save::before { content: ''; position: absolute; inset: -4px; }
-  .product-card__picker { top: 48px; left: 6px; right: auto; width: 200%; }
-  .product-card:nth-child(even) .product-card__picker { left: auto; right: 6px; }
   .category-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none;
     margin-inline: calc(-1 * var(--page-gutter)); padding-inline: var(--page-gutter) 40px; scroll-padding-inline: var(--page-gutter);
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }

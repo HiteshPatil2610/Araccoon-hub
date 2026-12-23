@@ -1,56 +1,24 @@
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
-import { Moon, Sun, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Link, NavLink, useLocation } from 'react-router';
+import { ChevronDown, Menu, Moon, Sun, X } from 'lucide-react';
 import { useTheme } from '../lib/theme';
 import { HERO_CUES, SectionLabel, useHeroEntrance, usePrefersReducedMotion } from './cine';
 import { useSiteText } from '../lib/siteText';
 import { StashNavButton } from './StashNavButton';
-import { playStashFlaps, useStashFlaps } from '../lib/useStashFlaps';
-import { stashDirection } from '../lib/stashFlaps';
+import { useStashFlaps } from '../lib/useStashFlaps';
+import { useCatalog } from '../lib/useCatalog';
+import { inAisle, shelfList } from '../lib/shelfList';
+import { AISLES, ROOMS, SHELVES } from '../../shared/shelves';
+import { readyRooms, readySetups } from '../../shared/setups';
+import { ShopMenu } from './ShopMenu';
 import { BrandLogo } from './BrandLogo';
 
 const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
 
 /**
- * Scrolls to a storefront section. From another page it moves to the storefront inside the app (no full reload,
- * so the hero intro does not replay) and jumps once the section exists; a second jump corrects for content that
- * loaded above it, unless the visitor has started scrolling.
- */
-export function useSectionLink() {
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const onStorefront = pathname === '/' || pathname.startsWith('/find/');
-  const go = useCallback((id: string) => {
-    if (onStorefront) { document.getElementById(id)?.scrollIntoView({ behavior: smooth() }); return; }
-    let tries = 0;
-    let moved = false;
-    const stop = () => { moved = true; };
-    const guards = ['wheel', 'touchstart', 'keydown'] as const;
-    for (const type of guards) window.addEventListener(type, stop, { passive: true });
-    const done = () => { for (const type of guards) window.removeEventListener(type, stop); };
-    const jump = () => document.getElementById(id)?.scrollIntoView({ behavior: 'instant' });
-    const seek = () => {
-      if (document.getElementById(id)) { jump(); setTimeout(() => { if (!moved) jump(); done(); }, 700); }
-      else if (++tries < 120) requestAnimationFrame(seek);
-      else done();
-    };
-    const move = () => { navigate(`/#${id}`); requestAnimationFrame(seek); };
-    // Leaving Your lists plays the box flaps, as every other way out of it does; the jump happens behind them.
-    const direction = stashDirection(window.location.pathname, '/');
-    if (direction) playStashFlaps(direction, '/', move); else move();
-  }, [onStorefront, navigate]);
-  return { onStorefront, go };
-}
-
-/** A link to a storefront section (`/#finds`) that lands on it from any page. */
-export function SectionLink({ section: id, className, children }: { section: string; className?: string; children: ReactNode }) {
-  const section = useSectionLink();
-  return <a href={`/#${id}`} className={className} onClick={e => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); section.go(id); } }}>{children}</a>;
-}
-
-/**
  * Fixed nav. Sections marked data-nav-tone="dark" (the black hero) get a dark
- * nav with white type; everything else follows the page theme.
+ * nav with white type; everything else follows the page theme. "Browse" opens a panel with every shelf;
+ * below 1080px the links move into that panel, behind the menu button.
  */
 export function Navbar({ wordmarkStretched, onToggleWordmark }: { wordmarkStretched?: boolean; onToggleWordmark?: () => void }) {
   const introReady = useHeroEntrance();
@@ -60,7 +28,11 @@ export function Navbar({ wordmarkStretched, onToggleWordmark }: { wordmarkStretc
   const { dark, toggle } = useTheme();
   useStashFlaps();
   const [overDark, setOverDark] = useState(true);
-  const section = useSectionLink();
+  const onStorefront = useLocation().pathname === '/';
+  const [menu, setMenu] = useState(false);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const toggleMenu = (from: HTMLButtonElement) => { opener.current = from; setMenu(on => !on); };
+  const closeMenu = useCallback((refocus = false) => { setMenu(false); if (refocus) opener.current?.focus(); }, []);
 
   useEffect(() => { if (reducedMotion) setIntroDone(true); }, [reducedMotion]);
 
@@ -76,17 +48,22 @@ export function Navbar({ wordmarkStretched, onToggleWordmark }: { wordmarkStretc
     return () => observer.disconnect();
   }, []);
 
-  const minimal = section.onStorefront && overDark;
+  const minimal = onStorefront && overDark && !menu;
   return (
-    <header className={`cd-nav ${minimal ? 'cd-nav--minimal' : ''} ${overDark ? 'cd-nav--over-dark' : ''} ${introEnabled ? 'cd-nav--intro' : ''} ${introEnabled && introReady ? 'cd-nav--intro-shown' : ''}`} style={{ '--nav-entry-delay': `${HERO_CUES.nav}ms` } as CSSProperties}
+    <header className={`cd-nav ${minimal ? 'cd-nav--minimal' : ''} ${overDark && !menu ? 'cd-nav--over-dark' : ''} ${menu ? 'cd-nav--menu' : ''} ${introEnabled ? 'cd-nav--intro' : ''} ${introEnabled && introReady ? 'cd-nav--intro-shown' : ''}`} style={{ '--nav-entry-delay': `${HERO_CUES.nav}ms` } as CSSProperties}
       onFocusCapture={() => setIntroDone(true)} onAnimationEnd={e => { if (e.animationName === 'hero-nav-arrive') setIntroDone(true); }} data-morph-root>
       <a href="#main" className="skip-link">Skip to content</a>
       <div className="cd-nav__inner">
-        <Link to="/" onClick={e => { if (window.location.pathname === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); section.go('top'); } }} className="inline-flex items-center min-h-11 pt-1 justify-self-start" aria-label="Raccoon Hub home" data-morph="type">
+        <Link to="/" onClick={e => { if (window.location.pathname === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); window.scrollTo({ top: 0, behavior: smooth() }); } }} className="inline-flex items-center min-h-11 pt-1 justify-self-start" aria-label="Raccoon Hub home" data-morph="type">
           <BrandLogo textClassName={minimal ? 'hidden' : 'hidden min-[390px]:inline text-[22px] sm:text-[32px]'} />
         </Link>
+        <div className="cd-nav__links" data-morph="move">
+          <button type="button" className="cd-nav__link" aria-expanded={menu} aria-controls="shop-menu" onClick={e => toggleMenu(e.currentTarget)}>Browse <ChevronDown size={16} aria-hidden="true" /></button>
+          <NavLink to="/rooms" className="cd-nav__link">Rooms</NavLink>
+          <NavLink to="/setups" className="cd-nav__link">Setups</NavLink>
+          <NavLink to="/finder" className="cd-nav__link">Help me choose</NavLink>
+        </div>
         <div className="flex gap-2 justify-self-end items-center" data-morph="move">
-          {!minimal && <SectionLink section="finds" className="hidden sm:inline-flex min-h-11 items-center font-semibold">Browse</SectionLink>}
           <StashNavButton showLabel />
           {minimal && onToggleWordmark && !reducedMotion && (
             <button type="button" className="icon-btn wordmark-mode-btn" onClick={onToggleWordmark} aria-controls="hero-title">
@@ -96,14 +73,24 @@ export function Navbar({ wordmarkStretched, onToggleWordmark }: { wordmarkStretc
           <button type="button" onClick={toggle} className="icon-btn" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
             {dark ? <Sun className="w-[18px] h-[18px]" strokeWidth={1.5} /> : <Moon className="w-[18px] h-[18px]" strokeWidth={1.5} />}
           </button>
+          <button type="button" className="icon-btn cd-nav__menu" aria-label="Menu" aria-expanded={menu} aria-controls="shop-menu" onClick={e => toggleMenu(e.currentTarget)}>
+            {menu ? <X className="w-[18px] h-[18px]" strokeWidth={1.5} /> : <Menu className="w-[18px] h-[18px]" strokeWidth={1.5} />}
+          </button>
         </div>
       </div>
+      <ShopMenu open={menu} onClose={closeMenu} opener={opener} />
     </header>
   );
 }
 
-export function Footer({ categories = [], onBrowse }: { categories?: readonly string[]; onBrowse?: (category: string) => void }) {
+const footerLink = 'inline-flex min-h-11 items-center font-display text-xl hover:text-red transition-colors';
+
+export function Footer() {
   const text = useSiteText();
+  // Reads what the page already loaded; the footer never fetches the catalog on its own.
+  const { products } = useCatalog({ enabled: false });
+  const shelves = useMemo(() => shelfList(products ?? []), [products]);
+  const rooms = useMemo(() => readyRooms(readySetups(products ?? [])), [products]);
   return (
     <footer className="mt-auto bg-[var(--stage-bg)] text-[var(--stage-fg)] relative" data-morph-root>
       <div className="h-[3px] bg-[var(--cd-red-500)]" aria-hidden="true" />
@@ -119,13 +106,31 @@ export function Footer({ categories = [], onBrowse }: { categories?: readonly st
             <SectionLabel>About</SectionLabel>
             <p className="mt-4 text-sm text-[var(--stage-muted)] max-w-xs">{text.footerIdea}</p>
           </div>
-          <nav aria-label="Categories" data-morph="move">
-            <SectionLabel>Browse</SectionLabel>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3">
-              <li>{onBrowse ? <button className="min-h-11 font-display text-xl" onClick={() => onBrowse('All')}>All finds</button>
-                : <SectionLink section="finds" className="inline-flex min-h-11 items-center font-display text-xl">All finds</SectionLink>}</li>
-              {categories.map(c => <li key={c}><button type="button" onClick={() => onBrowse?.(c)} className="inline-flex min-h-11 items-center font-display text-xl hover:text-red transition-colors">{c}</button></li>)}
-            </ul>
+          <nav aria-label="Site" className="cd-footer__nav" data-morph="move">
+            {(['desk', 'home'] as const).map(aisle => {
+              const list = inAisle(shelves, aisle);
+              return list.length > 0 && (
+                <div key={aisle}>
+                  <SectionLabel>{AISLES[aisle]}</SectionLabel>
+                  <ul>{list.map(({ key }) => <li key={key}><Link to={`/browse?shelf=${key}`} className={footerLink}>{SHELVES[key].name}</Link></li>)}</ul>
+                </div>
+              );
+            })}
+            {rooms.length > 1 && (
+              <div>
+                <SectionLabel>Rooms</SectionLabel>
+                <ul>{rooms.map(room => <li key={room}><Link to={`/rooms/${room}`} className={footerLink}>{ROOMS[room].name}</Link></li>)}</ul>
+              </div>
+            )}
+            <div>
+              <SectionLabel>Explore</SectionLabel>
+              <ul>
+                <li><Link to="/browse" className={footerLink}>All finds</Link></li>
+                <li><Link to="/setups" className={footerLink}>Setups</Link></li>
+                <li><Link to="/finder" className={footerLink}>Help me choose</Link></li>
+                <li><Link to="/articles" className={footerLink}>Journal</Link></li>
+              </ul>
+            </div>
           </nav>
           <div className="text-sm text-[var(--stage-muted)]" data-morph="move">
             <SectionLabel className="text-[var(--stage-fg)]">Information</SectionLabel>
@@ -134,7 +139,6 @@ export function Footer({ categories = [], onBrowse }: { categories?: readonly st
               <summary className="cursor-pointer py-3">Privacy and saved lists</summary>
               <p>Your lists are kept in this browser. A shared link includes the list name and product references. Anyone with the link can see that copy. We record outbound product clicks. Amazon handles purchases on its site.</p>
             </details>
-            <Link to="/articles" className="inline-flex min-h-11 items-center mt-1 mr-4 eyebrow text-[var(--stage-muted)] hover:text-[var(--stage-fg)]">Journal</Link>
             <Link to="/admin" className="inline-flex min-h-11 items-center mt-1 eyebrow text-[var(--stage-muted)] hover:text-[var(--stage-fg)]">Owner sign-in</Link>
           </div>
           <div className="cd-footer__mascot">

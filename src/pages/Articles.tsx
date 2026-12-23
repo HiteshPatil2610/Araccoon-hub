@@ -7,11 +7,10 @@ import type { PublicProduct } from '../../shared/types';
 import { displayProduct } from '../lib/discovery';
 import { api } from '../lib/api';
 import { takeInitialProducts } from '../lib/initialData';
-import { useOutbound, type OutboundSource } from '../lib/outbound';
+import type { OutboundSource } from '../lib/outbound';
 import { usePageMeta } from '../lib/pageMeta';
-import { Navbar, Footer, Announcement, SectionLink } from '../components/SiteChrome';
+import { PublicPage } from '../components/PublicPage';
 import { ProductCard } from '../components/ProductCard';
-import { ProductOverlays } from '../components/ProductOverlays';
 import { SectionLabel, Viewfinder } from '../components/cine';
 import { NotFound } from './NotFound';
 
@@ -26,20 +25,6 @@ function Byline({ article }: { article: Article }) {
       {article.updated && <><span aria-hidden="true">·</span><span>Updated <time dateTime={article.updated}>{formatArticleDate(article.updated)}</time></span></>}
       {article.draft && <span className="text-red">Draft — not published</span>}
     </p>
-  );
-}
-
-/** Nav, footer and the padded main column shared by the journal and collection pages. */
-export function PublicPage({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="relative min-h-screen flex flex-col">
-      <Navbar />
-      <main id="main" tabIndex={-1} className="public-page relative flex-1 w-full max-w-[var(--page-max)] mx-auto px-[var(--page-gutter)] pt-[calc(var(--nav-height,96px)+40px)] pb-20">
-        {children}
-      </main>
-      <Footer />
-      <Announcement />
-    </div>
   );
 }
 
@@ -116,8 +101,6 @@ export function ArticlePage() {
 function ArticleView({ article }: { article: Article }) {
   usePageMeta(`${article.title} — Raccoon Hub`, article.description);
   const products = useArticleProducts(article.products);
-  const outbound = useOutbound();
-  const [quick, setQuick] = useState<PublicProduct | null>(null);
 
   return (
     <PublicPage>
@@ -141,7 +124,7 @@ function ArticleView({ article }: { article: Article }) {
           <h2 id="article-finds" className="text-[clamp(40px,5vw,72px)] leading-[.9] mt-3 mb-8">The finds</h2>
           <div className="find-grid">
             {products.map(p => (
-              <ProductCard key={p.id} product={p} onQuickView={setQuick} />
+              <ProductCard key={p.id} product={p} from={FROM_ARTICLE} />
             ))}
           </div>
         </section>
@@ -150,10 +133,9 @@ function ArticleView({ article }: { article: Article }) {
       {/* A next step once the reader reaches the end, instead of a dead end above the footer. */}
       <nav aria-label="After this article" className="mt-16 max-w-[72ch] mx-auto flex flex-wrap gap-3 border-t border-line pt-8">
         <Link to="/articles" className="btn"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to the journal</Link>
-        <SectionLink section="finds" className="btn btn-primary">Browse the finds <ArrowRight className="w-4 h-4" aria-hidden="true" /></SectionLink>
+        <Link to="/browse" className="btn btn-primary">Browse the finds <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
       </nav>
       <p className="mt-10 text-xs text-muted-fg max-w-[72ch] mx-auto">As an Amazon Associate, Raccoon Hub earns from qualifying purchases.</p>
-      <ProductOverlays quick={quick} onCloseQuick={() => setQuick(null)} outbound={outbound} from={FROM_ARTICLE} browse={products} onShow={setQuick} />
     </PublicPage>
   );
 }

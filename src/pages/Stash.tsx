@@ -1,41 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, BookmarkPlus, Pencil, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react';
 import type { PublicProduct } from '../../shared/types';
-import { displayProduct } from '../lib/discovery';
-import { api } from '../lib/api';
-import { takeInitialProducts } from '../lib/initialData';
-import { useOutbound, type OutboundSource } from '../lib/outbound';
+import { findPath } from '../../shared/finds';
+import { useCatalog } from '../lib/useCatalog';
+import type { OutboundSource } from '../lib/outbound';
 import { useNoIndex, usePageMeta } from '../lib/pageMeta';
 import { LIST_MAX, NAME_MAX, cleanName, useStashLists, type StashList } from '../lib/stash';
 import { matchShared, parseSharedList, sharedListPath } from '../lib/stashShare';
 import { shareLink } from '../lib/share';
 import { CompareFinds } from '../components/CompareFinds';
 import { ProductCard } from '../components/ProductCard';
-import { ProductOverlays } from '../components/ProductOverlays';
 import { ConfirmDialog } from '../components/Dialog';
 import { SectionLabel } from '../components/cine';
 import { useToast } from '../components/Toasts';
-import { PublicPage } from './Articles';
-import { SectionLink } from '../components/SiteChrome';
+import { PublicPage } from '../components/PublicPage';
 
 const FROM_STASH: OutboundSource = { source: 'stash', medium: 'stash_card' };
 const FROM_SHARED: OutboundSource = { source: 'shared_list', medium: 'shared_list_card' };
-
-/** The published catalog (embedded in the page when there is one, else from the API), with display copy. */
-function useCatalog(): [PublicProduct[] | null, boolean, () => void] {
-  const [products, setProducts] = useState<PublicProduct[] | null>(() => takeInitialProducts());
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (products) return;
-    let live = true;
-    api.products().then(list => { if (live) setProducts(list); }).catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [products, attempt]);
-  const withCopy = useMemo(() => products?.map(displayProduct) ?? null, [products]);
-  return [withCopy, failed, () => { setFailed(false); setAttempt(a => a + 1); }];
-}
 
 function finds(products: PublicProduct[] | null, list: StashList | undefined) {
   if (!products || !list) return { finds: [] as PublicProduct[], missing: 0 };
@@ -45,11 +27,6 @@ function finds(products: PublicProduct[] | null, list: StashList | undefined) {
 }
 
 const count = (n: number) => `${n} ${n === 1 ? 'find' : 'finds'}`;
-
-// The router keeps the previous page's scroll position, and these pages are often opened from far down the catalog.
-function useStartAtTop() {
-  useEffect(() => { window.scrollTo(0, 0); }, []);
-}
 
 function CatalogFailed({ retry }: { retry: () => void }) {
   return (
@@ -65,13 +42,11 @@ function CatalogFailed({ retry }: { retry: () => void }) {
 export function StashPage() {
   usePageMeta('Your stash — Raccoon Hub', 'Your saved lists of finds, kept in this browser.');
   useNoIndex();
-  useStartAtTop();
   const stash = useStashLists();
   const toast = useToast();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [products, failed, retry] = useCatalog();
-  const outbound = useOutbound();
-  const [quick, setQuick] = useState<PublicProduct | null>(null);
+  const { products, error: failed, retry } = useCatalog();
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [renaming, setRenaming] = useState(false);
@@ -96,7 +71,7 @@ export function StashPage() {
 
   return (
     <PublicPage>
-      <SectionLink section="finds" className="inline-flex items-center gap-2 min-h-11 eyebrow text-muted-fg hover:text-fg"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> All finds</SectionLink>
+      <Link to="/browse" className="inline-flex items-center gap-2 min-h-11 eyebrow text-muted-fg hover:text-fg"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> All finds</Link>
       <header className="mt-4 border-b border-line pb-6">
         <h1 className="text-[clamp(48px,7vw,96px)] leading-none">Your stash<span className="text-red">.</span></h1>
         <p className="mt-3 text-muted-fg">Saved in this browser. No account needed.</p>
@@ -150,7 +125,7 @@ export function StashPage() {
           </div>
         ) : shown.finds.length ? (
           <div className="find-grid mt-4">
-            {shown.finds.map(p => <ProductCard key={p.id} product={p} onQuickView={setQuick} />)}
+            {shown.finds.map(p => <ProductCard key={p.id} product={p} from={FROM_STASH} />)}
           </div>
         ) : (
           <div className="panel p-10 max-w-xl mx-auto text-center mt-10">
@@ -158,15 +133,14 @@ export function StashPage() {
             <p className="eyebrow text-muted-fg">Empty list .</p>
             <h3 className="text-4xl mt-3">Nothing saved here yet.</h3>
             <p className="text-sm text-muted-fg mt-3">Tap a bookmark to save a find. Use Change list to organize it.</p>
-            <SectionLink section="finds" className="btn btn-primary mt-6">Browse the finds</SectionLink>
+            <Link to="/browse" className="btn btn-primary mt-6">Browse the finds</Link>
           </div>
         )}
-        <CompareFinds finds={shown.finds} onOpen={setQuick} />
+        <CompareFinds finds={shown.finds} onOpen={find => navigate(findPath(find), { state: { from: FROM_STASH } })} />
         {shown.missing > 0 && <p className="mt-6 text-sm text-muted-fg">{count(shown.missing)} in this list {shown.missing === 1 ? 'is' : 'are'} no longer available and {shown.missing === 1 ? 'is' : 'are'} not shown.</p>}
       </section>
 
       <p className="mt-16 text-xs text-muted-fg">As an Amazon Associate, Raccoon Hub earns from qualifying purchases.</p>
-      <ProductOverlays quick={quick} onCloseQuick={() => setQuick(null)} outbound={outbound} from={FROM_STASH} browse={shown.finds} onShow={setQuick} />
       <ConfirmDialog open={deleting} title={`Delete “${selected.name}”?`} confirmLabel="Delete list" danger
         message={<>The list and its name are removed from this browser. Its finds stay in any other list you saved them to.</>}
         onClose={() => setDeleting(false)}
@@ -188,13 +162,10 @@ export function SharedListPage() {
   const shared = useMemo(() => parseSharedList(search), [search]);
   usePageMeta(`${shared.name} — a list on Raccoon Hub`, 'A list of finds someone shared from Raccoon Hub.');
   useNoIndex();
-  useStartAtTop();
   const stash = useStashLists();
   const toast = useToast();
   const navigate = useNavigate();
-  const [products, failed, retry] = useCatalog();
-  const outbound = useOutbound();
-  const [quick, setQuick] = useState<PublicProduct | null>(null);
+  const { products, error: failed, retry } = useCatalog();
   const shown = useMemo(() => (products ? matchShared(products, shared.keys) : { finds: [], missing: 0 }), [products, shared.keys]);
 
   const keep = () => {
@@ -206,7 +177,7 @@ export function SharedListPage() {
 
   return (
     <PublicPage>
-      <SectionLink section="finds" className="inline-flex items-center gap-2 min-h-11 eyebrow text-muted-fg hover:text-fg"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> All finds</SectionLink>
+      <Link to="/browse" className="inline-flex items-center gap-2 min-h-11 eyebrow text-muted-fg hover:text-fg"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> All finds</Link>
       <header className="mt-4 border-b border-line pb-6">
         <SectionLabel>A shared list</SectionLabel>
         <h1 className="text-[clamp(48px,8vw,112px)] leading-[.86] mt-4 break-words">{shared.name}</h1>
@@ -223,20 +194,19 @@ export function SharedListPage() {
         </div>
       ) : shown.finds.length ? (
         <div className="find-grid mt-10">
-          {shown.finds.map(p => <ProductCard key={p.id} product={p} onQuickView={setQuick} />)}
+          {shown.finds.map(p => <ProductCard key={p.id} product={p} from={FROM_SHARED} />)}
         </div>
       ) : (
         <div className="panel p-10 max-w-xl mx-auto text-center mt-10">
           <img src="/art/video-concept/raccoon-picks-box-720.webp" alt="" width={604} height={720} loading="lazy" decoding="async" draggable={false} className="mx-auto h-32 w-auto mb-4 select-none" />
           <h2 className="text-4xl">Nothing to show here.</h2>
           <p className="text-sm text-muted-fg mt-3">This list is empty, or its finds are no longer available.</p>
-          <SectionLink section="finds" className="btn btn-primary mt-6">Browse the finds</SectionLink>
+          <Link to="/browse" className="btn btn-primary mt-6">Browse the finds</Link>
         </div>
       )}
       {shown.missing > 0 && shown.finds.length > 0 && <p className="mt-6 text-sm text-muted-fg">{count(shown.missing)} from this list {shown.missing === 1 ? 'is' : 'are'} no longer available.</p>}
 
       <p className="mt-16 text-xs text-muted-fg">As an Amazon Associate, Raccoon Hub earns from qualifying purchases.</p>
-      <ProductOverlays quick={quick} onCloseQuick={() => setQuick(null)} outbound={outbound} from={FROM_SHARED} browse={shown.finds} onShow={setQuick} />
     </PublicPage>
   );
 }

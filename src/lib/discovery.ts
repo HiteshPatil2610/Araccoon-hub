@@ -1,8 +1,10 @@
 import type { PublicProduct } from '../../shared/types';
 import { descriptionSummary, formatProductCopy } from '../../shared/productCopy';
+import { factsOf, typeOf, typePlural } from '../../shared/shelves';
 
 export function displayProduct(product: PublicProduct): PublicProduct {
-  return { ...product, ...formatProductCopy(product.title, product.description) };
+  // Read the type from the original listing title: the short name shown to visitors may no longer say what the thing is.
+  return { ...product, ...formatProductCopy(product.title, product.description), productType: typeOf(product) };
 }
 
 // Keep persisted categories and existing links intact. Legacy imports defaulted to Tech.
@@ -27,7 +29,7 @@ export function indexCatalog(products: PublicProduct[]) {
   return products.map(product => {
     const groups = shelves(product);
     const { title, description, category, brand, productType } = product;
-    const keywords = [title, description, category, brand, productType, ...groups, ...product.specs.flatMap(s => [s.name, s.value])].join(' ').toLowerCase();
+    const keywords = [title, description, category, brand, productType, productType ? typePlural(productType) : '', ...groups, ...product.specs.flatMap(s => [s.name, s.value])].join(' ').toLowerCase();
     return { product, groups, keywords };
   });
 }
@@ -39,6 +41,6 @@ export function cardTitle(title: string) {
 }
 
 export function cardSummary(product: PublicProduct) {
-  const specs = product.specs.filter(s => s.value.length <= 24).slice(0, 2);
-  return specs.length ? specs.map(s => s.value).join(' · ') : descriptionSummary(product.description);
+  const facts = factsOf(product).filter(s => s.value.length <= 24).slice(0, 2);
+  return facts.length ? facts.map(s => s.value).join(' · ') : descriptionSummary(product.description);
 }
