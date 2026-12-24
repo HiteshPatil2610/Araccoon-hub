@@ -9,7 +9,7 @@ import { priceBandOf } from '../../shared/priceBands';
 const find = (id: string, o: Partial<PublicProduct> & { price?: number } = {}): PublicProduct => {
   const { price, ...rest } = o;
   return {
-    id, title: id, description: '', category: 'Tech & Gadgets', rating: 0, reviewCount: 0, imageUrl: 'https://example.test/a.jpg',
+    id, title: id, description: '', category: 'Tech & Gadgets', rating: 0, reviewCount: 0, imageFit: 'contain', imageUrl: 'https://example.test/a.jpg',
     featured: false, badge: null, pickNote: null, brand: null, productType: null, tier: null, specs: [],
     priceBand: priceBandOf(price), store: 'amazon.in', createdAt: '2026-12-01T00:00:00Z', ...rest,
   };

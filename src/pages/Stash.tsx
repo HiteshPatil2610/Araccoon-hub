@@ -119,7 +119,7 @@ export function StashPage() {
           </details>}
         </div>
 
-        {failed ? <CatalogFailed retry={retry} /> : !products ? (
+        {failed ? <CatalogFailed retry={retry} /> : !products && selected.ids.length ? (
           <div className="find-grid mt-4" aria-busy="true" aria-label="Loading finds">
             {Array.from({ length: Math.min(4, Math.max(1, selected.ids.length)) }, (_, i) => <div key={i} className="panel h-64 sm:h-96 !bg-muted" />)}
           </div>

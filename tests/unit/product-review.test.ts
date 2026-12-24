@@ -10,7 +10,7 @@ const item: Product = {
   priceInr: 800, priceBand: 'under-1k', priceCheckedAt: new Date(now).toISOString(), rating: 0, reviewCount: 0,
   status: 'published', listing: { status: 'ok', checkedAt: null }, linkHealthy: true,
   store: 'amazon.in', affiliateUrl: 'https://www.amazon.in/dp/B0TEST0001', affiliateTag: null, subId: null,
-  imageUrl: '', imagePublicId: null, createdAt: '', updatedAt: '', sortOrder: 0, featured: false,
+  imageFit: 'contain', imageUrl: '', imagePublicId: null, createdAt: '', updatedAt: '', sortOrder: 0, featured: false,
 };
 const row = (changes: Partial<Product>) => productReview({ ...item, ...changes }, now);
 

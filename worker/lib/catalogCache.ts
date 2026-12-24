@@ -5,7 +5,7 @@ import type { AppEnv } from '../app';
 export const catalogCache: MiddlewareHandler<AppEnv> = async (c, next) => {
   const { pageCache, config } = c.get('deps');
   const url = new URL(c.req.url);
-  const plain = ['/api/products', '/api/collections', '/api/site-text'].includes(url.pathname) && !url.search;
+  const plain = ['/api/products', '/api/collections', '/api/setups', '/api/site-text'].includes(url.pathname) && !url.search;
   const page = url.pathname === '/api/products' && /^\?pageSize=250&page=([1-9]|1[0-9]|20)$/.test(url.search);
   if (!pageCache || c.req.method !== 'GET' || !(plain || page)) return next();
 

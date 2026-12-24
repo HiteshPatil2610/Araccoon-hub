@@ -11,7 +11,7 @@ export async function storefrontPreview(request: Request, assets: { fetch(reques
   if (path === '/api/site-text') {
     return Response.json({ ...DEFAULT_SITE_TEXT, emptyCatalog: 'Preview only. The live catalog is disconnected.' }, { headers });
   }
-  if (path === '/api/products' || path === '/api/collections') return Response.json([], { headers });
+  if (path === '/api/products' || path === '/api/collections' || path === '/api/setups') return Response.json([], { headers });
   if (path.startsWith('/api/') || path.startsWith('/r/') || path === '/sitemap.xml') {
     return Response.json({ error: 'Unavailable in this preview.' }, { status: 404, headers });
   }

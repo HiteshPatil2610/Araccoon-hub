@@ -3,11 +3,13 @@ import { RotateCcw } from 'lucide-react';
 import { api, HttpError } from '../lib/api';
 import { useReplaceSiteText } from '../lib/siteText';
 import { PageHeader } from './AdminLayout';
+import { HomeOrder } from './HomeOrder';
 import { useToast } from '../components/Toasts';
-import { SITE_TEXT_GROUPS, SITE_TEXT_KEYS, siteTextField, type SiteText, type SiteTextKey, type SiteTextPatch, type SiteTextState } from '../../shared/siteText';
+import { SITE_TEXT_GROUPS, SITE_TEXT_KEYS, siteTextField, type SiteText, type SiteTextGroup, type SiteTextKey, type SiteTextPatch, type SiteTextState } from '../../shared/siteText';
 
 /** Owner editor for the short storefront copy (announcement, hero, footer, search snippet). */
 // Retain legacy overrides in storage for compatibility, but only expose rendered fields.
+const PAGE_LINKS: Partial<Record<SiteTextGroup, string>> = { 'Home page': '/', 'Browse page': '/browse', 'Setups page': '/setups', 'Rooms page': '/rooms', 'Help me choose page': '/finder' };
 const editable = SITE_TEXT_KEYS.filter(key => !key.startsWith('heroLine'));
 
 export function SiteTextEditor() {
@@ -70,7 +72,7 @@ export function SiteTextEditor() {
 
   return (
     <div>
-      <PageHeader title="Site text" subtitle="Change the wording visitors see on your site, without touching code. Saved changes show on the live site within a minute. Use Reset to go back to the original wording." />
+      <PageHeader title="Pages & text" subtitle="Choose what the home page shows and change the wording on every page. Saved changes show on the live site within a minute. Use Reset to go back to the original wording." />
       {loadError && <p role="alert" className="field-error">{loadError}</p>}
       {!form && !loadError && <p className="text-sm text-muted-fg" role="status">Loading…</p>}
       {form && state && (
@@ -79,10 +81,11 @@ export function SiteTextEditor() {
             <p ref={errorRef} role="alert" tabIndex={-1} className="field-error">Please review the highlighted fields. Your text is still here.</p>
           )}
           {SITE_TEXT_GROUPS.map(group => (
-            <fieldset key={group} className="space-y-5">
-              <legend className="eyebrow text-muted-fg mb-3">{group}</legend>
-              {editable.filter(key => siteTextField(key).group === group).map(key => {
+            <fieldset key={group} className="space-y-5 border-t border-line pt-5 first-of-type:border-0 first-of-type:pt-0">
+              <legend className="text-lg font-bold mb-3">{group}{PAGE_LINKS[group] && <a href={PAGE_LINKS[group]} target="_blank" rel="noopener" className="ml-3 text-sm font-semibold underline underline-offset-4">View page</a>}</legend>
+              {editable.filter(key => siteTextField(key).group === group).sort((a, b) => Number(!!siteTextField(b).layout) - Number(!!siteTextField(a).layout)).map(key => {
                 const field = siteTextField(key);
+                if (field.layout) return <HomeOrder key={key} value={form[key]} disabled={saving} onChange={value => setForm({ ...form, [key]: value })} />;
                 const id = `st-${key}`;
                 const value = form[key];
                 const custom = state.customized.includes(key);
@@ -115,7 +118,7 @@ export function SiteTextEditor() {
               })}
             </fieldset>
           ))}
-          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-line">
+          <div className="sticky bottom-0 z-10 -mx-5 -mb-5 px-5 py-3 flex flex-wrap items-center gap-3 border-t border-line bg-[var(--card)]">
             <button type="submit" className="btn btn-primary" disabled={saving || !changed.length}>{saving ? 'Saving…' : 'Save changes'}</button>
             <button type="button" className="btn" disabled={saving || !changed.length} onClick={() => setForm(state.values)}>Discard</button>
             <span className="text-sm text-muted-fg" role="status">

@@ -1,4 +1,4 @@
-import { actionDuration, actionProgress, clamp, idleCycle, savedPosition, type Outfit, type Position } from './scout';
+import { actionDuration, QUIET_MS, actionProgress, clamp, idleCycle, idleFor, savedPosition, defaultPet, type PetLook, type Position } from './scout';
 import { drawScout } from './scoutArt';
 
 const storageKey = 'araccoon_scout_position';
@@ -9,8 +9,9 @@ interface Drag {
 }
 
 function initialPosition() {
-  try { return savedPosition(localStorage.getItem(storageKey)); }
-  catch { return savedPosition(null); }
+  const narrow = innerWidth < 768;
+  try { return savedPosition(localStorage.getItem(storageKey), narrow); }
+  catch { return savedPosition(null, narrow); }
 }
 
 function viewport() {
@@ -34,12 +35,13 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
   const events = new AbortController();
   const { signal } = events;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let outfit: Outfit = 'Original';
+  let look: PetLook = defaultPet;
   let position = initialPosition();
   let drag: Drag | null = null;
   let route: ReturnType<typeof walkTo> | null = null;
-  let leg = 0, lastVisit = performance.now(), landing = -Infinity, helloAt = -Infinity, until = -Infinity;
-  let gazeX = 1, gazeY = 0, ignoreClick = false, paused = false;
+  let leg = 0, lastActive = performance.now(), resting = false, landing = -Infinity, helloAt = -Infinity, until = -Infinity;
+  const gazeX = 1, gazeY = 0;
+  let ignoreClick = false, paused = false;
   let actionAt = -Infinity;
   let timer = 0, frame = 0;
 
@@ -59,8 +61,12 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
     const space = side ? height : Math.max(y, below);
     panel.style.maxHeight = Math.min(height - 12, Math.max(154, space - 16)) + 'px';
     const ph = panel.offsetHeight;
-    at(panel, clamp(side ? (right > x ? x + size + 5 : x - pw - 5) : x + (size - pw) / 2, 6, width - pw - 6),
-      clamp(side ? y + (size - ph) / 2 : below > y ? y + size + 4 : y - ph - 4, 6, height - ph - 6));
+    const px = clamp(side ? (right > x ? x + size + 9 : x - pw - 9) : x + (size - pw) / 2, 6, width - pw - 6);
+    const py = clamp(side ? y + (size - ph) / 2 : below > y ? y + size + 8 : y - ph - 8, 6, height - ph - 6);
+    at(panel, px, py);
+    // The bubble's tail points at the pet, wherever the two ended up.
+    panel.dataset.tail = side ? (right > x ? 'left' : 'right') : below > y ? 'top' : 'bottom';
+    panel.style.setProperty('--tail', Math.round(side ? clamp(y + size / 2 - py, 28, ph - 28) : clamp(x + size / 2 - px, 28, pw - 28)) + 'px');
   }
 
   function stop() {
@@ -72,7 +78,10 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
     stop();
     if (!ctx || document.hidden || pet.closest('[inert]')) return;
     const t = performance.now(), still = motion.matches || paused;
-    const { seconds, leg: next } = idleCycle(t - lastVisit, still || !!drag || !panel.hidden || pet.matches(':focus-visible'));
+    const idle = idleFor(t - lastActive);
+    // While the visitor is using the site the pet stands still, unless they are playing with it.
+    resting = still || (idle === null && !drag && t - actionAt >= actionDuration && t - helloAt >= 2650 && t - landing >= 700 && t >= until);
+    const { seconds, leg: next } = idleCycle(idle ?? 0, still || idle === null || !!drag || !panel.hidden || pet.matches(':focus-visible'));
     if (next !== leg) {
       leg = next;
       const { width, height } = viewport();
@@ -91,13 +100,25 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
     hint.hidden = t - helloAt >= 2650 || still;
     pet.classList.toggle('is-held', !!held && !still);
     const action = still || drag ? 0 : actionProgress(t - actionAt, seconds);
-    drawScout(ctx, { t, action, seconds, gazeX, gazeY, route, stride, helloAt, landing, drag: held, still, until }, outfit);
+    drawScout(ctx, { t, action, seconds, gazeX, gazeY, route, stride, helloAt, landing, drag: held, still: resting, until }, look);
     if (route) frame = requestAnimationFrame(render);
-    else if (!still) timer = window.setTimeout(render, action || held || !hint.hidden || t - landing < 300 ? 60 : 105);
+    else if (resting) { if (!still) timer = window.setTimeout(render, Math.max(50, QUIET_MS - (t - lastActive) + 10)); }
+    else timer = window.setTimeout(render, action || held || !hint.hidden || t - landing < 300 ? 60 : 105);
+  }
+
+  /** Any use of the page stops the pet where it is and starts its wait again. */
+  function busy() {
+    lastActive = performance.now();
+    if (resting || drag) return;
+    route = null;
+    leg = 0;
+    render();
   }
 
   function wake() {
-    lastVisit = performance.now();
+    lastActive = performance.now();
+    route = null;
+    leg = 0;
     actionAt = helloAt = -Infinity;
     render();
   }
@@ -156,20 +177,7 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
     move(pet.offsetLeft + step * dir[0], pet.offsetTop + step * dir[1]);
     save();
   }, { signal });
-  document.addEventListener('pointermove', e => {
-    if (drag || paused || motion.matches || e.pointerType === 'touch') return;
-    const r = pet.getBoundingClientRect(), range = r.width * .6;
-    const dx = e.clientX - r.left - r.width * 36 / 64, dy = e.clientY - r.top - r.height * 24 / 64;
-    const near = Math.hypot(dx, dy) < r.width * .85;
-    if (near) lastVisit = performance.now();
-    else if (performance.now() - lastVisit >= 6000) return;
-    const x = Math.round(clamp(dx / range, -1, 1)), y = Math.round(clamp(dy / range, -1, 1) * 4) / 4;
-    if (x !== gazeX || y !== gazeY || (near && route)) {
-      gazeX = x;
-      gazeY = y;
-      render();
-    }
-  }, { signal });
+  for (const type of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'scroll', 'keydown', 'input']) window.addEventListener(type, busy, { signal, passive: true, capture: true });
   const resize = new ResizeObserver(place);
   resize.observe(panel);
   resize.observe(pet);
@@ -185,14 +193,14 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
   return {
     greet() {
       if (motion.matches || paused || !panel.hidden || drag) return;
-      lastVisit = helloAt = performance.now();
+      helloAt = performance.now();
       render();
       place();
     },
-    update(frozen: boolean, look: Outfit) { paused = frozen; outfit = look; wake(); place(); },
+    update(frozen: boolean, next: PetLook) { paused = frozen; look = next; wake(); place(); },
     perform() {
       if (motion.matches || paused || drag || performance.now() - actionAt < actionDuration) return;
-      lastVisit = actionAt = performance.now();
+      actionAt = performance.now();
       render();
     },
     found() { until = performance.now() + 1400; render(); },

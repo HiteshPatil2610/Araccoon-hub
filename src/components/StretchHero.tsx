@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { ArrowDown } from 'lucide-react';
-import { HERO_CUES, HeroBlackout, HeroDisc, useHeroEntrance, usePrefersReducedMotion } from './cine';
+import { HERO_CUES, HeroDisc, useHeroEntrance, usePrefersReducedMotion } from './cine';
 import { HeroMascot } from './HeroMascot';
-import { gazeToward, glyph, INTRO_EXPRESSIONS, heights, INTRO_END, introFrame, introStretchHeights, offset, stops, WORD } from '../lib/heroLetters';
+import { gazeToward, glyph, heights, offset, stops, WORD } from '../lib/heroLetters';
 import './stretchHero.css';
 
 // Sample only the artwork on layout changes. The pointer loop never reads pixels.
@@ -11,7 +11,8 @@ function measure(root: HTMLElement, image: HTMLImageElement, svg: SVGSVGElement)
   const box = svg.getBoundingClientRect();
   const rect = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
   const circle = rect('.cd-hero__disc');
-  const mascot = image.getBoundingClientRect();
+  // The picture itself may be on its way up during the opening; its frame is already in place.
+  const mascot = image.parentElement!.getBoundingClientRect();
   const gap = Math.max(4, Math.round(Math.min(box.width * .008, host.height * .011)));
   const bottom = Math.min(rect('p').top, rect('button').top) - Math.max(20, host.height * .033);
   const sy = box.height / 370;
@@ -52,26 +53,20 @@ type Gaze = { gx: number; gy: number };
 const EYES = [4, 5];
 const REST: Gaze = { gx: 1, gy: 0 };
 
-function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
+function useWordmark(reduced: boolean, stretched: boolean) {
   const ref = useRef<HTMLElement>(null);
-  const state = useRef({ reduced, stretched, entry });
+  const state = useRef({ reduced, stretched });
   const kick = useRef(() => {});
   useLayoutEffect(() => {
-    state.current = { reduced, stretched, entry };
+    state.current = { reduced, stretched };
     kick.current();
-  }, [reduced, stretched, entry]);
+  }, [reduced, stretched]);
 
   useLayoutEffect(() => {
     const root = ref.current!;
     const svg = root.querySelector('svg.wordmark') as SVGSVGElement;
     const image = root.querySelector<HTMLImageElement>('.cd-hero__figure > img')!;
     const paths = svg.querySelectorAll<SVGPathElement>(':scope > path');
-    const expressions = svg.querySelectorAll<SVGGElement>('.intro-expression');
-    const expressionPaths = [...expressions].map(group => Array.from(group.querySelectorAll('path')));
-    const show = (path: SVGPathElement, opacity: number) => {
-      if (opacity === 1) path.removeAttribute('opacity');
-      else if (path.getAttribute('opacity') !== String(opacity)) path.setAttribute('opacity', String(opacity));
-    };
     let frame = 0, last = 0;
     let visible = true, dirty = true;
     let layout: ReturnType<typeof measure>;
@@ -79,34 +74,12 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
     let eyes = [REST, REST];
     let pointer: { x: number; y: number } | null = null;
     let pointerRect: DOMRect | null = null;
-    let intro = state.current.entry !== 'done' && !state.current.reduced;
-    let introStart: number | null = null;
-    let introBox: DOMRect | null = null;
     let stretchWasActive: boolean | undefined;
 
     function schedule() {
       if (visible && !frame) frame = requestAnimationFrame(tick);
     }
     kick.current = schedule;
-    function drawIntro(t: number) {
-      const box = introBox ??= svg.getBoundingClientRect();
-      introFrame(t, box.width / 1050, box.height / 370).forEach(({ d, x, y, opacity, inkOpacity, expressions: poses, scaleX = 1, scaleY = 1 }, i) => {
-        const path = paths[i]!;
-        const squash = scaleX !== 1 || scaleY !== 1 ? ` scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)})` : '';
-        const transform = `translate(${x} ${y})${squash}`;
-        if (path.getAttribute('d') !== d) path.setAttribute('d', d);
-        if (path.getAttribute('transform') !== transform) path.setAttribute('transform', transform);
-        show(path, inkOpacity ?? opacity);
-        poses?.forEach(({ opacity: alpha, transform: pose }, cue) => {
-          const extra = expressionPaths[i - 4]![cue]!;
-          show(extra, alpha);
-          if (alpha > 0) {
-            const transform = extra.hasAttribute('data-mirror') ? pose + ' translate(100 0) scale(-1 1)' : pose;
-            if (extra.getAttribute('transform') !== transform) extra.setAttribute('transform', transform);
-          }
-        });
-      });
-    }
     function refreshLayout() {
       layout = measure(root, image, svg);
       if (pointer) pointerRect = svg.getBoundingClientRect();
@@ -114,41 +87,7 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
     }
     function tick(now: number) {
       frame = 0;
-      const { reduced, stretched, entry } = state.current;
-      if (intro) {
-        if (entry === 'playing' && introStart === null) introStart = now;
-        const t = introStart === null ? 0 : now - introStart;
-        if (!reduced && entry !== 'done') {
-          if (t < INTRO_END) {
-            drawIntro(t);
-            if (introStart !== null) schedule();
-            return;
-          }
-          expressions.forEach(group => { if (!group.hasAttribute('display')) group.setAttribute('display', 'none'); });
-          if (stretched && t < INTRO_END + HERO_CUES.phoneSettle) {
-            if (dirty) refreshLayout();
-            const settling = introStretchHeights(t, layout.limits);
-            paths.forEach((path, i) => {
-              const d = glyph(WORD[i]!, settling[i]!, settling[i + 4]);
-              const transform = `translate(${offset(i)} 0)`;
-              if (d && path.getAttribute('d') !== d) path.setAttribute('d', d);
-              if (path.getAttribute('transform') !== transform) path.setAttribute('transform', transform);
-              path.removeAttribute('opacity');
-              current[i] = settling[i]!;
-            });
-            current[10] = settling[10]!;
-            current[11] = settling[11]!;
-            schedule();
-            return;
-          }
-        }
-        intro = false;
-        expressions.forEach(group => group.setAttribute('display', 'none'));
-        paths.forEach((path, i) => {
-          path.setAttribute('transform', `translate(${offset(i)} 0)`);
-          path.removeAttribute('opacity');
-        });
-      }
+      const { reduced, stretched } = state.current;
       const fixed = stretched || reduced;
       const needsLayout = dirty;
       if (needsLayout) refreshLayout();
@@ -197,7 +136,7 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
       else last = 0;
     }
     function point(event: PointerEvent) {
-      if (intro || !visible) return;
+      if (!visible) return;
       pointer = { x: event.clientX, y: event.clientY };
       pointerRect = svg.getBoundingClientRect();
       schedule();
@@ -208,7 +147,7 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
       pointerRect = null;
       schedule();
     }
-    function resize() { dirty = true; introBox = null; schedule(); }
+    function resize() { dirty = true; schedule(); }
     const observer = new ResizeObserver(resize);
     for (const el of [root, svg, image, root.querySelector('p')!, root.querySelector('button')!]) observer.observe(el);
     const view = new IntersectionObserver(entries => {
@@ -227,9 +166,8 @@ function useWordmark(reduced: boolean, stretched: boolean, entry: Entry) {
     root.addEventListener('pointerleave', release);
     root.addEventListener('pointercancel', release);
     root.addEventListener('pointerup', release);
-    // Paint the first entrance frame before the browser does, so the full wordmark never flashes.
-    if (intro) drawIntro(0);
-    else tick(performance.now());
+    // Draw the letters at their real heights before the first paint.
+    tick(performance.now());
     return () => {
       kick.current = () => {};
       cancelAnimationFrame(frame);
@@ -250,11 +188,10 @@ export function StretchHero({ description, onBrowse, stretched }: { stretched: b
   const ready = useHeroEntrance();
   const reduced = usePrefersReducedMotion();
   const entry: Entry = ready === null || reduced ? 'done' : ready ? 'playing' : 'waiting';
-  const ref = useWordmark(reduced, stretched, entry);
+  const ref = useWordmark(reduced, stretched);
   return (
     <section ref={ref} id="top" data-static={stretched || reduced || undefined} className="stretch-hero" data-nav-tone="dark" aria-labelledby="hero-title"
-      data-entry={entry} style={{ '--lights-delay': `${HERO_CUES.lights}ms`, '--lights-fade': `${HERO_CUES.lightsFade}ms`, '--cta-delay': `${HERO_CUES.cta}ms` } as CSSProperties}>
-      <HeroBlackout />
+      data-entry={entry} style={{ '--letter-rise': `${HERO_CUES.letterRise}ms`, '--cta-delay': `${HERO_CUES.cta}ms`, '--cta-fade': `${HERO_CUES.ctaFade}ms` } as CSSProperties}>
       <div className="stretch-portrait">
         <HeroDisc />
         <HeroMascot className="stretch-mascot" />
@@ -262,17 +199,8 @@ export function StretchHero({ description, onBrowse, stretched }: { stretched: b
       <h1 id="hero-title">
         <span className="sr-only">Raccoon Hub: desk gear, everyday tech, and useful home finds.</span>
         <svg className="wordmark" viewBox="0 0 1050 370" preserveAspectRatio="none" aria-hidden="true">
-          {Array.from(WORD, (c, i) => <path key={i} transform={`translate(${offset(i)} 0)`} fillRule="evenodd" d={glyph(c, 233)} />)}
-          {EYES.map((eye, k) => (
-            <g key={'intro-' + eye} className="intro-expression" pointerEvents="none">
-              {INTRO_EXPRESSIONS.map(({name, sides, stroke}) => {
-                const shape = sides[k]!;
-                return <g key={name}><path opacity="0" data-eye-pose={name} d={shape.d} fillRule="evenodd"
-                  style={stroke ? { fill: 'none', stroke: '#fffdf8', strokeWidth: 17, strokeLinecap: 'round', strokeLinejoin: 'round' } : undefined}
-                  data-mirror={shape.mirror ? '' : undefined} /></g>;
-              })}
-            </g>
-          ))}
+          {Array.from(WORD, (c, i) => <path key={i} transform={`translate(${offset(i)} 0)`} fillRule="evenodd" d={glyph(c, 233)}
+            style={{ '--letter-delay': `${HERO_CUES.title + i * HERO_CUES.letterStep}ms` } as CSSProperties} />)}
         </svg>
       </h1>
       <p>{description}</p>

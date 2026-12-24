@@ -1,13 +1,15 @@
-import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowRight } from 'lucide-react';
-import { AISLES, ROOMS, SHELVES, typePlural } from '../../shared/shelves';
-import { readyRooms, readySetups } from '../../shared/setups';
+import { AISLES, SHELVES, typePlural } from '../../shared/shelves';
+import { roomText, shelfText } from '../../shared/siteText';
+import { openRooms } from '../../shared/rooms';
+import { useSiteText } from '../lib/siteText';
+import { useSetups } from '../lib/useSetups';
+import { RoomPhoto } from '../pages/Rooms';
 import { shelfList, typesOn } from '../lib/shelfList';
 import { useCatalog } from '../lib/useCatalog';
 import { ProductImage } from './ProductImage';
-
-const MenuRooms = lazy(async () => ({ default: (await import('./MenuRooms')).MenuRooms }));
 
 /**
  * The Browse panel: shelves by aisle with their kinds, then rooms. Only shelves with finds are listed.
@@ -17,11 +19,13 @@ export function ShopMenu({ open, onClose, opener }: { open: boolean; onClose: (r
   const { products } = useCatalog({ enabled: open });
   const panel = useRef<HTMLDivElement>(null);
   const shelves = useMemo(() => shelfList(products ?? []), [products]);
-  const rooms = useMemo(() => readyRooms(readySetups(products ?? [])), [products]);
+  const { setups } = useSetups({ enabled: open });
+  const text = useSiteText();
+  const rooms = useMemo(() => openRooms(products ?? [], setups), [products, setups]);
   const { pathname, search } = useLocation();
   const close = useRef(onClose);
   close.current = onClose;
-  const seen = useRef(false); // draw the rooms once, on the first opening
+  const seen = useRef(false); // load the room photos on the first opening
   if (open) seen.current = true;
 
   useEffect(() => { close.current(); }, [pathname, search]);
@@ -53,12 +57,12 @@ export function ShopMenu({ open, onClose, opener }: { open: boolean; onClose: (r
                 <p className="card-eyebrow">{AISLES[aisle]}</p>
                 <ul className="shop-menu__shelves">
                   {list.map(({ key, finds }) => {
-                    const types = typesOn(finds);
+                    const types = typesOn(finds), cover = finds.find(f => f.imageUrl);
                     return (
                       <li key={key}>
                         <Link to={`/browse?shelf=${key}`} className="shop-menu__shelf">
-                          <span className="thumb"><ProductImage src={finds.find(f => f.imageUrl)?.imageUrl ?? ''} title={SHELVES[key].name} compact /></span>
-                          <strong>{SHELVES[key].name}</strong><small>{finds.length}</small>
+                          <span className="thumb">{seen.current && <ProductImage src={cover?.imageUrl ?? ''} fit={cover?.imageFit} title={shelfText(text, key).name} compact />}</span>
+                          <strong>{shelfText(text, key).name}</strong><small>{finds.length}</small>
                         </Link>
                         {types.length > 1 && <ul className="shop-menu__types">{types.map(t => <li key={t}><Link to={`/browse?shelf=${key}&type=${encodeURIComponent(t)}`}>{typePlural(t)}</Link></li>)}</ul>}
                       </li>
@@ -74,12 +78,12 @@ export function ShopMenu({ open, onClose, opener }: { open: boolean; onClose: (r
           {rooms.length > 0 && products && (
             <nav aria-label="Rooms">
               <p className="card-eyebrow">By room</p>
-              {seen.current && <Suspense fallback={<div className="shop-menu__rooms">{rooms.map(r => <Link key={r} to={`/rooms/${r}`}>{ROOMS[r].name}</Link>)}</div>}><MenuRooms products={products} rooms={rooms} /></Suspense>}
+              <div className="shop-menu__rooms">{rooms.map(r => <Link key={r.key} to={`/rooms/${r.key}`}>{seen.current && <span className="photo-tile__frame"><RoomPhoto room={r} sizes="(max-width: 767px) 45vw, 240px" /></span>}{roomText(text, r.key).name}</Link>)}</div>
             </nav>
           )}
           <nav aria-label="More ways in" className="shop-menu__more">
             <Link to="/browse">All finds <ArrowRight size={18} aria-hidden="true" /></Link>
-            {rooms.length > 0 && <Link to="/setups">Themed setups <ArrowRight size={18} aria-hidden="true" /></Link>}
+            {setups.length > 0 && <Link to="/setups">Setups <ArrowRight size={18} aria-hidden="true" /></Link>}
             <Link to="/finder">Help me choose <ArrowRight size={18} aria-hidden="true" /></Link>
             <Link to="/articles" className="shop-menu__phone">Journal <ArrowRight size={18} aria-hidden="true" /></Link>
           </nav>

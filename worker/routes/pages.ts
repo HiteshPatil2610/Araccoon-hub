@@ -5,14 +5,18 @@ import { getSiteText } from '../repo/siteText';
 import { escapeHtml, renderPage, type PageMeta } from '../lib/html';
 import { ARTICLES } from '../../shared/generated/articles';
 import { ARTICLES_FEED_PATH, articlePath, formatArticleDate, type Article } from '../../shared/articles';
-import { DEFAULT_SITE_TEXT, type SiteText } from '../../shared/siteText';
+import { DEFAULT_SITE_TEXT, roomText, type SiteText } from '../../shared/siteText';
 import { findBySlug, findIdPrefix, findPath } from '../../shared/finds';
 import { COLLECTION_SLUG, collectionPath, type CollectionSummary, type PublicCollection } from '../../shared/collections';
 import { getPublicCollection, listPublicCollections } from '../repo/collections';
 import { formatProductCopy } from '../../shared/productCopy';
-import { BROWSE_META, FINDER_META, ROOMS_META, SETUPS_META } from '../../shared/sitePages';
-import { ROOMS, isRoom, roomsOf } from '../../shared/shelves';
-import { readyRooms, readySetups, setupById, setupsWith } from '../../shared/setups';
+import { HERO_ART } from '../../shared/heroArt';
+import { BROWSE_META, FINDER_META } from '../../shared/sitePages';
+import { isRoom, roomsOf } from '../../shared/shelves';
+import { findsIn, setupPath, type PublicSetup } from '../../shared/setups';
+import { SETUP_SLUG } from '../../shared/setupSchema';
+import { openRooms } from '../../shared/rooms';
+import { listPublicSetups } from '../repo/setups';
 import type { PublicProduct } from '../../shared/types';
 
 // Public pages are served by the Worker (see run_worker_first in wrangler.jsonc)
@@ -22,8 +26,6 @@ import type { PublicProduct } from '../../shared/types';
 
 export const SHARE_IMAGE = '/og-image.jpg';
 const SHARE_IMAGE_ALT = 'Raccoon Hub: the raccoon mascot in a hoodie and headphones, arms crossed, beside the words Raccoon Hub';
-// The home page's largest first-screen image (the same file Cutout name="hero" renders).
-const HERO_ART = '/art/video-concept/raccoon-hero-crossed-arms.webp';
 const PAGE_TTL_SECONDS = 60;
 
 export const pageRoutes = new Hono<AppEnv>();
@@ -50,7 +52,7 @@ export function resetPageTemplateCache() {
   templateCache = null;
 }
 
-type Rendered = { status: 200 | 404; meta: PageMeta; data: { siteText: SiteText; products?: PublicProduct[]; collections?: CollectionSummary[]; collection?: PublicCollection }; noscript: string; cacheable: boolean };
+type Rendered = { status: 200 | 404; meta: PageMeta; data: { siteText: SiteText; products?: PublicProduct[]; collections?: CollectionSummary[]; setups?: PublicSetup[]; collection?: PublicCollection }; noscript: string; cacheable: boolean };
 
 /** Serves a page from the edge cache, or renders and caches it. Query strings never vary the HTML. */
 async function servePage(c: Ctx, render: () => Promise<Rendered>) {
@@ -89,25 +91,27 @@ async function servePage(c: Ctx, render: () => Promise<Rendered>) {
 const EMBED_MAX = 200;
 
 /** Site text and catalog; a database outage still renders the page (with defaults, uncached). */
-async function loadData(c: Ctx, withProducts: boolean, withCollections = false, ids?: string[]): Promise<{ siteText: SiteText; products: PublicProduct[] | null; collections: CollectionSummary[] | null; ok: boolean }> {
+async function loadData(c: Ctx, withProducts: boolean, withCollections = false, ids?: string[]): Promise<{ siteText: SiteText; products: PublicProduct[] | null; collections: CollectionSummary[] | null; setups: PublicSetup[] | null; ok: boolean }> {
   try {
     const db = c.get('db');
-    const [siteText, rows, collections] = await Promise.all([
+    const [siteText, rows, collections, setups] = await Promise.all([
       getSiteText(db),
       withProducts ? listProducts(db, { statuses: ['published'], limit: ids?.length ?? EMBED_MAX + 1, ids }) : Promise.resolve(null),
       withCollections ? listPublicCollections(db) : Promise.resolve(null),
+      // Pages that show the whole catalog also show setups.
+      withProducts && !ids ? listPublicSetups(db) : Promise.resolve(null),
     ]);
-    return { siteText, products: rows ? rows.map(toPublic) : null, collections: collections ? collections.map(({ updatedAt: _updatedAt, ...summary }) => summary) : null, ok: true };
+    return { siteText, products: rows ? rows.map(toPublic) : null, collections: collections ? collections.map(({ updatedAt: _updatedAt, ...summary }) => summary) : null, setups: setups ? setups.map(({ updatedAt: _updatedAt, ...setup }) => setup) : null, ok: true };
   } catch (err) {
     console.error(`[${c.get('correlationId')}] page data unavailable: ${err instanceof Error ? err.message : err}`);
-    return { siteText: DEFAULT_SITE_TEXT, products: null, collections: null, ok: false };
+    return { siteText: DEFAULT_SITE_TEXT, products: null, collections: null, setups: null, ok: false };
   }
 }
 
 const organization = (c: Ctx) => ({ '@type': 'Organization', name: 'Raccoon Hub', url: `${siteOrigin(c)}/`, logo: absolute(c, '/favicon.svg') });
 
 pageRoutes.get('/', (c) => servePage(c, async () => {
-  const { siteText, products, collections, ok } = await loadData(c, true, true);
+  const { siteText, products, collections, setups, ok } = await loadData(c, true, true);
   const list = (products ?? []).slice(0, 60);
   return {
     status: 200,
@@ -123,13 +127,13 @@ pageRoutes.get('/', (c) => servePage(c, async () => {
       preloadImage: HERO_ART,
       jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Raccoon Hub', url: `${siteOrigin(c)}/`, description: siteText.seoDescription, publisher: organization(c) }],
     },
-    data: { siteText, products: products && products.length <= EMBED_MAX ? products : undefined, collections: collections ?? undefined },
+    data: { siteText, products: products && products.length <= EMBED_MAX ? products : undefined, collections: collections ?? undefined, setups: setups ?? undefined },
     noscript: [
       `<h1>Raccoon Hub</h1>`,
       `<p>${escapeHtml(siteText.heroBlurb)}</p>`,
       list.length ? `<h2>The current finds</h2><ul>${list.map(p => `<li><strong>${escapeHtml(p.title)}</strong> — ${escapeHtml(p.category)}</li>`).join('')}</ul>` : '',
       collections?.length ? `<h2>Collections</h2><ul>${collections.map(col => `<li><a href="${collectionPath(col.slug)}">${escapeHtml(col.title)}</a></li>`).join('')}</ul>` : '',
-      `<p>Turn on JavaScript to browse the finds and open them on Amazon. <a href="/browse">All finds</a> · <a href="/setups">Themed setups</a> · <a href="/articles">Read the journal</a>.</p>`,
+      `<p>Turn on JavaScript to browse the finds and open them on Amazon. <a href="/browse">All finds</a> · <a href="/setups">Setups</a> · <a href="/articles">Read the journal</a>.</p>`,
       `<p>As an Amazon Associate I earn from qualifying purchases.</p>`,
     ].join(''),
   };
@@ -149,21 +153,23 @@ const findLinks = (finds: readonly PublicProduct[]) => finds.length ? `<ul>${fin
   return `<li><a href="${findPath({ id: p.id, title })}">${escapeHtml(title)}</a></li>`;
 }).join('')}</ul>` : '';
 
-interface BrowsingPage { path: string; title: string; description: string; heading: string; finds: readonly PublicProduct[]; links?: string; /** Too few finds to be worth a search result yet. */ thin?: boolean }
+interface BrowsingPage { path: string; title: string; description: string; heading: string; finds: readonly PublicProduct[]; links?: string; /** Too few finds to be worth a search result yet. */ thin?: boolean; image?: string | null; imageAlt?: string }
 
 /** Pages that show the catalog some way: the app renders them from the same embedded finds as the home page. */
-async function browsingPage(c: Ctx, describe: (finds: PublicProduct[]) => BrowsingPage): Promise<Rendered> {
-  const { siteText, products, ok } = await loadData(c, true);
-  const page = describe(products ?? []);
+async function browsingPage(c: Ctx, describe: (finds: PublicProduct[], setups: PublicSetup[], text: SiteText) => BrowsingPage | null): Promise<Rendered> {
+  const { siteText, products, setups, ok } = await loadData(c, true);
+  const page = describe(products ?? [], setups ?? [], siteText);
+  // Only claim a page is missing when the database answered.
+  if (!page) return ok ? notHere(c) : browsingPage(c, finds => ({ ...BROWSE_META, path: c.req.path, heading: 'Raccoon Hub', finds, thin: true }));
   const url = `${siteOrigin(c)}${page.path}`;
   return {
     status: 200,
     cacheable: ok,
     meta: {
-      title: page.title, description: page.description, url, image: absolute(c, SHARE_IMAGE), imageAlt: SHARE_IMAGE_ALT, type: 'website', noindex: !isProduction(c) || !ok || Boolean(page.thin),
+      title: page.title, description: page.description, url, image: page.image ?? absolute(c, SHARE_IMAGE), imageAlt: page.image ? page.imageAlt || page.heading : SHARE_IMAGE_ALT, type: 'website', noindex: !isProduction(c) || !ok || Boolean(page.thin),
       jsonLd: [{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: page.heading, description: page.description, url, isPartOf: { '@type': 'WebSite', name: 'Raccoon Hub', url: `${siteOrigin(c)}/` } }],
     },
-    data: { siteText, products: products && products.length <= EMBED_MAX ? products : undefined },
+    data: { siteText, products: products && products.length <= EMBED_MAX ? products : undefined, setups: setups ?? undefined },
     noscript: [
       `<h1>${escapeHtml(page.heading)}</h1>`, `<p>${escapeHtml(page.description)}</p>`, page.links ?? '', findLinks(page.finds),
       '<p><a href="/">Raccoon Hub home</a></p>', '<p>As an Amazon Associate I earn from qualifying purchases.</p>',
@@ -173,13 +179,16 @@ async function browsingPage(c: Ctx, describe: (finds: PublicProduct[]) => Browsi
 
 pageRoutes.get('/browse', (c) => servePage(c, () => browsingPage(c, finds => ({ ...BROWSE_META, path: '/browse', heading: 'All finds', finds }))));
 pageRoutes.get('/finder', (c) => servePage(c, () => browsingPage(c, finds => ({ ...FINDER_META, path: '/finder', heading: 'Help me choose', finds }))));
-pageRoutes.get('/rooms', (c) => servePage(c, () => browsingPage(c, finds => ({
-  ...ROOMS_META, path: '/rooms', heading: 'Shop by room', finds, thin: !readySetups(finds).length,
-  links: `<ul>${readyRooms(readySetups(finds)).map(room => `<li><a href="/rooms/${room}">${ROOMS[room].name}</a></li>`).join('')}</ul>`,
-}))));
-pageRoutes.get('/setups', (c) => servePage(c, () => browsingPage(c, finds => ({
-  ...SETUPS_META, path: '/setups', heading: 'Themed setups', finds: [], thin: !readySetups(finds).length,
-  links: `<ul>${readySetups(finds).map(s => `<li><a href="/setups/${s.id}">${escapeHtml(s.title)}</a> — ${escapeHtml(s.line)}</li>`).join('')}</ul>`,
+pageRoutes.get('/rooms', (c) => servePage(c, () => browsingPage(c, (finds, setups, text) => {
+  const rooms = openRooms(finds, setups);
+  return {
+    path: '/rooms', title: `${text.roomsTitle} — Raccoon Hub`, description: text.roomsLine, heading: text.roomsTitle, finds, thin: !rooms.length,
+    links: `<ul>${rooms.map(r => `<li><a href="/rooms/${r.key}">${escapeHtml(roomText(text, r.key).name)}</a></li>`).join('')}</ul>`,
+  };
+})));
+pageRoutes.get('/setups', (c) => servePage(c, () => browsingPage(c, (_finds, setups, text) => ({
+  path: '/setups', title: `${text.setupsTitle} — Raccoon Hub`, description: text.setupsLine, heading: text.setupsTitle, finds: [], thin: !setups.length, image: setups.find(s => s.photoUrl)?.photoUrl,
+  links: `<ul>${setups.map(s => `<li><a href="${setupPath(s.slug)}">${escapeHtml(s.title)}</a> — ${escapeHtml(s.line)}</li>`).join('')}</ul>`,
 }))));
 
 const notHere = async (c: Ctx): Promise<Rendered> => ({
@@ -189,25 +198,32 @@ const notHere = async (c: Ctx): Promise<Rendered> => ({
 });
 
 pageRoutes.get('/rooms/:room', (c) => servePage(c, () => {
-  const room = c.req.param('room');
-  if (!isRoom(room)) return notHere(c);
-  return browsingPage(c, finds => ({
-    path: `/rooms/${room}`, title: `${ROOMS[room].name} finds — Raccoon Hub`, description: `${ROOMS[room].line} Hand-picked finds for ${ROOMS[room].of}, in place or one by one.`,
-    heading: `${ROOMS[room].name} finds`, finds: finds.filter(p => roomsOf(p).includes(room)), thin: !readyRooms(readySetups(finds)).includes(room),
-  }));
+  const key = c.req.param('room');
+  if (!isRoom(key)) return notHere(c);
+  return browsingPage(c, (finds, setups, text) => {
+    const room = roomText(text, key), open = openRooms(finds, setups).find(r => r.key === key);
+    return {
+      path: `/rooms/${key}`, title: `${room.name} finds — Raccoon Hub`, description: `${room.line} Hand-picked finds for ${room.of}.`, heading: `${room.name} finds`,
+      finds: finds.filter(p => roomsOf(p).includes(key)), thin: !open, image: open?.setups.find(s => s.photoUrl)?.photoUrl,
+      links: `<ul>${(open?.setups ?? []).map(s => `<li><a href="${setupPath(s.slug)}">${escapeHtml(s.title)}</a></li>`).join('')}</ul>`,
+    };
+  });
 }));
 pageRoutes.get('/setups/:setup', (c) => servePage(c, () => {
-  const setup = setupById(c.req.param('setup'));
-  if (!setup) return notHere(c);
-  return browsingPage(c, finds => ({
-    path: `/setups/${setup.id}`, title: `${setup.title} — Raccoon Hub`, description: `${setup.line} See what goes where in this ${ROOMS[setup.room].name.toLowerCase()} setup and swap what you like.`,
-    heading: setup.title, finds: finds.filter(p => setupsWith([setup], p).length), thin: !readySetups(finds).includes(setup),
-  }));
+  const slug = c.req.param('setup');
+  if (slug.length > 70 || !SETUP_SLUG.test(slug)) return notHere(c);
+  return browsingPage(c, (finds, setups, text) => {
+    const setup = setups.find(s => s.slug === slug);
+    return setup ? {
+      path: setupPath(slug), title: `${setup.title} — Raccoon Hub`, description: summary([setup.line, setup.story].filter(Boolean).join(' ') || text.setupsLine),
+      heading: setup.title, finds: findsIn(setup, finds).map(i => i.find), image: setup.photoUrl, imageAlt: setup.photoAlt,
+    } : null;
+  });
 }));
 
 // A find's own address, with its title, description and photo for link previews.
 pageRoutes.get('/find/:slug', (c) => servePage(c, async () => {
-  const { siteText, products, collections, ok } = await loadData(c, true, true);
+  const { siteText, products, collections, setups, ok } = await loadData(c, true, true);
   const slug = c.req.param('slug');
   const prefix = findIdPrefix(slug);
   let find = products ? findBySlug(products, slug) : null;
@@ -224,7 +240,7 @@ pageRoutes.get('/find/:slug', (c) => servePage(c, async () => {
       };
     }
   }
-  const data = { siteText, products: products && products.length <= EMBED_MAX ? products : undefined, collections: collections ?? undefined };
+  const data = { siteText, products: products && products.length <= EMBED_MAX ? products : undefined, collections: collections ?? undefined, setups: setups ?? undefined };
   if (!find) {
     return {
       status: 404, cacheable: false, data,
@@ -414,13 +430,17 @@ pageRoutes.get('/robots.txt', (c) => {
 pageRoutes.get('/sitemap.xml', async (c) => {
   // Finds are listed when the database answers; an outage still serves the rest of the sitemap.
   let finds: { loc: string; lastmod: string | undefined }[] = [];
-  let rooms: { loc: string; lastmod: undefined }[] = [];
+  let rooms: { loc: string; lastmod: string | undefined }[] = [];
   try {
-    const [rows, collections] = await Promise.all([sitemapProducts(c.get('db')), listPublicCollections(c.get('db'))]);
+    const [rows, collections, setups] = await Promise.all([sitemapProducts(c.get('db')), listPublicCollections(c.get('db')), listPublicSetups(c.get('db'))]);
     finds = collections.map(col => ({ loc: absolute(c, collectionPath(col.slug)), lastmod: col.updatedAt.slice(0, 10) }));
-    // Rooms and setups are listed only once they have enough finds to be worth a visit.
-    const ready = readySetups(rows.map(r => ({ id: r.id, title: r.title, description: r.description, productType: r.product_type, tier: null })));
-    if (ready.length) rooms = ['/rooms', '/setups', ...readyRooms(ready).map(r => `/rooms/${r}`), ...ready.map(s => `/setups/${s.id}`)].map(path => ({ loc: absolute(c, path), lastmod: undefined }));
+    // Rooms are listed only once they have enough finds to be worth a visit.
+    const open = openRooms(rows.map(r => ({ id: r.id, title: r.title, description: r.description, productType: r.product_type, category: r.category }) as PublicProduct), setups);
+    rooms = [
+      ...(open.length ? ['/rooms', ...open.map(r => `/rooms/${r.key}`)] : []).map(path => ({ loc: absolute(c, path), lastmod: undefined })),
+      ...(setups.length ? [{ loc: absolute(c, '/setups'), lastmod: undefined }] : []),
+      ...setups.map(s => ({ loc: absolute(c, setupPath(s.slug)), lastmod: s.updatedAt.slice(0, 10) })),
+    ];
     finds.push(...rows.map(r => ({ loc: absolute(c, findPath({ id: r.id, title: formatProductCopy(r.title, r.description).title })), lastmod: r.updated_at.toISOString().slice(0, 10) })));
   } catch (err) {
     console.error(`[${c.get('correlationId')}] sitemap finds unavailable: ${err instanceof Error ? err.message : err}`);

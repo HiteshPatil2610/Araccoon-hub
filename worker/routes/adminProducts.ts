@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { ApiError, body, fail, limit, type AppEnv, type Ctx } from '../app';
 import { requireOwner } from '../auth/sessions';
 import { audit } from '../lib/audit';
-import { countImageRefs, getProduct, insertProduct, listProducts, nextProductVersion, toProduct, updateProduct } from '../repo/products';
+import { releaseImage } from '../lib/releaseImage';
+import { getProduct, insertProduct, listProducts, nextProductVersion, toProduct, updateProduct } from '../repo/products';
 import { bulkActionSchema, productInputSchema, productPatchSchema, type ProductPatch } from '../../shared/schemas';
 import { prepareAffiliateLink } from '../lib/affiliateLinks';
 import { checkListings } from '../lib/linkCheck';
@@ -42,16 +43,6 @@ async function checkProduct(c: Ctx, input: ProductPatch, current?: NonNullable<A
     out.imageUrl = images.deliveryUrl(input.imagePublicId);
   }
   return out;
-}
-
-async function releaseImage(c: Ctx, publicId: string | null) {
-  if (!publicId) return;
-  if ((await countImageRefs(c.get('db'), publicId)) > 0) return;
-  try {
-    await c.get('deps').images.destroy(publicId);
-  } catch (err) {
-    console.error(`[${c.get('correlationId')}] image cleanup failed: ${err instanceof Error ? err.message : err}`);
-  }
 }
 
 const listQuery = z.object({
@@ -112,7 +103,7 @@ adminProductRoutes.post('/:id/duplicate', async (c) => {
   if (!src) fail(404, 'Product not found.');
   const row = await insertProduct(c.get('db'), {
     title: `${src.title.slice(0, 190)} (copy)`, description: src.description, category: src.category,
-    rating: Number(src.rating), reviewCount: src.review_count, imageUrl: src.image_url, imagePublicId: src.image_public_id,
+    rating: Number(src.rating), reviewCount: src.review_count, imageUrl: src.image_url, imagePublicId: src.image_public_id, imageFit: src.image_fit,
     affiliateUrl: src.affiliate_url, affiliateTag: src.affiliate_tag, subId: src.sub_id, badge: src.badge, pickNote: src.pick_note,
     brand: src.brand, productType: src.product_type, tier: src.tier, specs: src.specs,
     // A copy is usually another listing or variant, so its price must be checked afresh.

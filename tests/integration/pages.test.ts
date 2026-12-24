@@ -121,7 +121,7 @@ describe('site text and Worker-rendered pages', { skip: integrationSkipReason },
     assert.ok(!html.includes('static description'));
     assert.match(html, /<link rel="canonical" href="http:\/\/localhost\/">/);
     // The hero art is preloaded on the home page only, and the file must exist.
-    assert.match(html, /<link rel="preload" as="image" href="\/art\/video-concept\/raccoon-hero-crossed-arms\.webp" fetchpriority="high">/);
+    assert.match(html, /<link rel="preload" as="image" href="\/art\/video-concept\/raccoon-hero-crossed-arms\.webp" imagesrcset="[^"]*crossed-arms-800\.webp 800w[^"]*" imagesizes="[^"]+" fetchpriority="high">/);
     assert.ok(fs.existsSync(new URL('../../public/art/video-concept/raccoon-hero-crossed-arms.webp', import.meta.url)));
     assert.match(html, /<meta property="og:image" content="http:\/\/localhost\/og-image\.jpg">/);
     assert.match(html, /<meta name="robots" content="noindex">/, 'non-production pages stay out of search');
@@ -216,9 +216,9 @@ describe('site text and Worker-rendered pages', { skip: integrationSkipReason },
     for (const a of ARTICLES.filter(x => !x.draft)) assert.ok(sitemap.text.includes(`/articles/${a.slug}</loc>`), a.slug);
   });
 
-  it('renders the browsing pages with their own titles, finds and links, and lists rooms once they are furnished', async () => {
+  it('renders the browsing pages with their own titles, finds and links, and lists rooms once they have enough finds', async () => {
     const visitor = t.browser();
-    for (const path of ['/browse', '/finder', '/rooms', '/setups', '/rooms/desk', '/setups/heist']) {
+    for (const path of ['/browse', '/finder', '/rooms', '/setups', '/rooms/desk']) {
       const res = await visitor.get(path);
       assert.equal(res.status, 200, path);
       assert.ok(!res.text.includes('<title>Static title</title>'), path);
@@ -245,7 +245,7 @@ describe('site text and Worker-rendered pages', { skip: integrationSkipReason },
     assert.equal(embedded(room.text).products!.length, 3);
     assert.ok(!room.text.includes('Secret rug') && !room.text.includes('affiliateUrl'));
     const furnished = (await visitor.get('/sitemap.xml')).text;
-    for (const path of ['/rooms/desk', '/setups/heist']) assert.ok(furnished.includes(path + '</loc>'), path);
+    assert.ok(furnished.includes('/rooms/desk</loc>') && !furnished.includes('/setups'));
     assert.ok(!furnished.includes('/rooms/kitchen'));
   });
 });

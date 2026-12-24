@@ -8,6 +8,7 @@ import { adminSecurityRoutes } from './routes/adminSecurity';
 import { webhookRoutes } from './routes/webhooks';
 import { adminSiteTextRoutes, publicSiteTextRoutes } from './routes/siteText';
 import { adminCollectionRoutes, publicCollectionRoutes } from './routes/collections';
+import { adminSetupRoutes, publicSetupRoutes } from './routes/setups';
 import { pageRoutes } from './routes/pages';
 import { adminProductImportRoutes } from './routes/adminProductImports';
 import { createSelectedProductImportProvider } from './lib/productImport/composition';
@@ -15,7 +16,7 @@ import { createSelectedProductImportProvider } from './lib/productImport/composi
 /** Builds the full API. Shared by the Worker entry point and the test harness. */
 export function buildApp(deps: AppDeps) {
   const app = createApp({ ...deps, productImporter: deps.productImporter ?? createSelectedProductImportProvider() });
-  for (const path of ['/api/products', '/api/collections', '/api/site-text']) app.use(path, catalogCache);
+  for (const path of ['/api/products', '/api/collections', '/api/setups', '/api/site-text']) app.use(path, catalogCache);
   app.route('/', publicRoutes);
   app.route('/', pageRoutes);
   app.route('/api/auth', authRoutes);
@@ -26,6 +27,8 @@ export function buildApp(deps: AppDeps) {
   app.route('/api/site-text', publicSiteTextRoutes);
   app.route('/api/admin/collections', adminCollectionRoutes);
   app.route('/api/collections', publicCollectionRoutes);
+  app.route('/api/admin/setups', adminSetupRoutes);
+  app.route('/api/setups', publicSetupRoutes);
   app.route('/api/admin', adminSecurityRoutes);
   app.route('/api/webhooks', webhookRoutes);
   return app;

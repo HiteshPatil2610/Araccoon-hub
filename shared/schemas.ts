@@ -20,6 +20,7 @@ export const productInputSchema = z.strictObject({
     .regex(/^[A-Za-z0-9_-]+(\/[A-Za-z0-9._-]+)*$/, 'Invalid image reference.')
     .refine(v => !v.split('/').includes('..'), 'Invalid image reference.')
     .nullable().default(null),
+  imageFit: z.enum(['contain', 'cover']).default('contain'),
   affiliateUrl: z.string().trim().min(1, 'Amazon link is required.').max(2048),
   affiliateTag: token(64).nullable().default(null),
   subId: token(64).nullable().default(null),

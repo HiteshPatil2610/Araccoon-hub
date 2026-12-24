@@ -15,6 +15,9 @@ export const CATEGORIES = [
   'Fun & Novelty',
 ] as const;
 
+/** How a product photo sits in its frame: whole, for cut-outs on white, or filling it, for photos of a scene. */
+export type ImageFit = 'contain' | 'cover';
+
 /** What visitors see. Affiliate URLs are never exposed — visitors go through /r/:id. */
 export interface PublicProduct {
   id: string;
@@ -24,6 +27,7 @@ export interface PublicProduct {
   rating: number;
   reviewCount: number;
   imageUrl: string;
+  imageFit: ImageFit;
   badge: string | null;
   pickNote: string | null; // the owner's reason for choosing it, in their own words
   brand: string | null;

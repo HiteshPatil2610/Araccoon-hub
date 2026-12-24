@@ -267,6 +267,40 @@ ALTER TABLE product_content_sources ADD CONSTRAINT product_content_sources_provi
       ADD COLUMN price_inr integer CHECK (price_inr IS NULL OR price_inr BETWEEN 1 AND 10000000),
       ADD COLUMN price_checked_at timestamptz;`,
   },
+  {
+    version: 13,
+    name: 'setups',
+    // Owner-made rooms: a photo, words and the finds in it. Points are percentages of the photo; none means "listed only".
+    // image_fit: a cut-out product photo is shown whole; a photo of a scene fills its frame (stock samples are scenes).
+    sql: `CREATE TABLE setups (
+      id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      slug            text NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 70),
+      title           text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 80),
+      line            text NOT NULL DEFAULT '' CHECK (char_length(line) <= 160),
+      story           text NOT NULL DEFAULT '' CHECK (char_length(story) <= 600),
+      room            text NOT NULL CHECK (room IN ('desk', 'living', 'bedroom', 'kitchen', 'hall')),
+      photo_url       text CHECK (photo_url IS NULL OR (photo_url LIKE 'https://%' AND char_length(photo_url) <= 2048)),
+      photo_public_id text CHECK (photo_public_id IS NULL OR char_length(photo_public_id) <= 255),
+      photo_alt       text NOT NULL DEFAULT '' CHECK (char_length(photo_alt) <= 200),
+      status          text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+      sort_order      integer NOT NULL DEFAULT 0,
+      created_at      timestamptz NOT NULL DEFAULT now(),
+      updated_at      timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE setup_items (
+      setup_id   uuid NOT NULL REFERENCES setups(id) ON DELETE CASCADE,
+      product_id uuid NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      position   integer NOT NULL,
+      x          real CHECK (x BETWEEN 0 AND 100),
+      y          real CHECK (y BETWEEN 0 AND 100),
+      note       text NOT NULL DEFAULT '' CHECK (char_length(note) <= 160),
+      PRIMARY KEY (setup_id, product_id),
+      CHECK ((x IS NULL) = (y IS NULL))
+    );
+    CREATE INDEX setup_items_product_idx ON setup_items (product_id);
+    ALTER TABLE products ADD COLUMN image_fit text NOT NULL DEFAULT 'contain' CHECK (image_fit IN ('contain', 'cover'));
+    UPDATE products SET image_fit = 'cover' WHERE image_url LIKE 'https://images.unsplash.com/%';`,
+  },
 ];
 
 const LOCK_KEY = 4_204_201_337;

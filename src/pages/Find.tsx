@@ -5,23 +5,24 @@ import type { PublicProduct } from '../../shared/types';
 import { findBySlug, findPath } from '../../shared/finds';
 import { descriptionParts } from '../../shared/productCopy';
 import { TIERS, TIER_LABELS, specKey } from '../../shared/productFacts';
-import { SHELVES, factsOf, shelfOf, sizeOf, typePlural } from '../../shared/shelves';
-import { fillSetup, readySetups, setupsWith } from '../../shared/setups';
+import { factsOf, shelfOf, sizeOf, typePlural } from '../../shared/shelves';
+import { findsIn, setupsWith } from '../../shared/setups';
+import { shelfText } from '../../shared/siteText';
 import { relatedFinds } from '../lib/catalog';
 import { compareRows } from '../lib/compare';
 import { cardTitle } from '../lib/discovery';
 import { useNoIndex, usePageMeta } from '../lib/pageMeta';
 import { useOutbound, type OutboundSource } from '../lib/outbound';
-import { useSetupChoices } from '../lib/setupChoices';
 import { shareLink } from '../lib/share';
 import { useSiteText } from '../lib/siteText';
 import { useCatalog } from '../lib/useCatalog';
+import { useSetups } from '../lib/useSetups';
 import { useSurprise } from '../lib/useFindSearch';
 import { CatalogStatus, PublicPage } from '../components/PublicPage';
 import { ProductCard, storeLabel } from '../components/ProductCard';
 import { ProductImage } from '../components/ProductImage';
 import { FindSave } from '../components/ListPicker';
-import { SetupPoster } from '../components/Rooms';
+import { SetupTile } from '../components/Setup';
 import { SizeDrawing } from '../components/SizeDrawing';
 import { useToast } from '../components/Toasts';
 
@@ -60,7 +61,7 @@ function FindView({ find, products }: { find: PublicProduct; products: readonly 
   const { from, surprise: surprised } = (location.state ?? {}) as { from?: OutboundSource; surprise?: boolean };
   const outbound = useOutbound();
   const another = useSurprise(products, find.id);
-  const { chosen } = useSetupChoices();
+  const { setups: allSetups } = useSetups();
 
   const shelf = shelfOf(find);
   const { rows, lead, prose } = useMemo(() => {
@@ -81,11 +82,11 @@ function FindView({ find, products }: { find: PublicProduct; products: readonly 
     return list.length > 1 ? list : [];
   }, [find, products]);
   const size = sizeOf(find);
-  const setups = useMemo(() => setupsWith(readySetups(products), find), [products, find]);
+  const setups = useMemo(() => setupsWith(allSetups, find.id), [allSetups, find]);
   const next = useMemo(() => {
-    const partners = setups[0] ? fillSetup(setups[0], products, chosen(setups[0].id)).flatMap(p => (p.find && p.find.id !== find.id && p.find.productType !== find.productType ? [p.find] : [])) : [];
+    const partners = setups[0] ? findsIn(setups[0], products).map(i => i.find).filter(f => f.id !== find.id && f.productType !== find.productType) : [];
     return partners.length >= 2 ? { title: 'Goes with it', finds: partners.slice(0, 4) } : { title: 'More finds', finds: relatedFinds(products, find).finds };
-  }, [setups, products, find, chosen]);
+  }, [setups, products, find]);
 
   usePageMeta(`${find.title} — Raccoon Hub`, find.pickNote || text.seoDescription);
 
@@ -93,7 +94,7 @@ function FindView({ find, products }: { find: PublicProduct; products: readonly 
     { id: 'details', title: 'Details', show: rows.length > quick.length || prose.length > 0 },
     { id: 'levels', title: 'Compare levels', show: levels.length > 0 },
     { id: 'size', title: 'Size', show: size !== null },
-    { id: 'in-a-room', title: 'See it in a room', show: setups.length > 0 },
+    { id: 'in-a-setup', title: 'See it in a setup', show: setups.length > 0 },
     { id: 'questions', title: 'Questions', show: true },
     { id: 'next', title: next.title, show: next.finds.length > 0 },
   ];
@@ -122,8 +123,8 @@ function FindView({ find, products }: { find: PublicProduct; products: readonly 
     <PublicPage>
       <nav aria-label="Breadcrumb" className="crumbs">
         <Link to="/browse">All finds</Link><span aria-hidden="true">/</span>
-        <Link to={`/browse?shelf=${shelf}`}>{SHELVES[shelf].name}</Link>
-        {find.productType && <><span aria-hidden="true">/</span><Link to={`/browse?shelf=${shelf}&type=${encodeURIComponent(find.productType)}`}>{typePlural(find.productType)}</Link></>}
+        <Link to={`/browse?shelf=${shelf}`}>{shelfText(text, shelf).name}</Link>
+        {find.productType && typePlural(find.productType) !== shelfText(text, shelf).name && <><span aria-hidden="true">/</span><Link to={`/browse?shelf=${shelf}&type=${encodeURIComponent(find.productType)}`}>{typePlural(find.productType)}</Link></>}
       </nav>
       {surprised && (
         <div className="surprise-note" role="status">
@@ -134,9 +135,9 @@ function FindView({ find, products }: { find: PublicProduct; products: readonly 
       )}
 
       <article className="find-top">
-        <div className="find-top__photo"><ProductImage src={find.imageUrl} title={find.title} />{find.badge && <span className="product-card__badge">{find.badge}</span>}</div>
+        <div className="find-top__photo"><ProductImage src={find.imageUrl} fit={find.imageFit} title={find.title} sizes="(max-width: 767px) 94vw, (max-width: 1800px) 50vw, 860px" />{find.badge && <span className="product-card__badge">{find.badge}</span>}</div>
         <div className="find-top__text">
-          <p className="card-eyebrow">{[find.brand, find.productType, find.tier && TIER_LABELS[find.tier]].filter(Boolean).join(' · ') || SHELVES[shelf].name}</p>
+          <p className="card-eyebrow">{[find.brand, find.productType, find.tier && TIER_LABELS[find.tier]].filter(Boolean).join(' · ') || shelfText(text, shelf).name}</p>
           <h1>{cardTitle(find.title)}</h1>
           {lead && <p className="find-top__lead">{lead}</p>}
           {find.pickNote && (
@@ -176,7 +177,7 @@ function FindView({ find, products }: { find: PublicProduct; products: readonly 
             <table>
               <thead><tr><td />{levels.map(p => (
                 <th key={p.id} scope="col" className={p === find ? 'is-here' : undefined}>
-                  <span className="level-table__photo"><ProductImage src={p.imageUrl} title={p.title} compact lazy /></span>
+                  {p === find ? <span className="level-table__photo"><ProductImage src={p.imageUrl} fit={p.imageFit} title={p.title} compact lazy sizes="260px" /></span> : <Link to={findPath(p)} state={{ from }} className="level-table__photo" tabIndex={-1} aria-hidden="true"><ProductImage src={p.imageUrl} fit={p.imageFit} title={p.title} compact lazy sizes="260px" /></Link>}
                   <span className="card-eyebrow">{TIER_LABELS[p.tier!]}{p === find && ' · This one'}</span>
                   {p === find ? <span className="level-table__name">{cardTitle(p.title)}</span> : <Link to={findPath(p)} state={{ from }} className="level-table__name">{cardTitle(p.title)}</Link>}
                 </th>
@@ -192,15 +193,15 @@ function FindView({ find, products }: { find: PublicProduct; products: readonly 
       {has('size') && size && (
         <Section id="size" title="Size">
           <div className="size-row">
-            <SizeDrawing type={find.productType} size={size} title={cardTitle(find.title)} />
+            <SizeDrawing find={find} size={size} title={cardTitle(find.title)} />
             <div><p className="size-row__lead">{size.width} cm wide and {size.height} cm {size.flat ? 'long' : 'tall'}.</p>
-              <p className="text-muted-fg">Hold a sheet of A4 where it will go. If the sheet looks right, you already know the scale. The drawing shows the size, not the exact shape.</p></div>
+              <p className="text-muted-fg">Hold a sheet of A4 where it will go. If the sheet looks right, you already know the scale. The outline is its full width and height.</p></div>
           </div>
         </Section>
       )}
-      {has('in-a-room') && (
-        <Section id="in-a-room" title="See it in a room">
-          <div className="poster-pair">{setups.slice(0, 2).map(s => <SetupPoster key={s.id} setup={s} find={find} places={fillSetup(s, products, { ...chosen(s.id), ...Object.fromEntries(s.slots.filter(x => x.types.includes(find.productType ?? '')).map(x => [x.key, find.id])) })} />)}</div>
+      {has('in-a-setup') && (
+        <Section id="in-a-setup" title="See it in a setup">
+          <div className="photo-wall">{setups.slice(0, 2).map(s => <SetupTile key={s.id} setup={s} products={products} as="h3" />)}</div>
         </Section>
       )}
       <Section id="questions" title="Questions">
@@ -216,7 +217,7 @@ function FindView({ find, products }: { find: PublicProduct; products: readonly 
       <p className="mt-10 text-xs text-muted-fg">As an Amazon Associate, Raccoon Hub earns from qualifying purchases.</p>
 
       <div className={`buy-bar ${away ? 'is-on' : ''}`} inert={!away}>
-        <span className="thumb"><ProductImage src={find.imageUrl} title={find.title} compact /></span>
+        <span className="thumb"><ProductImage src={find.imageUrl} fit={find.imageFit} title={find.title} compact /></span>
         <strong>{cardTitle(find.title)}</strong>
         {buy}
       </div>

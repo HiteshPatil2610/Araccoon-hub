@@ -1,5 +1,6 @@
 // Sample products for local/dev databases only (refuses the production URL).
-//   npm run db:seed
+//   npm run db:seed                      products, collections and setups
+//   npm run db:seed -- --only=setups     only the sample setups, from finds that already exist
 // The first six are added to an empty catalog. The comparison samples (three mice, three keyboards,
 // three headphones, one per tier) are added whenever one with that title is missing, so running it
 // again on a catalog that already has products adds them too, and so is a published collection for
@@ -8,6 +9,8 @@
 import { createPoolDb } from '../worker/db/db';
 import { insertProduct } from '../worker/repo/products';
 import { insertCollection } from '../worker/repo/collections';
+import { insertSetup } from '../worker/repo/setups';
+import { setupInputSchema } from '../shared/setupSchema';
 import { productInputSchema } from '../shared/schemas';
 import { TIER_LABELS, type Tier } from '../shared/productFacts';
 import { describeUrl, devDatabaseUrl, loadEnv } from './env';
@@ -72,7 +75,7 @@ const COMPARE_SAMPLES = [
   description: [s.blurb, ...s.specs.map(([name, value]) => `${name}: ${value}`)].join('\n'),
   specs: s.specs.map(([name, value]) => ({ name, value })),
   pickNote: `Sample ${TIER_LABELS[s.tier].toLowerCase()} pick for testing. The product, brand and specs are made up.`,
-  rating: 0, reviewCount: 0, imageUrl: img(s.photo), affiliateUrl: `https://www.amazon.in/dp/B0SAMPLE${i + 11}`, sortOrder: 100 + i,
+  rating: 0, reviewCount: 0, imageUrl: img(s.photo), imageFit: 'cover', affiliateUrl: `https://www.amazon.in/dp/B0SAMPLE${i + 11}`, sortOrder: 100 + i,
 }));
 
 // One or more of each home type, so every shelf, room and themed setup has something in it. All invented.
@@ -115,18 +118,44 @@ const HOME_SAMPLES = ([
   title: s.title, category: s.type === 'Light strip' ? 'Tech & Gadgets' : 'Home & Living', brand: s.brand, productType: s.type, tier: s.tier,
   description: s.blurb, specs: s.specs.map(([name, value]) => ({ name, value })),
   pickNote: 'Sample for testing. The product and its details are made up.',
-  rating: 0, reviewCount: 0, imageUrl: img(s.photo), affiliateUrl: `https://www.amazon.in/dp/B0SAMPLE${i + 31}`, sortOrder: 200 + i,
+  rating: 0, reviewCount: 0, imageUrl: img(s.photo), imageFit: 'cover', affiliateUrl: `https://www.amazon.in/dp/B0SAMPLE${i + 31}`, sortOrder: 200 + i,
 }));
 
+// Sample rooms with stock photos. Points mark the kind of thing in the photo; the finds themselves are made up.
+const wide = (id: string) => `https://images.unsplash.com/${id}?w=1800&auto=format&fit=crop&q=80`;
+type Marked = [title: string, note: string, x?: number, y?: number];
+const SETUP_SAMPLES: { title: string; line: string; story?: string; room: 'desk' | 'living'; photo: string; alt: string; finds: Marked[] }[] = [
+  { title: 'Midnight heist', line: 'Lights down, a red glow and a fast machine.', room: 'desk', photo: 'photo-1603481546238-487240415921', alt: 'A dark desk with a bright screen, a glowing PC and a red light on the wall',
+    story: 'Light the wall behind the screen instead of the room. It is easier on your eyes, and everything on the desk disappears except the part you are using.',
+    finds: [['Kestrel Forge 65 Aluminium Keyboard', 'Heavy enough to stay put when things get tense.', 45, 67], ['Kestrel Apex Pro Wireless Mouse', 'The lighter it is, the less your hand works.', 63.5, 67], ['Kestrel Aria X Wireless Headphones', 'Quiet for you, and quiet for everyone asleep.', 90, 66], ['Under-Desk Cable Tray', 'More power means more cables. Hide them.']] },
+  { title: 'The clean desk', line: 'Daylight, one screen, no visible cables.', room: 'desk', photo: 'photo-1518455027359-f3f8164ba6bd', alt: 'A pale desk by a window with a screen, a lamp and a plant',
+    story: 'Everything has one place, and the desk goes back to empty in a minute.',
+    finds: [['Tanuki Tappy 75 Mechanical Keyboard', 'Short, so the mouse sits closer to you.', 47, 46], ['Tanuki Swift S2 Gaming Mouse', 'Level with the keyboard, so your arm stays put.', 55.5, 49.5], ['Sunrise Alarm Clock Lamp', 'Warm light at eye level once the sun goes.', 49, 23], ['Magnetic Levitating Desk Plant Pot', 'The one thing here that does nothing. Keep it.', 92, 40], ['Under-Desk Cable Tray', 'The part nobody sees that makes the rest look tidy.']] },
+  { title: 'After hours', line: 'One screen, one colour and a mug within reach.', room: 'desk', photo: 'photo-1547082299-de196ea013d6', alt: 'A computer on a desk in a room lit pink',
+    finds: [['Dabba Type K1 Membrane Keyboard', 'Quiet keys for a quiet house.', 47, 81], ['Tanuki Hush Q30 Wireless Headphones', 'For when the house is not quiet enough.'], ['Dabba Click M1 Wireless Mouse', 'Plain, and that is fine.']] },
+  { title: 'The reading corner', line: 'A small desk, a tall lamp and no screen at all.', room: 'desk', photo: 'photo-1486946255434-2466348c2166', alt: 'A small wooden desk with a yellow chair and a tall lamp',
+    finds: [['Sunrise Alarm Clock Lamp', 'Soft light from one side.'], ['Magnetic Levitating Desk Plant Pot', 'Something green on the desk.', 65.5, 53], ['Raccoon-Shaped Cable Organiser', 'Every corner needs a guard.']] },
+  { title: 'Slow Sunday', line: 'Window light, one lamp and nowhere to be.', room: 'living', photo: 'photo-1585412727339-54e4bae3bbf9', alt: 'A bright living room with plants, a rug and low chairs',
+    finds: [['Striped Flatweave Rug', 'It pulls the chairs together, so it goes down first.'], ['Reach-Over Floor Lamp', 'Read without the ceiling light.'], ['Checked Cushion Cover', 'The loud one. That is why the rest is quiet.'], ['Rope Storage Basket', 'Blankets go in here when people come over.'], ['Ribbed Table Vase', 'Narrow enough to see each other across the table.']] },
+];
+
+const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 console.log(`Seeding ${describeUrl(url)} …`);
 const db = createPoolDb(url);
 try {
+  if (only !== 'setups') await seedCatalog();
+  await seedSetups();
+} finally {
+  await db.close();
+}
+
+async function seedCatalog() {
   const { rows } = await db.query<{ n: string }>('SELECT count(*) AS n FROM products');
   if (Number(rows[0]!.n) > 0) {
     console.log('Products already exist — skipping the basic samples.');
   } else {
     for (const [i, s] of SAMPLES.entries()) {
-      await insertProduct(db, { imagePublicId: null, affiliateTag: null, subId: null, badge: null, pickNote: null, brand: null, productType: null, tier: null, specs: [], priceInr: null, featured: false, status: 'published', sortOrder: i, ...s });
+      await insertProduct(db, { imagePublicId: null, affiliateTag: null, subId: null, badge: null, pickNote: null, brand: null, productType: null, tier: null, specs: [], priceInr: null, imageFit: 'cover', featured: false, status: 'published', sortOrder: i, ...s });
     }
     console.log(`Added ${SAMPLES.length} sample products.`);
   }
@@ -144,7 +173,6 @@ try {
 
   // One collection per sample type, holding that type's samples in tier order.
   const groups = [
-    { title: 'Mice', type: 'Mouse', description: 'Sample collection: three made-up mice, one per tier, to try Compare.' },
     { title: 'Keyboards', type: 'Keyboard', description: 'Sample collection: three made-up keyboards, one per tier, to try Compare.' },
     { title: 'Headphones', type: 'Headphones', description: 'Sample collection: three made-up headphones, one per tier, to try Compare.' },
   ];
@@ -158,7 +186,18 @@ try {
     await insertCollection(db, { title: g.title, description: g.description, status: 'published', sortOrder: 100 + i, productIds: ids.rows.map(r => r.id) });
     added++;
   }
-  console.log(added ? `Added ${added} sample collections (Mice, Keyboards, Headphones).` : 'Sample collections already exist — skipping.');
-} finally {
-  await db.close();
+  console.log(added ? `Added ${added} sample collections (Keyboards, Headphones).` : 'Sample collections already exist — skipping.');
+}
+
+async function seedSetups() {
+  let added = 0;
+  for (const s of SETUP_SAMPLES) {
+    if ((await db.query('SELECT 1 FROM setups WHERE title = $1', [s.title])).rowCount) continue;
+    const { rows } = await db.query<{ id: string; title: string }>('SELECT DISTINCT ON (title) id, title FROM products WHERE title = ANY($1) ORDER BY title, created_at', [s.finds.map(f => f[0])]);
+    const items = s.finds.flatMap(([title, note, x, y]) => { const p = rows.find(r => r.title === title); return p ? [{ productId: p.id, note, x: x ?? null, y: y ?? null }] : []; });
+    if (!items.length) continue;
+    await insertSetup(db, setupInputSchema.parse({ title: s.title, line: s.line, story: s.story ?? '', room: s.room, photoUrl: wide(s.photo), photoAlt: s.alt, status: 'published', items }));
+    added++;
+  }
+  console.log(added ? `Added ${added} sample setups.` : 'Sample setups already exist, or their finds are missing — skipping.');
 }

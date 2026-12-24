@@ -1,7 +1,6 @@
-import type { Outfit } from './scout';
+import { defaultPet, type PetLook } from './scout';
+import { drawPart, paletteOf, type Ink, type Part } from './scoutVersions';
 import { drawAction, fabrics, wear } from './scoutOutfits';
-
-const colors = { k: '#0a0a0a', d: '#19191b', g: '#303034', a: '#515056', m: '#898589', f: '#bcb7b2', c: '#e9e4de', w: '#fff', r: '#c8202f', h: '#e8394a', s: '#780f1c' };
 
 interface ScoutFrame {
   action?: number;
@@ -19,7 +18,9 @@ interface ScoutFrame {
 }
 
 // All artwork uses a 64 × 64 pixel grid. Keep coordinates integral at every scale.
-export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outfit: Outfit = 'Original') {
+export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, { outfit, version, skin }: PetLook = defaultPet) {
+  const colors = paletteOf(version, skin);
+  const floats = version === 'Ghost';
   const { t, seconds, gazeX, gazeY, route, stride, helloAt, landing, drag, still, until } = frame;
   const fabric = outfit === 'Original' ? null : fabrics[outfit];
   const held = drag !== null, waving = t - helloAt < 2650;
@@ -48,12 +49,12 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
     ctx.translate(64, 0);
     ctx.scale(-1, 1);
   }
-  function rect(x: number, y: number, w: number, h: number, c: keyof typeof colors) {
+  function rect(x: number, y: number, w: number, h: number, c: Ink) {
     ctx.fillStyle = colors[c];
     ctx.fillRect(x, y, w, h);
   }
   // Fill scanlines directly so diagonal edges never antialias.
-  function poly(c: keyof typeof colors, ...v: number[]) {
+  function poly(c: Ink, ...v: number[]) {
     polygon(colors[c], ...v);
   }
   function polygon(color: string, ...v: number[]) {
@@ -67,6 +68,23 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
       ctx.fillStyle = color;
       for (let i = 0; i < xs.length; i += 2) ctx.fillRect(xs[i]!, y, xs[i + 1]! - xs[i]!, 1);
     }
+  }
+  function pair(fn: () => void) {
+    fn();
+    ctx.save();
+    ctx.translate(72, 0);
+    ctx.scale(-1, 1);
+    fn();
+    ctx.restore();
+  }
+  const part = (name: Part) => drawPart(version, name, { rect, poly, pair }, !still && t % 1600 < 800);
+  /** A ghost is see-through as a whole, so no layer shows through another. */
+  function fade() {
+    if (!floats) return;
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = '#000000cc';
+    ctx.fillRect(-64, -64, 192, 192);
+    ctx.globalCompositeOperation = 'source-over';
   }
   if (route) {
     // The planted foot travels back exactly as far as the body advances.
@@ -91,8 +109,8 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
     const phase2 = stride % 28 / 28;
     const bounce = Math.round(2 * Math.sin(phase2 * Math.PI * 2) ** 2);
     const slope = route.slope;
-    foot((phase2 + 0.5) % 1, false);
-    foot(phase2, true);
+    if (floats) part('side hem');
+    else { foot((phase2 + 0.5) % 1, false); foot(phase2, true); }
     ctx.translate(0, -bounce);
     const wag = Math.round(3 * Math.sin(phase2 * Math.PI * 2));
     ctx.save();
@@ -103,6 +121,7 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
     poly('m', 6, 45, 12, 40, 18, 38, 20, 42, 14, 44, 10, 49);
     poly('f', 6, 45, 12, 40, 18, 38, 19, 40, 13, 42, 8, 46);
     poly('m', 15, 51, 19, 46, 23, 45, 26, 47, 21, 53);
+    part('side tail');
     ctx.restore();
     arm(1);
     poly('k', 24, 35, 42, 35, 46, 49, 44, 55, 24, 55, 22, 51);
@@ -126,6 +145,8 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
     poly('f', 26, 15, 25, 7, 27, 5, 31, 5, 38, 13, 34, 17);
     poly('a', 27, 15, 27, 7, 31, 7, 36, 13, 32, 17);
     poly('d', 28, 16, 28, 9, 30, 9, 35, 14, 32, 17);
+    part('side ears');
+    part('side face');
     if (t % 4100 < 135) rect(46, 25, 6, 1, 'w');
     else {
       rect(48, 17, 2, 15, 'w');
@@ -142,16 +163,9 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
     rect(32, 39, 4, 3, 'a');
     rect(33, 40, 3, 2, 'g');
     if (outfit !== 'Original') wear(ctx, outfit, 'profile', t, polygon);
+    fade();
     ctx.restore();
     return;
-  }
-  function pair(fn: () => void) {
-    fn();
-    ctx.save();
-    ctx.translate(72, 0);
-    ctx.scale(-1, 1);
-    fn();
-    ctx.restore();
   }
   ctx.save();
   ctx.translate(Math.round(nap * 7), Math.round(sit * 3 + nap * 6) - up);
@@ -161,13 +175,15 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
   poly('m', 7, 48, 12, 43, 18, 41, 20, 45, 14, 47, 11, 51);
   poly('f', 7, 48, 12, 43, 18, 41, 19, 43, 13, 45, 9, 49);
   poly('m', 15, 54, 17, 51, 22, 49, 24, 52, 19, 56);
+  part('tail');
   ctx.restore();
   ctx.save();
   ctx.translate(lag, held ? -6 : Math.round(sit * 4));
+  if (floats) part('hem');
   let side = 1;
   pair(() => {
     side *= -1;
-    if (held) {
+    if (floats) { /* no legs */ } else if (held) {
       const kick = still ? 0 : Math.sin((t - drag.start) / 140) * side;
       const ankle = 28 + Math.round(kick * 4 + side * lag), bottom = 69 - Math.round(4 * Math.max(0, -kick));
       poly('k', 26, 52, 35, 52, ankle + 4, bottom - 3, ankle + 3, bottom, ankle - 3, bottom, ankle - 4, bottom - 4);
@@ -200,6 +216,7 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
     rect(26, 53, 10, 1, 'k');
     ctx.restore();
   });
+  if (outfit === 'Original') part('body');
   if (outfit !== 'Original') {
     if (waving) {
       ctx.beginPath();
@@ -209,7 +226,7 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
     wear(ctx, outfit, 'coat', t, polygon);
   }
   ctx.restore();
-  if (sit > 0.2) {
+  if (sit > 0.2 && !floats) {
     ctx.save();
     ctx.translate(0, Math.round(4 * (1 - sit)));
     pair(() => {
@@ -238,6 +255,8 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
     poly('k', 18, 27, 23, 21, 25, 16, 29, 13, 36, 13, 36, 34, 31, 34, 26, 32, 21, 32, 23, 30);
     poly('d', 19, 27, 23, 23, 26, 23, 26, 28, 21, 30, 23, 28);
   });
+  part('ears');
+  part('face');
   for (let x of [29, 37]) {
     let y = 17, blink = !still && t % 4100 < 155;
     if (asleep) {
@@ -326,5 +345,6 @@ export function drawScout(ctx: CanvasRenderingContext2D, frame: ScoutFrame, outf
       }
     }
   }
+  fade();
   ctx.restore();
 }

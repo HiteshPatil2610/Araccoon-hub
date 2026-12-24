@@ -14,6 +14,8 @@ export const fabrics = {
   Detective: ['#e2aa65', tan, ink],
   Ninja: ['#262435', '#131321', '#b31c37'],
   Sleepy: ['#6d67be', '#393367', '#cbc8ff'],
+  Astronaut: ['#e9edf2', '#aeb7c4', red],
+  Wizard: ['#3a56c4', '#22348a', gold],
 } as const;
 
 // The coat follows the torso during pickup. Accessories follow the head.
@@ -69,6 +71,19 @@ export function wear(
         [42, 52],
       ] as const)
         dot(x, y, 1, ivory);
+    }
+    if (outfit === 'Astronaut') {
+      r(29, 43, 14, 9, ink);
+      r(30, 44, 12, 7, shade);
+      r(31, 45, 3, 2, red);
+      r(35, 45, 3, 2, gold);
+      r(31, 48, 10, 1, blue);
+    }
+    if (outfit === 'Wizard') {
+      polygon(ink, 29, 40, 43, 40, 40, 55, 32, 55);
+      polygon(blue, 31, 41, 41, 41, 38, 55, 34, 55);
+      dot(28, 47, 1, gold);
+      dot(46, 51, 1, gold);
     }
 
     return;
@@ -164,6 +179,29 @@ export function wear(
     r(28, 42, 17, 2, '#96122c');
     polygon(red, 27, 40, 34, 40, 27, 52);
   }
+  if (outfit === 'Astronaut') {
+    // A glass bowl: only its rim and two glints, so the face stays clear.
+    const cx = profile ? 38 : 36;
+    for (let j = -23; j <= 21; j++) {
+      const outer = Math.round(Math.sqrt(1 - (j / 23.5) ** 2) * 26), inner = Math.abs(j) > 20 ? 0 : Math.round(Math.sqrt(1 - (j / 21) ** 2) * 23);
+      for (const s of [-1, 1]) {
+        r(s < 0 ? cx - outer : cx + inner, 23 + j, outer - inner, 1, '#e9edf2');
+        r(s < 0 ? cx - outer : cx + outer - 1, 23 + j, 1, 1, ink);
+      }
+    }
+    r(cx - 17, 9, 2, 6, ivory);
+    r(cx - 14, 6, 4, 2, ivory);
+    r(cx - 15, 42, 30, 3, ink);
+    r(cx - 14, 42, 28, 2, red);
+  }
+  if (outfit === 'Wizard') {
+    polygon(ink, 9, 16, 20, 11, 27, 4, 33, 0, 46, 0, 52, 5, 46, 6, 51, 12, 62, 16, 58, 19, 12, 19);
+    polygon('#3a56c4', 22, 12, 29, 5, 34, 2, 45, 2, 48, 4, 43, 5, 49, 13);
+    r(12, 16, 47, 2, '#22348a');
+    r(21, 12, 29, 3, gold);
+    dot(34, 7, 1, gold);
+    dot(41, 9, 1, ivory);
+  }
   if (outfit === 'Sleepy') {
     polygon(ink, 17, 13, 23, 5, 33, 1, 48, 2, 54, 7, 60, 18, 55, 17, 47, 10, 45, 15, 18, 17);
     polygon('#756bd2', 20, 13, 24, 7, 34, 3, 47, 4, 52, 8, 57, 15, 47, 8, 44, 14);
@@ -255,6 +293,20 @@ export function drawAction(g: CanvasRenderingContext2D, outfit: Outfit, p: numbe
         disc(x, y, radius, ink);
         disc(x, y - 1, radius - 1, i % 2 ? '#898589' : '#515056');
       }
+    }
+  } else if (outfit === 'Astronaut') {
+    const top = 50 - Math.round(34 * reach);
+    box(56, top, 2, 60 - top, ink);
+    if (reach > .4) { box(46, top, 10, 8, ink); box(47, top + 1, 9, 6, red); box(50, top + 3, 3, 2, ivory); }
+    paw(54, 50);
+    if (pulse > .6) { glint(6, 12, ivory); glint(10, 28, gold); }
+  } else if (outfit === 'Wizard') {
+    const y = 48 - Math.round(16 * reach);
+    for (let i = 0; i < 12; i++) box(50 + i * .5, y - i, 2, 2, i > 9 ? gold : ink);
+    paw(50, y + 2);
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9 + p * 7, far = 6 + 16 * p;
+      if (pulse > .25) glint(Math.round(50 + Math.cos(a) * far * .5 - i * 5 * p), Math.round(y - 12 + Math.sin(a) * far * .5), i % 2 ? gold : i % 3 ? aqua : ivory);
     }
   } else {
     if (p < .8) {

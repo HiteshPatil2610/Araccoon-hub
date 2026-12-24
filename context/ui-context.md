@@ -36,6 +36,22 @@ The theme switch is a crimson curtain (12 November 2026, replacing the 11 Novemb
 
 ## Storefront
 
+**24 December 2026 — nav bar.** `src/components/Navbar.tsx` (`--nav-bar`, `--nav-row`; sticky parts use `--nav-stuck`). All words in the bar are Bebas capitals; no outlined circles. Top row: logo, Browse (opens the panel), Setups, Rooms, Help me choose, search, Stash, theme. The search (`NavSearch`) is a small version of the catalog prompt: soft fill and a round crimson button; it lists the first five finds, and Enter opens the shelf or the results. Below sits the shelf strip (`--nav-strip`: black in light mode, raised grey in dark) with All finds and every shelf, the open one filled crimson. Over the hero and under the open menu the bar is one row, so the wordmark has room. Below 1024px: search and menu buttons, and the strip swipes and folds while scrolling down. On Browse the search button goes to the page's own search. Under 480px tall the strip is hidden.
+
+**24 December 2026 — screen sizes.** One set for all CSS and Tailwind classes: phone below 640, large phone 640, tablet 768, laptop 1024, desktop 1280, wide 1800 (`tests/unit/breakpoints.test.ts` fails on any other width). Phones are one column with sideways rows; tablets keep two columns, with the menu button and the filter sheet; the full nav and filter chips start at 1024. `--page-gutter` grows so content stops at 1600px while colour bands and the hero stay full width. Use a container query, not a new breakpoint, when a part depends on its own width (card facts). The hero also uses aspect ratios because it fills the screen.
+
+**24 December 2026 — pet panel.** A speech bubble whose tail points at the pet (`#scout-chat`, `.pet-chat`). Order: heading (the question, then the answer), search box, up to three finds or the shelves in two columns with counts, two quiet buttons (Surprise me and the outfit's trick), then name, Customize and Pause in small type. One crimson button at most. Touch screens do not open the keyboard until the box is tapped.
+
+**24 December 2026 — short opening.** Replaces the night reveal described further down (black screen, faces in the OO, falling dot, 7.8 s). Disc, mascot and letters start together and overlap; nav, blurb and button fade in; everything ends within 900 ms (`src/lib/heroCues.ts`, tested). CSS animations only: the wordmark is drawn at its final heights from the first frame, so nothing jumps at the end.
+
+**24 December 2026 — real photos instead of drawn rooms.** The drawn rooms, black stage, steps, lights and swaps described below are gone. The owner found them unpolished, and every shop revisited (IKEA, Govee, Philips Hue, Logitech G, Starforge, Secretlab, Keychron, Freedom Tree) uses one large photo with the products beside it and few controls.
+- *Photo tile* (`.photo-tile`): photo edge to edge at 4:3, name and one line below, whole tile is the link. An odd number of tiles opens with one 21:9 photo.
+- *Setup page*: the photo keeps its own shape so points stay where the owner put them, and holds still while the finds scroll. Numbers match the list; pointing at one highlights the other. One crimson button: Save all.
+- *No photo*: `FindBoard` shows the finds' own photos in a grid. Never a drawing or a stock photo.
+- *Product photos*: `imageFit` decides between whole on the photo backdrop and filling the frame.
+- *Photos mean products or places, never controls* (owner feedback, 24 December 2026). Shelves are text tabs with counts, because product photos on them were read as products. A large product or room photo always opens what it shows, and a link says what it opens ("See all 5 in Mice", not "Open shelf").
+- *Headings* come from site text through `Title`, which colours the last mark crimson.
+
 **23 December 2026 — v3: shelves, rooms, setups and find pages.** Styles are in `src/storefront.css`. This supersedes the Quick View, category pill and catalog-heading details further down. Decisions from `design/storefront-study/README.md`:
 - *Navigation.* Browse (a panel of shelves by aisle and rooms), Rooms, Setups and Help me choose sit in the middle of the bar, over the hero too. Below 1080 px they move into the panel behind a menu button. The pet hides while the panel or a save panel is open.
 - *Find card.* Photo, "type · tier", title, one line. The title link covers the card. With a mouse or keyboard, three facts rise over the photo (200 ms). No button on the card.

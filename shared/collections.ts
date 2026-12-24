@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PublicProduct } from './types';
+import type { ImageFit, PublicProduct } from './types';
 
 // Collections: owner-made themed lists of finds, each with its own page at /collections/<slug>.
 
@@ -15,6 +15,7 @@ export interface CollectionSummary {
   productCount: number;
   /** Image of the first find, for the card and link previews. */
   coverImageUrl: string | null;
+  coverImageFit: ImageFit;
 }
 
 /** A collection page: the summary plus its published finds, in the owner's order. */

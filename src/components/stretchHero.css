@@ -1,9 +1,4 @@
-.cd-nav .wordmark-mode-btn { width: auto; min-width: 5.1em; padding-inline: .75em; border-radius: 999px; font-size: .85rem; font-weight: 600; }
-.cd-nav.cd-nav--minimal { height: clamp(48px, 12dvh, var(--nav-height)); }
-.cd-nav--minimal .cd-nav__inner { display: flex; justify-content: space-between; padding-inline: max(3.5vw, 50vw - 105dvh); }
-.cd-nav--minimal .cd-nav__center { display: none; }
-.cd-nav--minimal .cd-nav__inner > a img { width: clamp(36px, 4.1vw, 72px); height: min(44px, 10dvh); }
-.cd-nav--minimal .stash-nav { width: auto; gap: .55em; padding-inline: 12px; border: none; border-radius: 24px; font-weight: 600; font-size: clamp(14px, 1.1vw, 20px); }
+.cd-nav .wordmark-mode-btn { width: auto; min-width: 4.4em; padding-inline: 10px; border-radius: 999px; }
 
 .stretch-hero {
   --pad: max(3.5vw, 50vw - 105dvh);
@@ -18,7 +13,7 @@
 .stretch-portrait .cd-hero__disc-fill { background: #df2033; }
 .stretch-portrait .cd-hero__glow { width: calc(1.5 * var(--disc-size)); top: calc(var(--disc-top) + var(--disc-size) / 2); }
 .stretch-portrait .stretch-mascot { top: 52%; height: calc(clamp(46cqh, 39vw, 53cqh) * 1280 / 1200); }
-.stretch-hero h1 { position: absolute; z-index: 2; inset-inline: var(--pad); top: max(51px, 14.5%); height: 44%; margin: 0; }
+.stretch-hero h1 { position: absolute; z-index: 2; inset-inline: var(--pad); top: max(calc(var(--nav-bar) + 6px), 14.5%); height: 44%; margin: 0; }
 .wordmark { width: 100%; height: 100%; overflow: visible; fill: var(--stage-fg); cursor: ew-resize; }
 .dark .wordmark { fill: #fffdf8; }
 .wordmark path:nth-child(n+8) { fill: #ee293a; }
@@ -36,28 +31,27 @@
 .stretch-hero button svg { width: 55%; }
 @media (hover: hover) { .stretch-hero button:hover span { background: var(--cd-red-500); } }
 .stretch-hero[data-entry="waiting"] :is(p,button) { opacity: 0; }
-/* The OO eyes open the entrance in the dark (StretchHero draws the squeeze), so the letters stay light until the lights lift. */
-.stretch-hero[data-entry="waiting"] .wordmark { fill: #fffdf8; }
+.stretch-hero[data-entry="waiting"] .wordmark path { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .stretch-hero[data-entry="playing"] .wordmark { animation: wordmark-ink var(--lights-fade) cubic-bezier(.45, 0, .55, 1) var(--lights-delay) backwards; }
-  .stretch-hero[data-entry="playing"] :is(p,button) { animation: wordmark-enter .35s var(--cta-delay) backwards; }
-  @keyframes wordmark-ink { from { fill: #fffdf8; } }
-  @keyframes wordmark-enter { from { opacity: 0; } to { opacity: 1; } }
+  /* `translate` adds to each letter's own place in the word, in the word's units. */
+  .stretch-hero[data-entry="playing"] .wordmark path { animation: letter-rise var(--letter-rise) var(--ease-out) var(--letter-delay) backwards; }
+  .stretch-hero[data-entry="playing"] :is(p,button) { animation: hero-fade var(--cta-fade) var(--ease-out) var(--cta-delay) backwards; }
+  @keyframes letter-rise { from { opacity: 0; translate: 0 44px; } }
+  @keyframes hero-fade { from { opacity: 0; } }
 }
-@media (max-width: 880px) {
+@media (max-width: 1023px) {
   .stretch-hero { --disc-size: min(36vw, 54cqh); }
   .stretch-portrait .stretch-mascot { height: calc(min(40vw, 53cqh) * 1280 / 1200); }
   .stretch-hero button { padding: .4em .4em .4em 1em; gap: .85em; }
   .stretch-hero p { width: 26%; }
 }
-@media (max-width: 620px) and (aspect-ratio > 19/20) {
+@media (max-width: 639px) and (aspect-ratio > 19/20) {
   .stretch-hero button { max-width: 27%; gap: .35em; font-size: 12px; }
   .stretch-hero p { font-size: clamp(11px, 2.7vw, 14px); }
 }
 @media (max-aspect-ratio: 19/20) {
   .stretch-hero { --disc-top: 39%; --disc-size: min(73vw, 44cqh); min-height: 480px; }
-  .cd-nav.cd-nav--minimal { height: clamp(48px, 10dvh, 96px); }
-  .stretch-hero h1 { height: 24%; top: 13%; }
+  .stretch-hero h1 { height: 24%; top: max(calc(var(--nav-bar) + 4px), 13%); }
   .stretch-portrait { mask-image: linear-gradient(black 59%, transparent 75%); }
   .stretch-portrait .stretch-mascot { top: 35%; height: calc(min(86vw, 51cqh) * 1280 / 1200); }
   .stretch-hero p, .stretch-hero button { left: 50%; translate: -50% 0; right: auto; text-align: center; }

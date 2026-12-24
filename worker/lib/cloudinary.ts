@@ -12,7 +12,7 @@ export interface ImageStore {
   readonly configured: boolean;
   signUpload(): Promise<{ cloudName: string; apiKey: string; timestamp: number; signature: string; folder: string; uploadPreset: string }>;
   isOwnImage(url: string, publicId: string | null): boolean;
-  deliveryUrl(publicId: string): string;
+  deliveryUrl(publicId: string, width?: number): string;
   destroy(publicId: string): Promise<boolean>;
 }
 
@@ -49,9 +49,9 @@ export function cloudinaryStore(cfg: CloudinaryConfig | null, fetcher: typeof fe
         return false;
       }
     },
-    deliveryUrl(publicId) {
+    deliveryUrl(publicId, width = 1200) {
       // f_auto/q_auto: Cloudinary re-encodes to an optimal safe format; c_limit caps size.
-      return `https://res.cloudinary.com/${cfg?.cloudName}/image/upload/f_auto,q_auto,c_limit,w_1200/${publicId}`;
+      return `https://res.cloudinary.com/${cfg?.cloudName}/image/upload/f_auto,q_auto,c_limit,w_${width}/${publicId}`;
     },
     async destroy(publicId) {
       if (!cfg || !publicId.startsWith(`${IMAGE_FOLDER}/`)) return false;

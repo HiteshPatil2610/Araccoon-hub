@@ -11,6 +11,7 @@
       "name": "web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
+      "env": { "MINIFLARE_WORKERD_PATH": "node_modules/@cloudflare/workerd-windows-64/bin/workerd.exe" },
       "port": 5173
     },
     {

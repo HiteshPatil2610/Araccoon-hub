@@ -215,7 +215,7 @@ function CollectionEditor({ collection, products, onClose, onSaved }: {
                 {chosen.map((p, i) => (
                   <li key={p.id} className="flex items-center gap-3 px-3 py-2 border-b border-line last:border-0">
                     <span className="eyebrow text-muted-fg w-6 shrink-0" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-                    <ProductImage src={p.imageUrl} title={p.title} compact className="w-10 h-10 shrink-0 rounded border border-line object-contain bg-muted" />
+                    <ProductImage src={p.imageUrl} fit={p.imageFit} title={p.title} compact className="w-10 h-10 shrink-0 rounded border border-line object-contain bg-muted" />
                     <span className="min-w-0 flex-1 text-sm font-semibold break-words">{p.title}{p.status !== 'published' && <span className="chip ml-2">{p.status}: hidden</span>}</span>
                     <button type="button" className="btn btn-ghost !px-2" disabled={i === 0} aria-label={`Move ${p.title} up`} onClick={() => move(i, -1)}><ArrowUp className="w-4 h-4" /></button>
                     <button type="button" className="btn btn-ghost !px-2" disabled={i === chosen.length - 1} aria-label={`Move ${p.title} down`} onClick={() => move(i, 1)}><ArrowDown className="w-4 h-4" /></button>
@@ -235,7 +235,7 @@ function CollectionEditor({ collection, products, onClose, onSaved }: {
               <ul className="mt-2 panel-sm max-h-64 overflow-y-auto" aria-label="Products you can add">
                 {available.map(p => (
                   <li key={p.id} className="flex items-center gap-3 px-3 py-2 border-b border-line last:border-0">
-                    <ProductImage src={p.imageUrl} title={p.title} compact className="w-10 h-10 shrink-0 rounded border border-line object-contain bg-muted" />
+                    <ProductImage src={p.imageUrl} fit={p.imageFit} title={p.title} compact className="w-10 h-10 shrink-0 rounded border border-line object-contain bg-muted" />
                     <span className="min-w-0 flex-1 text-sm break-words">{p.title} <span className="text-muted-fg">· {p.category}{p.status !== 'published' ? ` · ${p.status}` : ''}</span></span>
                     <button type="button" className="btn !min-h-11" aria-label={`Add ${p.title}`} onClick={() => set('productIds', [...form.productIds, p.id])}><Plus className="w-4 h-4" /> Add</button>
                   </li>

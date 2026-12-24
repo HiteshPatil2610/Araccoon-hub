@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isHomeLayout } from './homeLayout';
 import { SITE_TEXT_KEYS, siteTextField, type SiteTextKey, type SiteTextPatch } from './siteText';
 
 // One line of plain text: no control characters or line breaks.
@@ -15,6 +16,7 @@ const optionalLink = (max: number) => optionalLine(max)
 
 function fieldSchema(key: SiteTextKey) {
   const f = siteTextField(key);
+  if (f.layout) return z.string().refine(isHomeLayout, 'That order could not be read. Reload and try again.').nullable().optional();
   const base = f.link ? optionalLink(f.max) : f.optional ? optionalLine(f.max) : line(f.max);
   return base.transform(v => v || null).nullable().optional();
 }

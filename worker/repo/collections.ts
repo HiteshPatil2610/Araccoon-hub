@@ -1,4 +1,5 @@
 import type { Db } from '../db/db';
+import type { ImageFit } from '../../shared/types';
 import type { Collection, CollectionInput, CollectionStatus, CollectionSummary } from '../../shared/collections';
 import { findSlug } from '../../shared/finds';
 import { listProducts } from './products';
@@ -33,15 +34,16 @@ export async function getCollection(db: Db, id: string): Promise<Collection | un
 }
 
 const SUMMARY = `SELECT c.id, c.slug, c.title, c.description, c.updated_at, count(p.id)::int AS product_count,
-    (array_agg(p.image_url ORDER BY cp.position))[1] AS cover_image_url
+    (array_agg(p.image_url ORDER BY cp.position))[1] AS cover_image_url,
+    (array_agg(p.image_fit ORDER BY cp.position))[1] AS cover_image_fit
   FROM collections c
   JOIN collection_products cp ON cp.collection_id = c.id
   JOIN products p ON p.id = cp.product_id AND p.status = 'published'
   WHERE c.status = 'published'`;
 
-type SummaryRow = { id: string; slug: string; title: string; description: string; product_count: number; cover_image_url: string | null; updated_at?: Date };
+type SummaryRow = { id: string; slug: string; title: string; description: string; product_count: number; cover_image_url: string | null; cover_image_fit: ImageFit; updated_at?: Date };
 const toSummary = (r: SummaryRow): CollectionSummary => ({
-  id: r.id, slug: r.slug, title: r.title, description: r.description, productCount: r.product_count, coverImageUrl: r.cover_image_url,
+  id: r.id, slug: r.slug, title: r.title, description: r.description, productCount: r.product_count, coverImageUrl: r.cover_image_url, coverImageFit: r.cover_image_fit,
 });
 
 /** Published collections that currently show at least one published find. */

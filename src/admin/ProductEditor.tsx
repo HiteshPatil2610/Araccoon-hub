@@ -8,6 +8,7 @@ import { productInputSchema, type ProductInput } from '../../shared/schemas';
 import { normalizeAffiliateUrl, parseHostList } from '../../shared/urlPolicy';
 import { PRODUCT_TYPES, ROOMS, SHELVES, placeOfType } from '../../shared/shelves';
 import { CATEGORIES, type Product } from '../../shared/types';
+import { IMAGE_TYPES, imageProblem, uploadImage, uploadMessage } from './uploadImage';
 import { ProductImportPanel, emptyImportDraft } from './ProductImportPanel';
 import { applyImportFields, type OwnerContentSource } from '../../shared/productImport';
 import { descriptionSummary, type ProductSpec } from '../../shared/productCopy';
@@ -15,19 +16,17 @@ import { PRICE_BAND_LABELS, priceBandOf, priceIsStale, suggestTier } from '../..
 import { MAX_SPECS, SPEC_NAME_MAX, SPEC_TEMPLATES, SPEC_VALUE_MAX, TIERS, TIER_LABELS, mergeSpecs, specTemplate, type Tier } from '../../shared/productFacts';
 
 const HOSTS = parseHostList(undefined); // UI hint only; the server enforces its configured list
-const MAX_BYTES = 8 * 1024 * 1024;
-const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 type Form = {
   title: string; description: string; category: string; rating: string; reviewCount: string;
-  imageUrl: string; imagePublicId: string | null; affiliateUrl: string; badge: string; pickNote: string; featured: boolean;
+  imageUrl: string; imagePublicId: string | null; imageFit: Product['imageFit']; affiliateUrl: string; badge: string; pickNote: string; featured: boolean;
   affiliateTag: string; subId: string;
   brand: string; productType: string; tier: Tier | ''; specs: ProductSpec[]; priceInr: string;
   status: Product['status']; sortOrder: string;
 };
 
 const empty: Form = {
-  title: '', description: '', category: '', rating: '0', reviewCount: '0', imageUrl: '', imagePublicId: null,
+  title: '', description: '', category: '', rating: '0', reviewCount: '0', imageUrl: '', imagePublicId: null, imageFit: 'contain',
   affiliateUrl: '', badge: '', pickNote: '', featured: false, status: 'published', sortOrder: '0',
   affiliateTag: '', subId: '',
   brand: '', productType: '', tier: '', specs: [], priceInr: '',
@@ -36,7 +35,7 @@ const empty: Form = {
 function fromProduct(p: Product): Form {
   return {
     title: p.title, description: p.description, category: p.category, rating: String(p.rating), reviewCount: String(p.reviewCount),
-    imageUrl: p.imageUrl, imagePublicId: p.imagePublicId, affiliateUrl: p.affiliateUrl, badge: p.badge ?? '', pickNote: p.pickNote ?? '', featured: p.featured,
+    imageUrl: p.imageUrl, imagePublicId: p.imagePublicId, imageFit: p.imageFit, affiliateUrl: p.affiliateUrl, badge: p.badge ?? '', pickNote: p.pickNote ?? '', featured: p.featured,
     status: p.status, sortOrder: String(p.sortOrder),
     affiliateTag: p.affiliateTag ?? '', subId: p.subId ?? '',
     brand: p.brand ?? '', productType: p.productType ?? '', tier: p.tier ?? '', specs: p.specs.map(s => ({ ...s })), priceInr: p.priceInr ? String(p.priceInr) : '',
@@ -46,7 +45,7 @@ function fromProduct(p: Product): Form {
 function toInput(f: Form) {
   return {
     title: f.title, description: f.description, category: f.category, rating: Number(f.rating), reviewCount: Number(f.reviewCount),
-    imageUrl: f.imageUrl, imagePublicId: f.imagePublicId, affiliateUrl: f.affiliateUrl, badge: f.badge.trim() || null, pickNote: f.pickNote.trim() || null,
+    imageUrl: f.imageUrl, imagePublicId: f.imagePublicId, imageFit: f.imageFit, affiliateUrl: f.affiliateUrl, badge: f.badge.trim() || null, pickNote: f.pickNote.trim() || null,
     featured: f.featured, status: f.status, sortOrder: Number(f.sortOrder),
     affiliateTag: f.affiliateTag.trim() || null, subId: f.subId.trim() || null,
     brand: f.brand.trim() || null, productType: f.productType.trim() || null, tier: f.tier || null,
@@ -61,35 +60,6 @@ function priceValue(text: string): number | null {
   if (!text.trim()) return null;
   const amount = text.trim().match(/^(?:₹|rs\.?|inr)?\s*(\d+|\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)(?:\.0{1,2})?$/i);
   return amount ? Number(amount[1]!.replace(/,/g, '')) : NaN;
-}
-
-async function uploadToCloudinary(file: File, onProgress: (pct: number) => void): Promise<{ url: string; publicId: string }> {
-  const sig = await api.signImageUpload();
-  const form = new FormData();
-  form.set('file', file);
-  form.set('api_key', sig.apiKey);
-  form.set('timestamp', String(sig.timestamp));
-  form.set('signature', sig.signature);
-  form.set('folder', sig.folder);
-  form.set('upload_preset', sig.uploadPreset);
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`);
-    xhr.timeout = 60_000;
-    xhr.ontimeout = () => reject(new Error('Upload timed out. Your product details are still here; choose the image again to retry.'));
-    xhr.upload.onprogress = e => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => {
-      try {
-        const data = JSON.parse(xhr.responseText);
-        if (xhr.status >= 200 && xhr.status < 300 && data.secure_url && data.public_id) resolve({ url: data.secure_url, publicId: data.public_id });
-        else reject(new Error(data.error?.message ?? 'The image upload was rejected.'));
-      } catch {
-        reject(new Error('Unexpected response from the image service.'));
-      }
-    };
-    xhr.onerror = () => reject(new Error('Upload failed — check your connection and try again.'));
-    xhr.send(form);
-  });
 }
 
 export function ProductEditor({ product, open, onClose, onSaved }: {
@@ -168,20 +138,20 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
     setContentAuthorized(false);
     setStored(false);
     setUploadError('');
-    if (!TYPES.includes(file.type)) return setUploadError('Use a JPG, PNG, WEBP or GIF image.');
-    if (file.size > MAX_BYTES) return setUploadError('Images must be 8 MB or smaller.');
+    const problem = imageProblem(file);
+    if (problem) return setUploadError(problem);
     const preview = URL.createObjectURL(file);
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = preview;
     uploadRef.current = true;
     setUpload({ pct: 0, preview });
     try {
-      const res = await uploadToCloudinary(file, pct => setUpload({ pct, preview }));
+      const res = await uploadImage(file, pct => setUpload({ pct, preview }));
       setForm(f => ({ ...f, imageUrl: res.url, imagePublicId: res.publicId }));
       setUpload(null);
       setStored(true);
     } catch (e) {
-      setUploadError(e instanceof HttpError && e.status === 503 ? 'Image uploads are not configured yet — paste an image URL instead.' : e instanceof Error ? e.message : 'Upload failed.');
+      setUploadError(uploadMessage(e));
       if (e instanceof HttpError && e.status === 503) setManualImage(true);
       setUpload(u => (u ? { ...u, pct: -1 } : u)); // keep the preview so the owner can retry
     } finally {
@@ -259,7 +229,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
         <EditorSection title="Product image" initiallyOpen={false}>
           <div className="relative mx-auto max-w-48 md:max-w-none aspect-square rounded-[var(--radius-m)] border border-dashed border-line bg-muted overflow-hidden flex items-center justify-center">
             {upload?.preview || form.imageUrl ? (
-              <ProductImage src={upload?.preview ?? form.imageUrl} title={form.title || 'Product preview'} className="w-full h-full object-contain" />
+              <ProductImage src={upload?.preview ?? form.imageUrl} fit={form.imageFit} title={form.title || 'Product preview'} className="w-full h-full object-contain" />
             ) : <ImagePlus className="w-10 h-10 text-muted-fg" aria-hidden="true" />}
             {upload && upload.pct >= 0 && (
               <div className="absolute inset-x-0 bottom-0 bg-black/70 text-white text-sm font-bold p-2" role="progressbar" aria-label="Image upload" aria-valuenow={upload.pct} aria-valuemin={0} aria-valuemax={100}>
@@ -269,7 +239,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
           </div>
           <p className="text-sm text-muted-fg mt-3">JPG, PNG, WEBP or GIF. Maximum 8 MB. Use your own photo or an image you have permission to use.</p>
           <p role="status" className="text-sm mt-2">{stored ? 'Image uploaded. Save the product to apply it.' : upload ? 'Preview — not applied to the product yet.' : ''}</p>
-          <input ref={fileRef} disabled={saving || (upload !== null && upload.pct >= 0)} aria-label="Choose product image" type="file" accept={TYPES.join(',')} className="field mt-3" id="f-file" onChange={e => pickFile(e.target.files?.[0])} />
+          <input ref={fileRef} disabled={saving || (upload !== null && upload.pct >= 0)} aria-label="Choose product image" type="file" accept={IMAGE_TYPES.join(',')} className="field mt-3" id="f-file" onChange={e => pickFile(e.target.files?.[0])} />
           <div className="flex gap-2 mt-2">
             {upload?.pct === -1 && <button type="button" className="btn !px-3" aria-label="Retry upload" onClick={() => fileRef.current?.click()}><RefreshCw className="w-4 h-4" /></button>}
           </div>
@@ -280,6 +250,11 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
             <input {...fieldProps('imageUrl')} aria-label="Image URL" className="field mt-2" placeholder="https://…" value={form.imageUrl}
               onChange={e => { setContentAuthorized(false); setStored(false); setUpload(null); setUploadError(''); setForm(f => ({ ...f, imageUrl: e.target.value.trim(), imagePublicId: null })); }} />
           )}
+          <label htmlFor="f-imageFit" className="field-label mt-3">How the photo sits</label>
+          <select {...fieldProps('imageFit')} className="field" value={form.imageFit} onChange={e => set('imageFit', e.target.value as Form['imageFit'])}>
+            <option value="contain">Show the whole product (white background)</option>
+            <option value="cover">Fill the frame (photo of a scene)</option>
+          </select>
           {uploadError && <p role="alert" className="field-error">{uploadError}</p>}
           {err('imageUrl')}{err('imagePublicId')}
           <div className="panel p-3 mt-4 space-y-2" aria-label="Live product card preview">
@@ -310,13 +285,13 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
             <div>
               <label htmlFor="f-description" className="field-label">Product description</label>
               <textarea {...fieldProps('description')} rows={3} className="field" maxLength={2000} value={form.description} onChange={e => set('description', e.target.value)} />
-              <p className="mt-1 text-sm text-muted-fg">Use one spec per line, such as “Refresh rate: 200Hz”. Spec labels appear bold in Quick View.</p>
+              <p className="mt-1 text-sm text-muted-fg">Use one spec per line, such as “Refresh rate: 200Hz”. They are listed on the find’s page.</p>
               {err('description')}
             </div>
             <div>
               <label htmlFor="f-pickNote" className="field-label">Why you picked it (optional)</label>
               <textarea {...fieldProps('pickNote')} rows={2} className="field" maxLength={280} placeholder="I keep one on my desk because…" value={form.pickNote} onChange={e => set('pickNote', e.target.value)} />
-              <p className="mt-1 text-sm text-muted-fg">A sentence or two in your own words. Shown to visitors at the top of Quick View. {form.pickNote.length}/280</p>
+              <p className="mt-1 text-sm text-muted-fg">A sentence or two in your own words. Shown near the top of the find’s page. {form.pickNote.length}/280</p>
               {err('pickNote')}
             </div>
               <div className="col-span-2">

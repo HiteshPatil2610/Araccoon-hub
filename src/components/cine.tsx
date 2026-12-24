@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ElementType, type ReactNode } from 'react';
+import { HERO_ART } from '../../shared/heroArt';
 import { Play } from 'lucide-react';
-import { heroPosterScale } from '../lib/heroTypography';
 import { HERO_CUES } from '../lib/heroCues';
 
 /* Cine Daily primitives: scroll-choreographed entrances and the small editorial pieces of the design system. */
@@ -63,7 +63,6 @@ export function HeroEntrance({ children }: { children: ReactNode }) {
   const skip = seen || reducedMotion;
   // Record only a committed visit. Leaving during the intro counts, even in Strict Mode.
   useLayoutEffect(() => {
-    document.documentElement.classList.remove('hero-opening');
     seenInDocument = true;
     try { sessionStorage.setItem(HERO_SEEN, '1'); } catch { /* In-page navigation still works. */ }
   }, []);
@@ -77,10 +76,11 @@ export function HeroEntrance({ children }: { children: ReactNode }) {
         secondFrame = requestAnimationFrame(() => { if (!cancelled) setReady(true); });
       });
     };
-    // The wordmark is SVG; wait briefly for the mascot, but never for fonts or a slow network.
-    const deadline = window.setTimeout(start, 500);
+    // The wordmark is SVG; wait a moment for the mascot, but never for fonts or a slow network.
+    const deadline = window.setTimeout(start, 250);
     const art = new Image();
-    art.src = '/art/video-concept/raccoon-hero-crossed-arms.webp';
+    art.sizes = HERO_ART.sizes;
+    art.srcset = HERO_ART.srcSet;
     void Promise.allSettled([typeof art.decode === 'function' ? art.decode() : Promise.resolve()]).then(start);
     return () => { cancelled = true; clearTimeout(deadline); cancelAnimationFrame(firstFrame); cancelAnimationFrame(secondFrame); };
   }, [skip]);
@@ -128,77 +128,15 @@ const HIDDEN: Record<Effect, (d: number) => { opacity?: number; t?: string; f?: 
 type Morph = boolean | 'move' | 'type';
 const morphAttr = (m?: Morph) => (m ? { 'data-morph': m === true ? '' : m } : {});
 
-/** Fixed letter slots give the poster a narrow-to-solid reveal without text reflow. */
-export function PosterTitle({ text, label, id }: { text: string; label: string; id: string }) {
-  const ref = useRef<HTMLHeadingElement>(null);
-  const shown = useEntrance(ref, { hero: true, once: true });
-  const active = useReveal(ref, { threshold: 0.05 });
-  useLayoutEffect(() => {
-    const title = ref.current;
-    const glyph = title?.querySelectorAll<HTMLElement>('.poster-title__glyph')[HERO_CUES.waveAnchor];
-    const stage = title?.closest<HTMLElement>('.cd-hero__stage');
-    if (!title || !glyph || !stage) return;
-    let disposed = false;
-    // Scale the poster without changing its letter slots or the foreground scroll plane.
-    const measure = () => {
-      if (disposed) return;
-      const scale = heroPosterScale(stage.clientHeight, glyph.offsetHeight);
-      title.style.setProperty('--poster-stretch', scale.toFixed(4));
-      stage.style.setProperty('--hero-wave-height', `${glyph.offsetHeight * scale}px`);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(glyph);
-    observer.observe(stage);
-    void document.fonts.ready.then(measure);
-    return () => { disposed = true; observer.disconnect(); title.style.removeProperty('--poster-stretch'); stage.style.removeProperty('--hero-wave-height'); };
-  }, [text]);
-  return <h1 ref={ref} id={id} aria-label={label} className={`poster-title ${shown ? 'poster-title--shown' : ''} ${active ? 'poster-title--active' : ''}`}>
-    <span className="poster-title__letters" aria-hidden="true">
-      {Array.from(text).map((letter, index) => <span key={index} className="poster-title__letter" style={{ '--letter-delay': `${HERO_CUES.title + index * HERO_CUES.letterStep}ms`, '--kinetic-delay': `${HERO_CUES.wave + index * HERO_CUES.waveStep}ms` } as CSSProperties}><span className="poster-title__reveal"><span className="poster-title__glyph">{letter}</span></span></span>)}
-    </span>
-  </h1>;
-}
-
-/** Reveal a word letter by letter while keeping one accessible text label. */
-export function CharacterStagger({ text, delay = 180, stagger = 110, followWave = false }: { text: string; delay?: number; stagger?: number; followWave?: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const shown = useEntrance(ref, { hero: true, once: true });
-  return <span ref={ref} aria-label={text} className={`character-stagger ${followWave ? 'character-stagger--follow' : ''} ${shown ? 'character-stagger--shown' : ''}`}
-    style={followWave ? { '--kinetic-delay': `${HERO_CUES.wave + HERO_CUES.waveAnchor * HERO_CUES.waveStep}ms` } as CSSProperties : undefined}>
-    {Array.from(text).map((letter, index) => <span key={index} aria-hidden="true" className="character-stagger__letter" style={{ '--character-delay': `${delay + index * stagger}ms` } as CSSProperties}>{letter === ' ' ? '\u00a0' : letter}</span>)}
-  </span>;
-}
-
-/** The crimson dot drops from above the viewport to the disc's centre, rests, then grows into the disc. */
+/** The crimson disc behind the mascot; it swells into place on a first visit. */
 export function HeroDisc() {
-  const complete = useContext(HeroEntranceContext) === 'complete';
-  const ref = useRef<HTMLDivElement>(null);
-  const shown = useEntrance(ref, { hero: true, once: true });
-  const timing = {
-    '--dot-delay': `${HERO_CUES.dot}ms`, '--dot-drop': `${HERO_CUES.dotDrop}ms`,
-    '--disc-delay': `${HERO_CUES.disc}ms`, '--disc-grow': `${HERO_CUES.discGrow}ms`, '--glow-out': `${HERO_CUES.glowOut}ms`, '--glow-fade': `${HERO_CUES.glowFade}ms`,
-  } as CSSProperties;
-  return <>
-    {/* Outside the mask: the light must not be cut off at the stage's lower edge. */}
-    {!complete && <div className="cd-hero__glow" aria-hidden="true" style={timing}>
-      <div className={`cd-hero__glow-light ${shown ? 'cd-hero__glow-light--on' : ''}`} />
-    </div>}
-    <div ref={ref} className="cd-hero__disc-mask" aria-hidden="true" style={timing}>
-      <div className="cd-hero__disc">
-        <div style={complete ? { animation: 'none' } : undefined} className={`cd-hero__disc-fill ${shown ? 'cd-hero__disc-fill--expanded' : ''}`} />
-      </div>
-    </div>
-  </>;
-}
-
-/** Black opening: covers the hero's themed background until the title begins, then lifts to reveal it. */
-export function HeroBlackout() {
   const ready = useHeroEntrance();
-  const reducedMotion = usePrefersReducedMotion();
-  if (ready === null || reducedMotion) return null;
-  return <div className={`cd-hero__blackout ${ready ? 'cd-hero__blackout--lifted' : ''}`} aria-hidden="true"
-    style={{ '--lights-delay': `${HERO_CUES.lights}ms`, '--lights-fade': `${HERO_CUES.lightsFade}ms` } as CSSProperties} />;
+  return <div className="cd-hero__disc-mask" aria-hidden="true">
+    <div className="cd-hero__disc">
+      <div className={`cd-hero__disc-fill ${ready === null ? '' : ready ? 'cd-hero__disc-fill--arrive' : 'cd-hero__disc-fill--waiting'}`}
+        style={{ '--disc-delay': `${HERO_CUES.disc}ms`, '--disc-grow': `${HERO_CUES.discGrow}ms` } as CSSProperties} />
+    </div>
+  </div>;
 }
 
 export function Reveal({ effect = 'rise', delay = 0, duration = 900, distance = 60, once = false, hero = false, as: T = 'div', className, style, morph, children }: {
@@ -285,28 +223,3 @@ export function Viewfinder({ size = 640, top = '50%', light = false }: { size?: 
   );
 }
 
-/** The entire hero band fades in while its independently animated pattern travels. */
-export function FilmStrip({ red = false, tilt = -1, holes = 160, entrance = false, direction = 'right' }: { red?: boolean; tilt?: number; holes?: number; entrance?: boolean; direction?: 'left' | 'right' }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const shown = useEntrance(ref, { hero: entrance, once: true, threshold: 0.05 });
-  return (
-    <div ref={ref} className={`film-strip film-strip--${direction} ${red ? 'film-strip--red' : ''} ${entrance ? 'film-strip--entrance' : ''} ${shown ? 'film-strip--shown' : ''}`} style={{ '--strap-delay': `${HERO_CUES.strip}ms` } as CSSProperties} aria-hidden="true">
-      <div className="film-strip__band" style={{ '--strip-tilt': `${tilt}deg`, '--strip-duration': `${holes * 28 / 52}s` } as CSSProperties}>
-        <div className="film-strip__tape">
-        <div className="film-strip__track">
-          {[0, 1].map(copy => (
-            <div key={copy} className="film-strip__repeat">
-              {Array.from({ length: holes }, (_, i) => (
-                <svg key={i} viewBox="0 0 24 18" fill="none" focusable="false">
-                  <path fill="currentColor" d="M2 6 1 1l6 3c3-2 7-2 10 0l6-3-1 5c2 3 2 7-1 9-5 4-13 4-18 0C0 13 0 9 2 6Z" />
-                  <path fill="var(--strip-eye, #151515)" d="m4 8 6 2-2 3-4-2Zm16 0-6 2 2 3 4-2Z" />
-                </svg>
-              ))}
-            </div>
-          ))}
-        </div>
-        </div>
-      </div>
-    </div>
-  );
-}

@@ -5,7 +5,7 @@ import type { PublicProduct } from '../../shared/types';
 import type { Tier } from '../../shared/productFacts';
 
 const find = (id: string, productType: string, tier: Tier | null = null, title = id): PublicProduct => ({
-  id, title, description: '', category: 'Tech & Gadgets', rating: 0, reviewCount: 0, imageUrl: '', featured: false, badge: null, pickNote: null,
+  id, title, description: '', category: 'Tech & Gadgets', rating: 0, reviewCount: 0, imageFit: 'contain', imageUrl: '', featured: false, badge: null, pickNote: null,
   brand: null, productType, tier, specs: [], priceBand: null, store: 'amazon.in', createdAt: '2026-12-01T00:00:00Z',
 });
 const finds = [

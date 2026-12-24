@@ -16,6 +16,8 @@ The goal is a storefront that feels less cluttered and makes finds easier to rea
 
 > **Built on 23 December 2026** (branch `v3`). The site differs from the previews in three ways: only real finds are shown, a room stays hidden until three of its places have a find, and types are split a little finer (rugs and cushions, wallpaper and mirrors).
 
+> **Changed on 24 December 2026.** The drawn rooms are replaced by the owner's photos. What the second look added: scene photos fill their frame, products sit beside the photo, and controls stay few. Sources: [Baymard on inspirational images](https://baymard.com/blog/inspirational-product-images-links) (people expect to reach every product they see in a room photo; phones need a visible marker because they have no hover), and [Google Research on first impressions](https://research.google/blog/users-love-simple-and-familiar-designs-why-websites-need-to-make-a-great-first-impression/) (simple, familiar pages are judged more attractive within a fraction of a second).
+
 ## What to do first
 
 The live catalogue has seven finds, and none of them has a product type, level or structured specs filled in. Most ideas here help people sort through many products, so adding them all today would create clutter.

@@ -6,7 +6,9 @@ import { cardSummary, cardTitle } from '../lib/discovery';
 import type { PublicProduct } from '../../shared/types';
 import type { OutboundSource } from '../lib/outbound';
 import { TIER_LABELS } from '../../shared/productFacts';
-import { SHELVES, factsOf, shelfOf } from '../../shared/shelves';
+import { factsOf, shelfOf } from '../../shared/shelves';
+import { shelfText } from '../../shared/siteText';
+import { useSiteText } from '../lib/siteText';
 import { findPath } from '../../shared/finds';
 import { ListPicker, useSaveToList } from './ListPicker';
 
@@ -40,20 +42,19 @@ export function SaveDisc({ product }: { product: PublicProduct }) {
  * there is one real link per card. The save disc sits above that layer. With a mouse or keyboard, three facts
  * rise over the photo.
  */
-export const ProductCard = memo(function ProductCard({ product, daily, from, picture }: {
+export const ProductCard = memo(function ProductCard({ product, daily, from }: {
   product: PublicProduct; daily?: boolean;
   /** Where outbound clicks should say they came from. */
   from?: OutboundSource;
-  /** Replaces the photo, for "in the room" views. */
-  picture?: React.ReactNode;
 }) {
+  const text = useSiteText();
   const facts = factsOf(product).filter(f => f.value.length <= 40).slice(0, 3);
   return (
     <article className="group product-card relative flex flex-col min-w-0" data-morph aria-labelledby={`p-${product.id}`}>
-      <div className={`product-card__photo relative w-full ${picture ? 'product-card__photo--scene' : ''}`}>
-        {picture ?? <ProductImage src={product.imageUrl} title={product.title} lazy className="w-full h-full object-contain" />}
+      <div className="product-card__photo relative w-full">
+        <ProductImage src={product.imageUrl} fit={product.imageFit} title={product.title} lazy className="w-full h-full object-contain" />
         {(daily || product.badge) && <span className="product-card__badge">{daily ? '✦ Today’s pick' : product.badge}</span>}
-        {facts.length > 1 && !picture && (
+        {facts.length > 1 && (
           <dl className="product-card__facts" aria-hidden="true">
             {facts.map(f => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}
           </dl>
@@ -61,7 +62,7 @@ export const ProductCard = memo(function ProductCard({ product, daily, from, pic
       </div>
       <SaveDisc product={product} />
       <span className="product-card__category">
-        {product.productType ?? SHELVES[shelfOf(product)].name}{product.tier && <> · {TIER_LABELS[product.tier]}</>}
+        {product.productType ?? shelfText(text, shelfOf(product)).name}{product.tier && <> · {TIER_LABELS[product.tier]}</>}
       </span>
       <h3 className="product-card__title line-clamp-2">
         <Link id={`p-${product.id}`} to={findPath(product)} state={{ from }} className="product-card__link">{cardTitle(product.title)}</Link>

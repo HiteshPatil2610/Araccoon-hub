@@ -212,7 +212,7 @@ export function Products() {
                 <label className="flex items-center justify-center w-10 min-h-11 cursor-pointer">
                   <input type="checkbox" aria-label={`Select ${p.title}`} className="w-5 h-5" checked={selected.has(p.id)} onChange={() => toggle(p.id)} />
                 </label>
-                <ProductImage src={p.imageUrl} title={p.title} compact className="w-14 h-14 md:w-16 md:h-16 rounded border border-line object-contain bg-muted" />
+                <ProductImage src={p.imageUrl} fit={p.imageFit} title={p.title} compact className="w-14 h-14 md:w-16 md:h-16 rounded border border-line object-contain bg-muted" />
                 <div className="min-w-0">
                   <p className="font-bold flex items-start gap-1.5 break-words">{p.featured && <Star className="w-4 h-4 fill-current text-fg shrink-0" aria-label="Featured" />}<span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]" title={p.title}>{p.title}</span></p>
                   <p className="text-xs text-muted-fg truncate">{p.category} · {p.store}{p.badge ? ` · ${p.badge}` : ''}</p>

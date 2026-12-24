@@ -28,9 +28,9 @@ Raccoon is a draggable pixel raccoon on the public storefront. Its search panel 
 
 | Area | Features |
 | --- | --- |
-| Home (`/`) | Hero, sentence search, shelves as tabs, rooms stage, finder start, one kind at each tier, collections, latest articles |
+| Home (`/`) | Hero, then sections the owner orders or hides: search and shelves, setups, collections, one kind at each tier, finder start, latest articles |
 | Browse (`/browse`) | Every find by shelf, with sentence search (product type, a price limit, named brands, "good brand", cheap/premium wording; understood parts shown as removable chips), filters for room, kind, level and tags, sort, grid or list |
-| Rooms and setups (`/rooms`, `/setups`) | Five rooms and nine themed setups drawn in the site's palette and filled with real finds; swap items, build in three steps, save the lot. A room stays hidden until three of its places have a find |
+| Setups and rooms (`/setups`, `/rooms`) | Owner-made setups: a photo with points on its finds, a list beside it, save them all. Rooms gather their setups and every find that suits them |
 | Finder (`/finder`) | Up to four questions; answers live in the address |
 | Journal (`/articles`, `/articles/<slug>`) | Markdown articles with cover image, reading time, and cards for listed products |
 | Outbound links | `/r/:id` redirect and `/api/track` beacon; Associates tag rules; trusted Amazon hosts only |

@@ -1,8 +1,11 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUp, Pause, Play, Shirt, X } from 'lucide-react';
+import { Link } from 'react-router';
+import { ArrowRight, ArrowUp, Dices, Pause, Play, Shirt, Sparkles, X } from 'lucide-react';
 import type { PublicProduct } from '../../shared/types';
 import { useSiteText } from '../lib/siteText';
-import { cardTitle } from '../lib/discovery';
+import { findPath } from '../../shared/finds';
+import { cardSummary, cardTitle } from '../lib/discovery';
+import { ProductImage } from './ProductImage';
 import { petActions, petText, savedPet, scoutRequest, type PetProfile } from '../lib/scout';
 import { mountScout } from '../lib/scoutMotion';
 import { HERO_CUES, useHeroEntrance, usePrefersReducedMotion } from './cine';
@@ -15,7 +18,7 @@ interface Props {
   search: string;
   onSearch: (query: string) => void;
   results: PublicProduct[];
-  categories: string[];
+  categories: { name: string; count: number }[];
   onCategory: (category?: string) => void;
   onShow: () => void;
   onSurprise: () => void;
@@ -57,6 +60,7 @@ export function Scout({ search, onSearch, results, categories, onCategory, onSho
   const root = useRef<HTMLDivElement>(null);
   const pet = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const hint = useRef<HTMLSpanElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const controller = useRef<ReturnType<typeof mountScout>>(undefined);
@@ -78,14 +82,14 @@ export function Scout({ search, onSearch, results, categories, onCategory, onSho
   }, [ready]);
 
   useLayoutEffect(() => {
-    controller.current?.update(paused, profile.outfit);
+    controller.current?.update(paused, profile);
     if (greet.current) { controller.current?.greet(); greet.current = false; }
   }, [ready, open, paused, profile, editing]);
 
   useEffect(() => {
     if (!open) return;
     setMessage('');
-    input.current?.focus({ preventScroll: true });
+    settle();
     const outside = (event: Event) => {
       if (!root.current?.inert && !root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -97,6 +101,11 @@ export function Scout({ search, onSearch, results, categories, onCategory, onSho
     };
   }, [open]);
 
+  /** Puts focus back in the panel, also after the pressed button has gone. On a touch screen the keyboard would
+      cover the panel, so the search box waits for a tap there. */
+  function settle() {
+    (matchMedia('(pointer: coarse)').matches ? panel.current : input.current)?.focus({ preventScroll: true });
+  }
   function close() {
     setOpen(false);
     pet.current?.focus({ preventScroll: true });
@@ -115,7 +124,7 @@ export function Scout({ search, onSearch, results, categories, onCategory, onSho
     if (request.kind === 'reset') onCategory();
     else onSearch(request.query);
     if (matchMedia('(pointer: coarse)').matches) input.current?.blur();
-    panel.current?.scrollTo(0, 0);
+    scroller.current?.scrollTo(0, 0);
   }
 
   useEffect(() => {
@@ -124,11 +133,15 @@ export function Scout({ search, onSearch, results, categories, onCategory, onSho
 
   if (!ready) return null;
   const count = results.length;
-  const reply = error ? 'I couldn’t load the catalog.' : loading ? 'Looking through the catalog…'
+  // After a question or a shelf the panel turns into its answer; until then it offers the shelves.
+  const asked = message || search.trim();
+  const answered = Boolean(asked) && !loading && !error;
+  const heading = error ? 'I couldn’t load the finds.' : loading ? 'Looking through the box…'
     : !filtered && !count ? text.emptyCatalog
-    : !filtered && !message ? petText(text.scoutPrompt, profile.name)
-    : !count ? 'No matches. Try another term or clear the filters.'
-    : `I found ${count} ${count === 1 ? 'match' : 'matches'}${search ? ' for “' + search + '”' : ''}. `;
+    : !asked ? petText(text.scoutPrompt, profile.name)
+    : !count ? `Nothing for “${asked}”.`
+    : `${count} ${count === 1 ? 'find' : 'finds'} for “${asked}”.`;
+  const again = () => { onCategory(); setMessage(''); settle(); };
 
   return <>
   <div ref={root} className="scout" onKeyDown={event => {
@@ -140,42 +153,62 @@ export function Scout({ search, onSearch, results, categories, onCategory, onSho
       <canvas width="64" height="64" aria-hidden="true" />
     </button>
     <span className="scout-hello" hidden ref={hint}>{petText(text.scoutHello, profile.name)}</span>
-    <section id="scout-chat" ref={panel} hidden={!open} aria-label={`${profile.name} product search`}>
-      <div className="scout-row">
-        <strong dir="auto">{profile.name}</strong>
-        <button type="button" aria-haspopup="dialog" onClick={() => setEditing(true)}><Shirt size={16} />Customize</button>
-        {!reduced && <button type="button" onClick={() => {
-          try { localStorage.setItem(pauseKey, paused ? '0' : '1'); } catch { /* Session only. */ }
-          setPaused(!paused);
-        }}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? 'Resume' : 'Pause'}</button>}
-        <button type="button" aria-label="Close pet search" onClick={close}><X size={18} /></button>
-      </div>
-      {sessionOnly && <p role="status">Storage is unavailable. Changes last until reload.</p>}
-      {message && <p className="scout-message">You · {message}</p>}
-      <p className="scout-reply" role="status">{reply}
-        {!loading && !error && !!count && (filtered || message) && <span>Try {cardTitle(results[0]!.title)}.</span>}
-      </p>
-      {corrections.length > 0 && <p className="text-sm mb-2">I read {corrections.map(c => `“${c.from}” as “${c.to}”`).join(', ')}.</p>}
-      {unpriced > 0 && <p className="text-sm mb-2">I left out {unpriced} {unpriced === 1 ? 'find' : 'finds'} with no price information.</p>}
-      <div className="scout-options">
-        {!paused && !reduced && <button type="button" onClick={() => controller.current?.perform()}>
-          <Play size={14} />{petActions[profile.outfit]}
-        </button>}
-        {error ? <button onClick={onRetry}>Try again</button> : !loading && <>
-          {alternatives.map(({ chip, text, count }) => <button key={chip.id} onClick={() => {
-            setMessage(''); onSearch(text);
-          }}>Remove {chip.label} ({count})</button>)}
-          {!!count && <button onClick={() => { close(); onShow(); }}>Show finds ({count})</button>}
-          {filtered ? <button onClick={() => { onCategory(); setMessage(''); }}>Clear filters</button>
-            : categories.map(group => <button key={group} onClick={() => { setMessage(group); onCategory(group); }}>{group}</button>)}
-          {!!count && <button onClick={surprise}>Surprise me</button>}
+    <section id="scout-chat" ref={panel} tabIndex={-1} hidden={!open} aria-label={`${profile.name} product search`}>
+      <div ref={scroller} className="pet-chat">
+        <header className="pet-chat__head">
+          <h2 aria-live="polite">{heading}</h2>
+          <button type="button" className="pet-chat__icon" aria-label="Close pet search" onClick={close}><X size={20} /></button>
+        </header>
+
+        <form className="pet-chat__ask" onSubmit={event => { event.preventDefault(); submit(); }}>
+          <input ref={input} aria-label={`Ask ${profile.name} to find products`} value={draft} maxLength={100} autoComplete="off"
+            placeholder="Try “mouse under 2k”" enterKeyHint="search" onChange={e => setDraft(e.target.value)} />
+          <button type="submit" aria-label="Send search" disabled={!draft.trim()}><ArrowUp size={20} /></button>
+        </form>
+
+        {error && <button type="button" className="btn btn-primary pet-chat__all" onClick={onRetry}>Try again</button>}
+        {answered && (corrections.length > 0 || unpriced > 0) && <p className="pet-chat__note">
+          {corrections.length > 0 && <>I read {corrections.map(c => `“${c.from}” as “${c.to}”`).join(', ')}. </>}
+          {unpriced > 0 && <>I left out {unpriced} {unpriced === 1 ? 'find' : 'finds'} with no price.</>}
+        </p>}
+        {answered && count > 0 && <>
+          <ul className="pet-chat__finds">
+            {results.slice(0, 3).map(find => (
+              <li key={find.id}>
+                <span className="thumb"><ProductImage src={find.imageUrl} fit={find.imageFit} title={find.title} compact /></span>
+                <span><Link to={findPath(find)}>{cardTitle(find.title)}</Link><small>{cardSummary(find)}</small></span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-primary pet-chat__all" onClick={() => { close(); onShow(); }}>{count > 3 ? `See all ${count}` : 'Show on the page'} <ArrowRight size={18} aria-hidden="true" /></button>
+          <button type="button" className="pet-chat__again" onClick={again}>Look for something else</button>
         </>}
+        {answered && !count && alternatives.length > 0 && (
+          <ul className="pet-chat__shelves" aria-label="Loosen the search">
+            {alternatives.map(({ chip, text, count }) => <li key={chip.id}><button type="button" onClick={() => { setMessage(''); onSearch(text); settle(); }}>Without {chip.label.toLowerCase()}<small>{count}</small></button></li>)}
+          </ul>
+        )}
+        {!loading && !error && (!asked || !count) && categories.length > 0 && <>
+          <p className="card-eyebrow">{asked ? 'Or open a shelf' : 'Shelves'}</p>
+          <ul className="pet-chat__shelves">
+            {categories.map(({ name, count }) => <li key={name}><button type="button" onClick={() => { setMessage(name); onCategory(name); settle(); }}>{name}<small>{count}</small></button></li>)}
+          </ul>
+        </>}
+
+        <footer className="pet-chat__foot">
+          {!loading && !error && <button type="button" onClick={surprise} disabled={!count}><Dices size={18} aria-hidden="true" /> Surprise me</button>}
+          {!paused && !reduced && <button type="button" onClick={() => controller.current?.perform()}><Sparkles size={18} aria-hidden="true" /> {petActions[profile.outfit]}</button>}
+        </footer>
+        <div className="pet-chat__pet">
+          <strong dir="auto">{profile.name}</strong>
+          <button type="button" aria-haspopup="dialog" onClick={() => setEditing(true)}><Shirt size={16} aria-hidden="true" /> Customize</button>
+          {!reduced && <button type="button" onClick={() => {
+            try { localStorage.setItem(pauseKey, paused ? '0' : '1'); } catch { /* Session only. */ }
+            setPaused(!paused);
+          }}>{paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />} {paused ? 'Resume' : 'Pause'}</button>}
+        </div>
+        {sessionOnly && <p role="status" className="pet-chat__note">Storage is unavailable. Changes last until reload.</p>}
       </div>
-      <form onSubmit={event => { event.preventDefault(); submit(); }}>
-        <input ref={input} aria-label={`Ask ${profile.name} to find products`} value={draft} maxLength={100} autoComplete="off"
-          placeholder="What are you looking for?" enterKeyHint="search" onChange={e => setDraft(e.target.value)} />
-        <button type="submit" aria-label="Send search" disabled={!draft.trim()}><ArrowUp size={20} /></button>
-      </form>
     </section>
   </div>
   {editing && <Suspense fallback={null}><PetWardrobe frozen={paused || reduced} profile={profile} onSave={saveProfile} onClose={() => setEditing(false)} /></Suspense>}

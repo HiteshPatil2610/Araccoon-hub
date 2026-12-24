@@ -1,5 +1,5 @@
 import type { Db } from '../db/db';
-import type { ListingStatus, Product, PublicProduct, ProductStatus } from '../../shared/types';
+import type { ImageFit, ListingStatus, Product, PublicProduct, ProductStatus } from '../../shared/types';
 import type { ProductInput } from '../../shared/schemas';
 import type { ProductSpec } from '../../shared/productCopy';
 import type { Tier } from '../../shared/productFacts';
@@ -11,7 +11,7 @@ interface Row {
   image_url: string; image_public_id: string | null; affiliate_url: string; affiliate_tag: string | null;
   sub_id: string | null; badge: string | null; pick_note: string | null; featured: boolean; status: ProductStatus; sort_order: number;
   brand: string | null; product_type: string | null; tier: Tier | null; specs: ProductSpec[];
-  price_inr: number | null; price_checked_at: Date | null;
+  image_fit: ImageFit; price_inr: number | null; price_checked_at: Date | null;
   created_at: Date; updated_at: Date; link_status: ListingStatus | null; link_checked_at: Date | null;
 }
 
@@ -27,7 +27,7 @@ function storeOf(url: string): string {
 export function toPublic(r: Row): PublicProduct {
   return {
     id: r.id, title: r.title, description: r.description, category: r.category,
-    rating: Number(r.rating), reviewCount: r.review_count, imageUrl: r.image_url,
+    rating: Number(r.rating), reviewCount: r.review_count, imageUrl: r.image_url, imageFit: r.image_fit,
     badge: r.badge, pickNote: r.pick_note, brand: r.brand, productType: r.product_type, tier: r.tier, specs: r.specs,
     priceBand: priceBandOf(r.price_inr), featured: r.featured, store: storeOf(r.affiliate_url), createdAt: r.created_at.toISOString(),
   };
@@ -59,8 +59,8 @@ export async function publishedFind(db: Db, prefix: string) {
 }
 
 export async function sitemapProducts(db: Db) {
-  const { rows } = await db.query<Pick<Row, 'id' | 'title' | 'description' | 'product_type' | 'updated_at'>>(
-    `SELECT id, title, description, product_type, updated_at FROM products WHERE status = 'published' ${ORDER}`);
+  const { rows } = await db.query<Pick<Row, 'id' | 'title' | 'description' | 'category' | 'product_type' | 'updated_at'>>(
+    `SELECT id, title, description, category, product_type, updated_at FROM products WHERE status = 'published' ${ORDER}`);
   return rows;
 }
 
@@ -96,7 +96,7 @@ const COLUMNS: Record<keyof ProductInput, string> = {
   title: 'title', description: 'description', category: 'category', rating: 'rating', reviewCount: 'review_count',
   imageUrl: 'image_url', imagePublicId: 'image_public_id', affiliateUrl: 'affiliate_url', affiliateTag: 'affiliate_tag',
   subId: 'sub_id', badge: 'badge', pickNote: 'pick_note', featured: 'featured', status: 'status', sortOrder: 'sort_order',
-  brand: 'brand', productType: 'product_type', tier: 'tier', specs: 'specs', priceInr: 'price_inr',
+  brand: 'brand', productType: 'product_type', tier: 'tier', specs: 'specs', priceInr: 'price_inr', imageFit: 'image_fit',
 };
 
 // node-postgres would send a JS array as a Postgres array; the specs column is jsonb.
@@ -109,7 +109,7 @@ export async function insertProduct(db: Db, input: ProductInput): Promise<Row> {
   const { rows } = await db.query<Row>(
     `INSERT INTO products (${cols.join(', ')}, price_checked_at)
      VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}, CASE WHEN ${price} IS NULL THEN NULL ELSE now() END) RETURNING *`,
-    keys.map(k => param(k, input[k] ?? (k === 'specs' ? [] : null)))
+    keys.map(k => param(k, input[k] ?? (k === 'specs' ? [] : k === 'imageFit' ? 'contain' : null)))
   );
   return rows[0]!;
 }
@@ -144,6 +144,6 @@ export async function updateProduct(db: Db, id: string, patch: Partial<ProductIn
 }
 
 export async function countImageRefs(db: Db, publicId: string): Promise<number> {
-  const { rows } = await db.query<{ n: string }>('SELECT count(*) AS n FROM products WHERE image_public_id = $1', [publicId]);
+  const { rows } = await db.query<{ n: string }>('SELECT (SELECT count(*) FROM products WHERE image_public_id = $1) + (SELECT count(*) FROM setups WHERE photo_public_id = $1) AS n', [publicId]);
   return Number(rows[0]!.n);
 }

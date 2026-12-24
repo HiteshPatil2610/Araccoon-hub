@@ -59,16 +59,19 @@ Cloudflare Workers Builds uses the Wrangler previews block. With ENVIRONMENT set
 
 Both product list endpoints accept one-based `page` and `pageSize` (1–1,000, default 1,000) and return arrays. The client requests 250 products per batch until a short page arrives, then filters and sorts the complete list. The catalog order ends with the UUID to break ties. The storefront and owner views render 24 and 50 rows per page respectively. Shared links use a published UUID range lookup beyond the embedded set. The sitemap reads only the fields it needs. Article pages query the referenced IDs directly.
 
-## Shelves, rooms and setups (23 December 2026)
+## Shelves, rooms and setups (24 December 2026)
 
-Nothing here is stored: it is all derived from fields the owner already has.
+Shelves and rooms are derived from a find's product type. Setups are the owner's own records.
 
 - `shared/shelves.ts`: `typeOf` takes the owner's product type (or an alias), else reads the title, else recognises a mouse or monitor by its facts. The type gives exactly one shelf and any number of rooms; an unknown type goes to "Odd finds", shown only while it has something. `tagsOf`, `factsOf` and `sizeOf` read only what a find says about itself. `displayProduct` fills in the type from the original title, because the short display title may no longer say what the thing is.
-- `shared/setups.ts`: nine setups, each with six or seven places that accept certain types. `fillSetup` puts a real find in each place; empty places stay part of the drawing and are listed as "still digging". `readySetups` hides a setup with fewer than three finds.
-- `src/lib/roomArt.ts`: original drawings built from constants only, so its markup never contains catalog text. That is what makes inserting it as HTML safe.
+- Setups: tables `setups` and `setup_items` (migration 13), `shared/setups.ts` (types and pure helpers), `shared/setupSchema.ts` (validation, kept out of the storefront bundle), `worker/repo/setups.ts`, `worker/routes/setups.ts`. A point is a percentage of the photo, or null for "listed only". Visitors get published setups with at least one published find, by product id only; the catalog holds the public details. The slug never changes after creation. Photos use the product upload folder and checks; `releaseImage` deletes one only when no product or setup uses it.
+- `src/lib/searchSection.ts`: a submitted search that is only one product type opens that type's shelf; anything with a price, brand, tier or other word stays a search.
+- `src/lib/imageSizes.ts`: builds a `srcset` from the photo address for Cloudinary, Unsplash and Amazon. `ProductImage` takes `sizes`, and falls back to the original address when a smaller copy fails.
+- Pet: `src/lib/scout.ts` (profile, idle timing), `scoutVersions.ts` (versions, skins, parts), `scoutOutfits.ts`, `scoutArt.ts` (shared body). A version is a palette plus a few parts, so every outfit fits every version. Any use of the page restarts `QUIET_MS`.
+- `shared/rooms.ts`: `openRooms` lists a room once it has a setup or three finds.
+- `shared/homeLayout.ts`: the home page's order and hidden sections, stored as the site text `homeSections` (`finds,setups,-levels`). The finds section cannot be hidden. Shelf and room names are site text too (`shelfText`, `roomText`).
 - `src/lib/finder.ts`: pure question logic. No answer leads to an empty box (tested over every route).
-- A visitor's swaps live in `localStorage` (`araccoon_setups`), validated on read.
-- `/browse`, `/finder`, `/rooms`, `/rooms/<room>`, `/setups` and `/setups/<id>` are Worker-rendered with the embedded catalog (`browsingPage` in `worker/routes/pages.ts`, `run_worker_first`). Rooms and setups without enough finds are `noindex` and left out of the sitemap.
+- `/browse`, `/finder`, `/rooms`, `/rooms/<room>`, `/setups` and `/setups/<id>` are Worker-rendered with the embedded catalog and setups (`browsingPage` in `worker/routes/pages.ts`, `run_worker_first`). Rooms and setups without enough finds are `noindex` and left out of the sitemap.
 
 ## Shareable finds
 

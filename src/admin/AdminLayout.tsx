@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
-import { Activity, Server, BarChart3, ExternalLink, Gauge, Layers, LogOut, Moon, Package, Settings, Sun, Type } from 'lucide-react';
+import { Activity, Server, BarChart3, ExternalLink, Gauge, LampDesk, Layers, LogOut, Moon, Package, Settings, Sun, Type } from 'lucide-react';
 import { useAuth } from './auth';
 import { useTheme } from '../lib/theme';
 import { BrandLogo } from '../components/BrandLogo';
@@ -8,8 +8,9 @@ import { BrandLogo } from '../components/BrandLogo';
 const NAV = [
   { to: '/admin', label: 'Overview', icon: Gauge, end: true },
   { to: '/admin/products', group: 'Manage', label: 'Products', icon: Package },
+  { to: '/admin/setups', label: 'Setups', icon: LampDesk },
   { to: '/admin/collections', label: 'Collections', icon: Layers },
-  { to: '/admin/site-text', label: 'Site text', icon: Type },
+  { to: '/admin/site-text', label: 'Pages & text', icon: Type },
   { to: '/admin/analytics', group: 'Insights', label: 'Analytics', icon: BarChart3 },
   { to: '/admin/usage', label: 'Usage', icon: Server },
   { to: '/admin/activity', label: 'Activity', icon: Activity },

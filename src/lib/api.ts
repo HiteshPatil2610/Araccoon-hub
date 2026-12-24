@@ -5,6 +5,8 @@ import type { AnalyticsSummary, AuditEntry, OwnerProfile, PasskeyInfo, Product, 
 import type { ProductInput, ProductPatch } from '../../shared/schemas';
 import type { SiteText, SiteTextPatch, SiteTextState } from '../../shared/siteText';
 import type { Collection, CollectionInput, CollectionPatch, CollectionSummary, PublicCollection } from '../../shared/collections';
+import type { PublicSetup, Setup } from '../../shared/setups';
+import type { SetupInput } from '../../shared/setupSchema';
 import type { ProductImportRequest, ProductImportPreview, OwnerContentSource } from '../../shared/productImport';
 
 export class HttpError extends Error {
@@ -75,6 +77,7 @@ export const api = {
     return catalog<PublicProduct>('/api/products', p);
   },
   collections: () => request<CollectionSummary[]>('GET', '/api/collections', undefined, { timeoutMs: 5000 }),
+  setups: () => request<PublicSetup[]>('GET', '/api/setups', undefined, { timeoutMs: 8000 }),
   collection: (slug: string) => request<PublicCollection>('GET', `/api/collections/${encodeURIComponent(slug)}`),
   stats: () => request<{ clicksToday: number }>('GET', '/api/stats', undefined, { timeoutMs: 5000 }),
   track: (b: { productId: string; clickKey: string; utmSource?: string; utmMedium?: string; referrer?: string }) =>
@@ -126,6 +129,13 @@ export const api = {
   createCollection: (b: CollectionInput) => request<Collection>('POST', '/api/admin/collections', b),
   updateCollection: (id: string, b: CollectionPatch) => request<Collection>('PATCH', `/api/admin/collections/${id}`, b),
   deleteCollection: (id: string) => request<{ ok: true }>('DELETE', `/api/admin/collections/${id}`, {}),
+
+  // ---- owner: setups
+  adminSetups: () => request<Setup[]>('GET', '/api/admin/setups'),
+  createSetup: (b: SetupInput) => request<Setup>('POST', '/api/admin/setups', b),
+  updateSetup: (id: string, b: SetupInput) => request<Setup>('PUT', `/api/admin/setups/${id}`, b),
+  orderSetups: (ids: string[]) => request<Setup[]>('POST', '/api/admin/setups/order', { ids }),
+  deleteSetup: (id: string) => request<{ ok: true }>('DELETE', `/api/admin/setups/${id}`, {}),
 
   // ---- owner: site text
   adminSiteText: () => request<SiteTextState>('GET', '/api/admin/site-text'),

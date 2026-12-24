@@ -71,7 +71,7 @@ export function CompareFinds({ finds, onOpen }: { finds: readonly PublicProduct[
                   {picked.map(find => (
                     <th key={find.id} scope="col">
                       <div className="compare__find">
-                        <span className="compare__image"><ProductImage src={find.imageUrl} title={find.title} compact className="w-full h-full object-contain p-[8%]" /></span>
+                        <span className="compare__image"><ProductImage src={find.imageUrl} fit={find.imageFit} title={find.title} compact className="w-full h-full object-contain p-[8%]" /></span>
                         <button type="button" className="compare__title" onClick={() => onOpen(find)} aria-label={`View details: ${find.title}`}>{find.title}</button>
                         <button type="button" className="compare__remove" onClick={() => toggle(find)} aria-label={`Remove ${find.title} from the comparison`}><X className="w-4 h-4" aria-hidden="true" /></button>
                       </div>

@@ -6,7 +6,7 @@ import { indexCatalog } from '../../src/lib/discovery';
 import type { PublicProduct } from '../../shared/types';
 
 const find = (title: string, o: Partial<PublicProduct> = {}): PublicProduct => ({
-  id: title, title, description: '', category: 'Tech & Gadgets', rating: 0, reviewCount: 0, imageUrl: 'https://example.test/a.jpg',
+  id: title, title, description: '', category: 'Tech & Gadgets', rating: 0, reviewCount: 0, imageFit: 'contain', imageUrl: 'https://example.test/a.jpg',
   featured: false, badge: null, pickNote: null, brand: null, productType: null, tier: null, specs: [], priceBand: null,
   store: 'amazon.in', createdAt: '2026-12-01T00:00:00Z', ...o,
 });

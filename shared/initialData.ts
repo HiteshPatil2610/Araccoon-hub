@@ -1,5 +1,6 @@
 import type { PublicProduct } from './types';
 import type { SiteText } from './siteText';
+import type { PublicSetup } from './setups';
 import type { CollectionSummary, PublicCollection } from './collections';
 
 // Data the Worker embeds in public pages so the first render needs no API
@@ -13,6 +14,8 @@ export interface InitialData {
   products?: PublicProduct[];
   /** Published collections, on the storefront. */
   collections?: CollectionSummary[];
+  /** Published setups, on the pages that show finds. */
+  setups?: PublicSetup[];
   /** The collection a /collections/<slug> page shows. */
   collection?: PublicCollection;
 }

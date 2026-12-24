@@ -161,8 +161,10 @@ npm run dev                           # http://localhost:5173
 | What | Where | How it reaches the site |
 |---|---|---|
 | Products | Owner Hub → **Products** | Database; live within a minute |
+| Setups (room photos with their finds) | Owner Hub → **Setups** | Database; live within a minute once published with at least one published find |
+| Home page order, page headings, shelf and room names | Owner Hub → **Pages & text** | Database; live within a minute |
 | Collections (themed lists of finds) | Owner Hub → **Collections** | Database; live within a minute once published with at least one published find |
-| Short storefront text (hero introduction, pet greeting and prompt, announcement, footer, search title and description) | Owner Hub → **Site text** | Database; live within a minute. Reset any field to its original text |
+| Short storefront text (hero introduction, pet greeting and prompt, announcement, footer, search title and description) | Owner Hub → **Pages & text** | Database; live within a minute. Reset any field to its original text |
 | Articles | Markdown files in [`content/articles/`](content/articles/README.md) | Compiled at build; publish by committing and deploying |
 | Product prices (owner-only; search uses only the price band) | Owner Hub → **Products** → Compare details; read from Amazon.in at import and refreshed by the listing check | Database; live within a minute |
 | Search words: product-type synonyms, strong brands per type, brand aliases | [`src/lib/searchVocab.ts`](src/lib/searchVocab.ts) | Compiled at build; commit and deploy |

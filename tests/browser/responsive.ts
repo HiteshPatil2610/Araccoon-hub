@@ -79,54 +79,23 @@ async function assertDesktopWordmark(page: Page) {
   await page.waitForFunction(d => document.querySelector('#hero-title .wordmark > path')?.getAttribute('d') !== d, stretched[0]);
 }
 
-async function assertPhoneIntroSettles(page: Page) {
-  const { sizes, squeeze, reactions, compressed } = await page.evaluate(() => new Promise<{ sizes: number[]; squeeze: boolean[]; reactions: string[]; compressed: number[] }>(resolve => {
-    const sizes: number[] = [];
-    const squeeze = [false, false];
-    const reactions = new Set<string>();
-    const compressed = new Set<number>();
-    const stopAt = performance.now() + 8300;
-    const timer = window.setInterval(() => {
-      const paths = document.querySelectorAll<SVGPathElement>('#hero-title .wordmark > path');
-      sizes.push(paths[0]!.getBBox().height);
-      paths.forEach((path, index) => {
-        const text = path.getAttribute('transform') ?? '';
-        const scale = Number(/scale\(([0-9.]+)/.exec(text)?.[1] ?? 1);
-        if (scale < .95 && Number(path.getAttribute('opacity') ?? 1) > .5) compressed.add(index);
-      });
-      for (const el of document.querySelectorAll<SVGPathElement>('.intro-expression:not([display="none"]) [data-eye-pose]')) {
-        if (Number(el.getAttribute('opacity') ?? 1) >= .9) reactions.add(el.dataset.eyePose!);
-      }
-      for (const [k, eyeIndex, letterIndex] of [[0, 4, 3], [1, 5, 6]] as const) {
-        if (squeeze[k]) continue;
-        const eye = paths[eyeIndex]!, width = eye.getBBox().width;
-        if (width < 146 && width > 105) {
-          const lid = eye.getBoundingClientRect(), letter = paths[letterIndex]!.getBoundingClientRect();
-          squeeze[k] = Math.abs(k === 0 ? lid.left - letter.right : letter.left - lid.right) < 2;
-        }
-      }
-      if (getComputedStyle(document.querySelector('.cd-hero__action')!).opacity === '1' || performance.now() > stopAt) {
-        clearInterval(timer);
-        resolve({ sizes, squeeze, reactions: [...reactions], compressed: [...compressed] });
-      }
-    }, 16);
-  }));
-  for (const name of ['peek-right', 'peek-left', 'surprised', 'grumpy', 'side-eye', 'worried', 'dizzy', 'squeeze']) {
-    assert.ok(reactions.includes(name), 'reaction is readable: ' + name);
-  }
-  assert.deepEqual(compressed.sort((a, b) => a - b), [0, 1, 2, 3, 6, 7, 8, 9]);
-  assert.ok(squeeze.every(Boolean), 'both eyes visibly narrow while touching their closest letter');
-  const start = 233;
-  const end = sizes.at(-1)!;
-  assert.ok(end > start + 40, 'the R ends in the fully stretched phone pose');
-  const middle = sizes.filter(h => h > start + 2 && h < end - 2);
-  assert.ok(new Set(middle).size >= 3, 'the stretch passes through several visible intermediate heights');
-  assert.ok(sizes.every((height, i) => i === 0 || height + 1 >= sizes[i - 1]!), 'the letter settles without reversing');
+/** The first visit plays a short opening and lands on exactly what a returning visitor sees. */
+async function assertShortOpening(page: Page) {
+  await page.locator('.stretch-hero[data-entry="playing"]').waitFor();
+  const names = await page.evaluate(() => ['.cd-hero__disc-fill', '.cd-hero__figure > img', '.wordmark path', '.cd-hero__action'].map(s => getComputedStyle(document.querySelector(s)!).animationName));
+  assert.deepEqual(names, ['hero-disc-in', 'hero-mascot-in', 'letter-rise', 'hero-fade']);
+  const longest = await page.evaluate(() => Math.max(...document.getElementById('top')!.getAnimations({ subtree: true }).map(a => Number(a.effect!.getComputedTiming().endTime))));
+  assert.ok(longest <= 900, `the opening lasts ${longest}ms`);
+  const pose = () => page.evaluate(() => [...document.querySelectorAll('.wordmark path')].map(p => p.getAttribute('d')).join());
+  const during = await pose();
+  await page.waitForFunction(() => document.getElementById('top')!.getAnimations({ subtree: true }).every(a => a.playState === 'finished'));
+  assert.equal(await pose(), during, 'the letters keep their shape: nothing jumps at the end');
+  assert.ok(await page.evaluate(() => ['.cd-hero__disc-fill', '.cd-hero__figure > img', '.wordmark path', '.cd-hero__action', '.stretch-hero p'].every(s => [...document.querySelectorAll(s)].every(el => getComputedStyle(el).opacity === '1'))));
 }
 
 async function assertFinishedHero(page: Page) {
   await page.locator('#hero-title').waitFor({ state: 'attached' });
-  assert.equal(await page.locator('.cd-hero__blackout, .cd-hero__eyes, .cd-nav--intro, .cd-hero__meta--intro').count(), 0);
+  assert.equal(await page.locator('[data-entry="playing"], [data-entry="waiting"], .cd-nav--intro').count(), 0);
   assert.equal(await page.locator('.cd-hero__disc-fill').evaluate(el => getComputedStyle(el).animationName), 'none');
   assert.equal(await page.locator('.cd-hero__action').evaluate(el => getComputedStyle(el).opacity), '1');
 }
@@ -171,9 +140,10 @@ test('responsive catalog and owner hub', async t => {
         await assertFinishedHero(page);
         await page.emulateMedia({ reducedMotion: 'reduce' });
       } else {
-        await page.locator('.cd-hero__blackout--lifted').waitFor({ state: 'attached' });
-        assert.match(await page.locator('.cd-hero__disc-fill').evaluate(el => getComputedStyle(el).animationName), /hero-dot-drop/);
-        if (width === 390) await assertPhoneIntroSettles(page);
+        await assertShortOpening(page);
+        // The pet greets beside the button, never on it.
+        const [pet, action] = await Promise.all(['.scout-pet', '.cd-hero__action'].map(async s => (await page.locator(s).boundingBox())!));
+        if (height >= 700) assert.ok(pet!.x >= action!.x + action!.width - 12 || pet!.y + pet!.height <= action!.y + 12 || pet!.y >= action!.y + action!.height - 12, 'the pet leaves the button free');
       }
       assert.equal(await page.locator('#hero-title .wordmark > path').count(), 10);
       assert.equal(await page.locator('header a[href="/articles"]').filter({ visible: true }).count(), 0, 'the journal waits in the menu');
@@ -385,7 +355,7 @@ test('responsive catalog and owner hub', async t => {
         await dialog.waitFor({ state: 'hidden' });
         await page.getByText(/commission 0\.25/).waitFor();
       }
-      await navigate('Site text');
+      await navigate('Pages & text');
       await button('Save changes').waitFor();
       if (width === 1440) {
         await page.locator('#st-heroBlurb').fill('A temporary test introduction');

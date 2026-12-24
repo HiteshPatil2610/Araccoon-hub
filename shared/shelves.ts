@@ -22,7 +22,8 @@ export const isRoom = (v: unknown): v is Room => typeof v === 'string' && Object
 
 export const SHELVES = {
   screens: { aisle: 'desk', name: 'Screens & play', line: 'Monitors, tablets, games and what drives them.' },
-  keys: { aisle: 'desk', name: 'Keys & mice', line: 'What your hands are on all day.' },
+  keys: { aisle: 'desk', name: 'Keyboards', line: 'What your fingers are on all day.' },
+  mice: { aisle: 'desk', name: 'Mice', line: 'Mice, and the pads they run on.' },
   sound: { aisle: 'desk', name: 'Sound', line: 'For music, calls and shutting out the room.' },
   tidy: { aisle: 'desk', name: 'Tidy desk', line: 'For cables, crumbs and clutter.' },
   light: { aisle: 'home', name: 'Light', line: 'Lamps and glow, for any room.' },
@@ -48,7 +49,7 @@ interface TypeInfo {
 
 // Order matters for titles: accessories come before the thing they are for ("mouse pad" before "mouse").
 const TYPES: Record<string, TypeInfo> = {
-  'Mouse pad': { shelf: 'keys', rooms: ['desk'], plural: 'Mouse pads', aka: ['Mouse mat', 'Desk mat', 'Desk pad'], title: /\b(?:mouse|desk)[\s-]*(?:pads?|mats?)\b/i },
+  'Mouse pad': { shelf: 'mice', rooms: ['desk'], plural: 'Mouse pads', aka: ['Mouse mat', 'Desk mat', 'Desk pad'], title: /\b(?:mouse|desk)[\s-]*(?:pads?|mats?)\b/i },
   'Monitor arm': { shelf: 'tidy', rooms: ['desk'], plural: 'Arms & stands', aka: ['Monitor stand', 'Laptop stand', 'Stand'], title: /\b(?:monitor|screen|display|laptop|phone|tablet)\s+(?:arm|stand|mount|riser|bracket|holder)\b/i },
   'Cable tray': { shelf: 'tidy', rooms: ['desk'], plural: 'Cable trays', title: /\bcable\s+(?:management\s+)?tray\b/i },
   'Cable organiser': { shelf: 'tidy', rooms: ['desk'], plural: 'Cable organisers', aka: ['Cable organizer', 'Cable clip'], title: /\bcable\s+(?:management\s+)?(?:organi[sz]er|clips?|holder|ties|box|sleeve)\b/i },
@@ -79,7 +80,7 @@ const TYPES: Record<string, TypeInfo> = {
   Headphones: { shelf: 'sound', rooms: ['desk', 'living'], plural: 'Headphones', aka: ['Headphone', 'Headset'], title: /\b(?:headphones?|headsets?)\b/i },
   Speaker: { shelf: 'sound', rooms: ['desk', 'living', 'kitchen'], plural: 'Speakers', aka: ['Soundbar'], title: /\b(?:speakers?|soundbars?)\b/i },
   Keyboard: { shelf: 'keys', rooms: ['desk'], plural: 'Keyboards', title: /\bkeyboards?\b/i },
-  Mouse: { shelf: 'keys', rooms: ['desk'], plural: 'Mice', title: /\b(?:mouse|mice)\b/i },
+  Mouse: { shelf: 'mice', rooms: ['desk'], plural: 'Mice', title: /\b(?:mouse|mice)\b/i },
   Monitor: { shelf: 'screens', rooms: ['desk'], plural: 'Monitors', title: /\bmonitors?\b/i },
   Tablet: { shelf: 'screens', rooms: ['desk', 'living', 'bedroom'], plural: 'Tablets', title: /\b(?:tablets?|ipads?)\b/i },
 };

@@ -1,19 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PRODUCT_TYPES, SHELVES, factsOf, placeOfType, roomsOf, shelfOf, sizeOf, tagsOf, typeOf, typePlural } from '../../shared/shelves';
-import { SETUPS } from '../../shared/setups';
 import { displayProduct } from '../../src/lib/discovery';
 import type { PublicProduct } from '../../shared/types';
 
 const find = (title: string, o: Partial<PublicProduct> = {}): PublicProduct => ({
-  id: title, title, description: '', category: 'Tech & Gadgets', rating: 0, reviewCount: 0, imageUrl: 'https://example.test/a.jpg', featured: false,
+  id: title, title, description: '', category: 'Tech & Gadgets', rating: 0, reviewCount: 0, imageFit: 'contain', imageUrl: 'https://example.test/a.jpg', featured: false,
   badge: null, pickNote: null, brand: null, productType: null, tier: null, specs: [], priceBand: null, store: 'amazon.in', createdAt: '2026-12-01T00:00:00Z', ...o,
 });
 
 test('finds saved before product types existed still land on the right shelf', () => {
   const cases: [PublicProduct, string, string][] = [
-    [find('HyperX Pulsefire Mat Gaming Mouse Pad - Medium'), 'Mouse pad', 'keys'],
-    [find('Logitech G304 Lightspeed', { description: 'Sensor: HERO optical sensor\nSensitivity: 12,000 DPI\nTracking speed: 400 IPS' }), 'Mouse', 'keys'],
+    [find('HyperX Pulsefire Mat Gaming Mouse Pad - Medium'), 'Mouse pad', 'mice'],
+    [find('Logitech G304 Lightspeed', { description: 'Sensor: HERO optical sensor\nSensitivity: 12,000 DPI\nTracking speed: 400 IPS' }), 'Mouse', 'mice'],
     [find('Lenovo Legion R27qe Gen 2', { description: 'Display: 27-inch QHD IPS\nRefresh rate: 200Hz' }), 'Monitor', 'screens'],
     [find('ASUS Prime RTX 5080 EVO 16GB GDDR7 Graphics Card'), 'Graphics card', 'screens'],
     [find('Apple iPad 11″: A16 chip'), 'Tablet', 'screens'],
@@ -43,9 +42,8 @@ test('a find with no known type falls back to rooms from its category', () => {
   assert.deepEqual(roomsOf(find('Shoe Rack')), ['hall']);
 });
 
-test('every type and every place in a setup is known to the shelves', () => {
+test('every type is known to the shelves', () => {
   for (const type of PRODUCT_TYPES) assert.ok(SHELVES[placeOfType(type)!.shelf], type);
-  for (const s of SETUPS) for (const slot of s.slots) for (const type of slot.types) assert.ok(PRODUCT_TYPES.includes(type), `${s.id}: ${type}`);
   assert.equal(placeOfType('Lava rock'), null);
 });
 

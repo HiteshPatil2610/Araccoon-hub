@@ -1,24 +1,28 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ArrowRight, ChevronDown, Dices, LayoutGrid, List, SlidersHorizontal, X } from 'lucide-react';
 import type { PublicProduct } from '../../shared/types';
 import { TIERS, TIER_LABELS, isTier } from '../../shared/productFacts';
-import { ROOMS, ROOM_KEYS, SHELVES, TAGS, isRoom, isShelf, isTag, roomsOf, shelfOf, tagsOf, typePlural, type Shelf } from '../../shared/shelves';
-import { SETUP_FOR_SHELF, fillSetup, readySetups, type Setup } from '../../shared/setups';
+import { ROOM_KEYS, TAGS, isRoom, isShelf, isTag, roomsOf, shelfOf, tagsOf, typePlural, type Shelf } from '../../shared/shelves';
+import { findsIn, setupPath, type PublicSetup } from '../../shared/setups';
+import { roomText, shelfText } from '../../shared/siteText';
 import { BROWSE_META } from '../../shared/sitePages';
 import { findOfTheDay, siteDay } from '../lib/catalog';
 import { matchFinds, parseQuery, removeChip } from '../lib/querySearch';
+import { sectionFor } from '../lib/searchSection';
 import { usePageMeta } from '../lib/pageMeta';
 import { useSiteText } from '../lib/siteText';
 import { useCatalog } from '../lib/useCatalog';
+import { useSetups } from '../lib/useSetups';
 import { useFindSearch, useSurprise } from '../lib/useFindSearch';
 import { useLayoutMorph } from '../lib/useLayoutMorph';
 import { useSettled } from '../lib/useSettled';
 import { sampler, shelfList, typesOn } from '../lib/shelfList';
 import { CatalogStatus, PublicPage } from '../components/PublicPage';
 import { ProductCard } from '../components/ProductCard';
-import { SetupPoster, Scene, TypeDrawing } from '../components/Rooms';
+import { SetupPhoto } from '../components/Setup';
+import { Title } from '../components/Title';
 import { SearchPrompt } from '../components/SearchPrompt';
 import { Scout } from '../components/Scout';
 
@@ -66,6 +70,20 @@ export function BrowsePage() {
   useEffect(() => { if (urlSearch !== settledSearch) setSearch(urlSearch); }, [urlSearch]); // unless a link or Back changed the address
 
   const { rows, vocab, dictionary, query, examples } = useFindSearch(products, search);
+  const navigate = useNavigate();
+  /** Naming a kind of thing ("mice") opens its shelf. False for any other search, which stays a list of matches. */
+  const openSection = () => {
+    const to = sectionFor(query, products ?? []);
+    if (to) { setSearch(''); navigate(to, { replace: true, preventScrollReset: true }); }
+    return Boolean(to);
+  };
+  // The same for a link that arrives with such a search, once the finds are here.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!products || arrived.current) return;
+    arrived.current = true;
+    if (search && ![...FILTERS, 'shelf', 'category'].some(k => params.has(k))) openSection();
+  }, [products]);
   const facts = useMemo(() => new Map(rows.map(({ product, groups }) => [product.id, { shelf: shelfOf(product), rooms: roomsOf(product) as readonly string[], tags: tagsOf(product) as string[], groups }])), [rows]);
   const has = useCallback((p: PublicProduct, key: Filter, value: string) => {
     const f = facts.get(p.id)!;
@@ -102,17 +120,17 @@ export function BrowsePage() {
   }, [visible.length, query, search, rows, vocab, passes]);
 
   const shelves = useMemo(() => shelfList(products ?? []), [products]);
-  const ready = useMemo(() => readySetups(products ?? []), [products]);
+  const { setups } = useSetups();
   const surprise = useSurprise(visible.length ? visible : products ?? []);
   const announced = useSettled(error ? 'Catalog unavailable' : products ? finds(visible.length) : '', 600);
   const filterKey = `${shelf}|${params.get('room')}|${params.get('type')}|${params.get('tier')}|${params.get('tag')}|${settledSearch}|${sort}`;
   useEffect(() => { setLimit(STEP); }, [filterKey]);
 
-  const place = chosen.room.length === 1 && !shelf && isRoom(chosen.room[0]) ? ROOMS[chosen.room[0]] : null;
+  const place = chosen.room.length === 1 && !shelf && isRoom(chosen.room[0]) ? roomText(text, chosen.room[0]) : null;
   const type = chosen.type.length === 1 ? chosen.type[0]! : null;
-  const title = type ? typePlural(type) : shelf ? SHELVES[shelf].name : place ? place.name : category && category !== 'All' ? category : 'All finds';
-  const line = type ? '' : shelf ? SHELVES[shelf].line : place ? place.line : '';
-  usePageMeta(title === 'All finds' ? BROWSE_META.title : `${title} — Raccoon Hub`, BROWSE_META.description);
+  const title = type ? typePlural(type) : shelf ? shelfText(text, shelf).name : place ? place.name : category && category !== 'All' ? category : null;
+  const line = type ? '' : shelf ? shelfText(text, shelf).line : place ? place.line : '';
+  usePageMeta(title ? `${title} — Raccoon Hub` : BROWSE_META.title, BROWSE_META.description);
 
   /** Changing shelf or filter far down the list brings the first result back under the bar. */
   const toTop = () => requestAnimationFrame(() => {
@@ -136,7 +154,7 @@ export function BrowsePage() {
   // "All" offers rooms and levels; an open shelf offers its own kinds, levels and what they are good for.
   const onShelf = shelves.find(s => s.key === shelf)?.finds ?? products ?? [];
   const groups: { key: Filter; label: string; options: [string, string][] }[] = [
-    { key: 'room' as const, label: 'Room', options: shelf ? chosen.room.map(r => [r, isRoom(r) ? ROOMS[r].name : r] as [string, string]) : ROOM_KEYS.map(r => [r, ROOMS[r].name] as [string, string]) },
+    { key: 'room' as const, label: 'Room', options: shelf ? chosen.room.map(r => [r, isRoom(r) ? roomText(text, r).name : r] as [string, string]) : ROOM_KEYS.map(r => [r, roomText(text, r).name] as [string, string]) },
     { key: 'type' as const, label: 'Kind', options: (shelf ? typesOn(onShelf) : chosen.type).map(t => [t, typePlural(t)] as [string, string]) },
     { key: 'tier' as const, label: 'Level', options: TIERS.map(t => [t, t === 'value' ? 'Value' : TIER_LABELS[t]] as [string, string]) },
     { key: 'tag' as const, label: 'Good for', options: (shelf ? TAGS : chosen.tag).map(t => [t, t] as [string, string]) },
@@ -150,8 +168,8 @@ export function BrowsePage() {
         const on = chosen[g.key].includes(value);
         const n = matched.rows.filter(r => passes(r.product, g.key) && has(r.product, g.key, value)).length;
         return (
-          <button key={value} type="button" className={`chip-btn ${g.key === 'type' ? 'chip-btn--drawn' : ''}`} aria-pressed={on} disabled={!n && !on} onClick={() => toggle(g.key, value)}>
-            {g.key === 'type' && <span className="chip-btn__art"><TypeDrawing type={value} /></span>}{label}<small>{n}</small>
+          <button key={value} type="button" className="chip-btn" aria-pressed={on} disabled={!n && !on} onClick={() => toggle(g.key, value)}>
+            {label}<small>{n}</small>
           </button>
         );
       })}
@@ -161,17 +179,19 @@ export function BrowsePage() {
   const grouped = !shelf && !search.trim() && !category && sort === 'curated' && visible.length >= GROUP_FROM;
   const capped = grouped && !filtered;
   const card = (p: PublicProduct) => <ProductCard key={p.id} product={p} daily={!filtered && !shelf && daily?.id === p.id} />;
-  const setupFor = (key: Shelf) => ready.find(s => s.id === SETUP_FOR_SHELF[key]);
+  /** The owner's first setup that uses something from the open shelf. */
+  const promo = shelf && !filtered ? setups.find(s => findsIn(s, onShelf).length > 0) : undefined;
 
   return (
     <PublicPage>
       <header className="browse-top">
-        <h1>{title}<span className="text-red">.</span><small aria-hidden="true">[{products ? String(visible.length).padStart(2, '0') : '…'}]</small></h1>
+        <h1><Title>{title ?? text.browseTitle}</Title><small aria-hidden="true">[{products ? String(visible.length).padStart(2, '0') : '…'}]</small></h1>
         {line && <p>{line}</p>}
         <span className="sr-only" aria-live="polite">{announced}</span>
         {visible.length > 1 && <button type="button" className="text-link" onClick={surprise}><Dices className="text-red" size={20} aria-hidden="true" /> Surprise me</button>}
       </header>
       <SearchPrompt value={search} onChange={setSearch} dictionary={dictionary} examples={examples} onSubmit={() => {
+        openSection();
         if (matchMedia('(pointer: coarse)').matches) (document.activeElement as HTMLElement | null)?.blur();
         bar.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
       }} />
@@ -179,7 +199,10 @@ export function BrowsePage() {
       {!!products?.length && (
         <>
           <div ref={bar} className="shelf-bar">
-            <ShelfTabs shelf={shelf} total={products.length} shelves={shelves.map(s => ({ key: s.key, count: s.finds.length }))} onOpen={openShelf} />
+            <div className="filter-row">
+              {chips}
+              {(picked > 0 || category) && <button type="button" className="text-link" onClick={() => clear()}>Clear</button>}
+            </div>
             <div className="shelf-bar__tools">
               <Filters count={visible.length} picked={picked} onClear={() => clear()}>{chips}</Filters>
               <label className="browse-sort browse-sort--always">
@@ -194,10 +217,6 @@ export function BrowsePage() {
               </div>
             </div>
           </div>
-          <div className="filter-row">
-            {chips}
-            {(picked > 0 || category) && <button type="button" className="text-link" onClick={() => clear()}>Clear</button>}
-          </div>
           <SearchReading query={query} search={search} setSearch={setSearch} unpriced={visible.length ? unpriced : 0} />
         </>
       )}
@@ -205,7 +224,7 @@ export function BrowsePage() {
       <CatalogStatus products={products} error={error} retry={retry} empty={text.emptyCatalog} />
 
       {!!products?.length && (
-        <section id="finds" data-morph-root aria-label={title} className={view === 'list' ? 'is-list' : undefined}>
+        <section id="finds" data-morph-root aria-label={title ?? text.browseTitle} className={view === 'list' ? 'is-list' : undefined}>
           {!visible.length ? (
             <div className="nothing">
               <img src="/art/video-concept/raccoon-picks-box-720.webp" alt="" width={604} height={720} decoding="async" draggable={false} />
@@ -220,21 +239,17 @@ export function BrowsePage() {
               <button type="button" className="btn btn-primary" onClick={() => clear(true)}>Show all finds</button>
             </div>
           ) : grouped ? (
-            shelfList(visible).map(({ key, finds: list }) => {
-              const setup = capped && list.length < 4 ? setupFor(key) : undefined;
-              return (
+            shelfList(visible).map(({ key, finds: list }) => (
                 <section key={key} className="shelf-group" aria-labelledby={`shelf-${key}`}>
                   <div className="section-head">
-                    <div><h2 id={`shelf-${key}`}>{SHELVES[key].name}</h2><p>{SHELVES[key].line}</p></div>
-                    {capped && <button type="button" className="text-link" onClick={() => openShelf(key)}>{list.length > 4 ? `All ${list.length}` : 'Open shelf'} <ArrowRight size={16} aria-hidden="true" /></button>}
+                    <div><h2 id={`shelf-${key}`}>{shelfText(text, key).name}</h2><p>{shelfText(text, key).line}</p></div>
+                    {capped && <button type="button" className="text-link" onClick={() => openShelf(key)}>See {list.length > 1 ? `all ${list.length}` : 'it'} in {shelfText(text, key).name} <ArrowRight size={16} aria-hidden="true" /></button>}
                   </div>
-                  <div className="find-grid">
+                  <div className={`find-grid ${capped ? 'find-grid--row' : ''}`}>
                     {(capped ? sampler(list, 4) : list).map(card)}
-                    {setup && <SetupPoster setup={setup} places={fillSetup(setup, products)} eyebrow="In a room" className="poster--card" />}
                   </div>
                 </section>
-              );
-            })
+            ))
           ) : (
             <>
               <div className="find-grid shelf-group">{visible.slice(0, limit).map(card)}</div>
@@ -251,33 +266,15 @@ export function BrowsePage() {
               )}
             </>
           )}
-          {shelf && !filtered && setupFor(shelf) && <SetupPromo setup={setupFor(shelf)!} products={products} />}
+          {promo && <SetupPromo setup={promo} products={products} />}
         </section>
       )}
-      <Scout search={search} onSearch={setSearch} results={visible} categories={shelves.slice(0, 5).map(s => SHELVES[s.key].name)}
-        onCategory={name => { const s = shelves.find(x => SHELVES[x.key].name === name); if (s) { setSearch(''); openShelf(s.key); } else clear(true); }}
-        onShow={() => bar.current?.scrollIntoView({ block: 'start' })} onSurprise={surprise}
+      <Scout search={search} onSearch={setSearch} results={visible} categories={shelves.map(s => ({ name: shelfText(text, s.key).name, count: s.finds.length }))}
+        onCategory={name => { const s = shelves.find(x => shelfText(text, x.key).name === name); if (s) { setSearch(''); openShelf(s.key); } else clear(true); }}
+        onShow={() => openSection() || bar.current?.scrollIntoView({ block: 'start' })} onSurprise={surprise}
         corrections={query.corrections} alternatives={loosen} unpriced={unpriced}
         loading={!products} error={!!error} onRetry={retry} filtered={filtered || Boolean(shelf)} />
     </PublicPage>
-  );
-}
-
-/** Every shelf on one line that stays on screen, desk aisle first. */
-function ShelfTabs({ shelf, shelves, total, onOpen }: { shelf: Shelf | null; shelves: { key: Shelf; count: number }[]; total: number; onOpen: (key: Shelf | null) => void }) {
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = row.current, on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (el && on && el.scrollWidth > el.clientWidth) el.scrollTo({ left: on.offsetLeft - el.offsetLeft - 60, behavior: 'instant' });
-  }, [shelf]);
-  const split = shelves.findIndex(s => SHELVES[s.key].aisle === 'home');
-  return (
-    <div ref={row} className="shelf-bar__tabs" role="group" aria-label="Shelves">
-      <button type="button" aria-pressed={!shelf} onClick={() => onOpen(null)}>All<small>{total}</small></button>
-      {shelves.map((s, i) => (
-        <button key={s.key} type="button" aria-pressed={shelf === s.key} className={i === split && i > 0 ? 'is-first-home' : undefined} onClick={() => onOpen(s.key)}>{SHELVES[s.key].name}<small>{s.count}</small></button>
-      ))}
-    </div>
   );
 }
 
@@ -324,15 +321,15 @@ function SearchReading({ query, search, setSearch, unpriced }: { query: ReturnTy
   );
 }
 
-function SetupPromo({ setup, products }: { setup: Setup; products: readonly PublicProduct[] }) {
+function SetupPromo({ setup, products }: { setup: PublicSetup; products: readonly PublicProduct[] }) {
   return (
-    <aside className="promo" aria-label="Themed setup">
-      <div className="room-picture"><Scene setup={setup} places={fillSetup(setup, products)} /></div>
+    <aside className="promo" aria-label="Setup">
+      <Link to={setupPath(setup.slug)} className="promo__photo" tabIndex={-1} aria-hidden="true"><SetupPhoto setup={{ ...setup, photoAlt: '' }} finds={findsIn(setup, products).map(i => i.find)} /></Link>
       <div>
-        <p className="card-eyebrow">Themed setup</p>
+        <p className="card-eyebrow">See it in a setup</p>
         <h2>{setup.title}</h2>
         <p>{setup.line}</p>
-        <Link to={`/setups/${setup.id}`} className="btn btn-sun">See the room</Link>
+        <Link to={setupPath(setup.slug)} className="btn btn-sun">See the setup</Link>
       </div>
     </aside>
   );

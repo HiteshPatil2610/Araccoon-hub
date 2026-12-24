@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { Navbar, Footer, Announcement } from './SiteChrome';
+import { Footer, Announcement } from './SiteChrome';
+import { Navbar } from './Navbar';
 
 /** Nav, footer and the padded main column shared by every page except the home page. */
 export function PublicPage({ children, wide = false }: { children: ReactNode; /** Pages that manage their own side padding. */ wide?: boolean }) {

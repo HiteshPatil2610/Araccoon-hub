@@ -16,7 +16,7 @@ export interface PageMeta {
   publishedTime?: string;
   modifiedTime?: string;
   /** Site path of an image the page shows first; fetched before the scripts that would otherwise discover it. */
-  preloadImage?: string;
+  preloadImage?: { src: string; srcSet: string; sizes: string };
   /** Absolute URL of an RSS feed that feed readers should discover from this page. */
   feedUrl?: string;
   /** schema.org objects, written as JSON-LD. */
@@ -35,7 +35,7 @@ function headTags(meta: PageMeta, initial: InitialData): string {
     `<link rel="canonical" href="${escapeHtml(meta.url)}">`,
     meta.noindex ? '<meta name="robots" content="noindex">' : '',
     meta.feedUrl ? `<link rel="alternate" type="application/rss+xml" title="Raccoon Hub journal" href="${escapeHtml(meta.feedUrl)}">` : '',
-    meta.preloadImage ? `<link rel="preload" as="image" href="${escapeHtml(meta.preloadImage)}" fetchpriority="high">` : '',
+    meta.preloadImage ? `<link rel="preload" as="image" href="${escapeHtml(meta.preloadImage.src)}" imagesrcset="${escapeHtml(meta.preloadImage.srcSet)}" imagesizes="${escapeHtml(meta.preloadImage.sizes)}" fetchpriority="high">` : '',
     tag('property', 'og:site_name', 'Raccoon Hub'),
     tag('property', 'og:type', meta.type),
     tag('property', 'og:title', meta.title),

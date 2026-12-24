@@ -1,6 +1,7 @@
 import type { PublicProduct } from '../../shared/types';
 import { TIER_LABELS, TIERS, isTier } from '../../shared/productFacts';
-import { ROOMS, ROOM_KEYS, SHELVES, SHELF_KEYS, TAGS, isRoom, isShelf, roomsOf, shelfOf, tagsOf, typePlural, type Tag } from '../../shared/shelves';
+import { DEFAULT_SITE_TEXT, roomText, shelfText, type SiteText } from '../../shared/siteText';
+import { ROOM_KEYS, SHELF_KEYS, TAGS, isRoom, isShelf, roomsOf, shelfOf, tagsOf, typePlural, type Tag } from '../../shared/shelves';
 
 // "Help me choose": each question is built from the finds still in the box and skipped when it would not
 // narrow anything, so no answer ever leads to an empty box. The answers live in the address.
@@ -44,31 +45,31 @@ export function parseAnswers(params: URLSearchParams, finds: readonly PublicProd
   return out;
 }
 
-export function answerLabel({ key, value }: Answer): string {
+export function answerLabel({ key, value }: Answer, text: SiteText = DEFAULT_SITE_TEXT): string {
   if (value === ANY) return COPY[key].any;
-  if (key === 'room' && isRoom(value)) return ROOMS[value].name;
-  if (key === 'shelf' && isShelf(value)) return SHELVES[value].name;
+  if (key === 'room' && isRoom(value)) return roomText(text, value).name;
+  if (key === 'shelf' && isShelf(value)) return shelfText(text, value).name;
   if (key === 'type') return typePlural(value);
   return key === 'tier' && isTier(value) ? TIER_LABELS[value] : value;
 }
 
-function optionsFor(key: QuestionKey, pool: readonly PublicProduct[]): Omit<Option, 'count'>[] {
-  if (key === 'room') return ROOM_KEYS.map(value => ({ value, label: ROOMS[value].name, line: ROOMS[value].line }));
-  if (key === 'shelf') return SHELF_KEYS.map(value => ({ value, label: SHELVES[value].name, line: SHELVES[value].line }));
+function optionsFor(key: QuestionKey, pool: readonly PublicProduct[], text: SiteText): Omit<Option, 'count'>[] {
+  if (key === 'room') return ROOM_KEYS.map(value => ({ value, label: roomText(text, value).name, line: roomText(text, value).line }));
+  if (key === 'shelf') return SHELF_KEYS.map(value => ({ value, label: shelfText(text, value).name, line: shelfText(text, value).line }));
   if (key === 'type') return [...new Set(pool.flatMap(p => p.productType ?? []))].map(value => ({ value, label: typePlural(value), line: '' }));
   if (key === 'tier') return TIERS.map(value => ({ value, label: TIER_COPY[value][0], line: TIER_COPY[value][1] }));
   return TAGS.map(value => ({ value, label: value === 'Gaming' ? 'Good for gaming' : value, line: TAG_COPY[value] }));
 }
 
 /** The next question worth asking, or null when the box cannot be narrowed further. */
-export function nextQuestion(finds: readonly PublicProduct[], answers: readonly Answer[]): Question | null {
+export function nextQuestion(finds: readonly PublicProduct[], answers: readonly Answer[], text: SiteText = DEFAULT_SITE_TEXT): Question | null {
   const pool = applyAnswers(finds, answers);
   if (pool.length < 2 || answers.length >= MAX_ANSWERS) return null;
   for (const key of QUESTIONS) {
     if (answers.some(a => a.key === key)) continue;
     // Someone open to any shelf is not choosing between mice and mugs.
     if (key === 'type' && answers.some(a => a.key === 'shelf' && a.value === ANY)) continue;
-    const options = optionsFor(key, pool).map(o => ({ ...o, count: applyAnswers(pool, [{ key, value: o.value }]).length })).filter(o => o.count);
+    const options = optionsFor(key, pool, text).map(o => ({ ...o, count: applyAnswers(pool, [{ key, value: o.value }]).length })).filter(o => o.count);
     // An answer that fits everything stays on offer when others narrow the box: leaving "Desk" out would look like a mistake.
     if (options.some(o => o.count < pool.length)) return { key, ...COPY[key], options: key === 'tag' ? options.filter(o => o.count < pool.length) : options };
   }

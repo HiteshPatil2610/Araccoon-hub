@@ -1,15 +1,14 @@
 import type { CSSProperties } from 'react';
+import { HERO_ART } from '../../shared/heroArt';
 import { HERO_CUES, useHeroEntrance } from './cine';
 
-const HERO_ART = '/art/video-concept/raccoon-hero-crossed-arms.webp';
 
-/** Night reveal: the mascot appears in place as a silhouette against the growing disc and fills with colour.
-    The opening "eyes in the dark" beat now belongs to the wordmark's OO (StretchHero). */
-function HeroArt({ src }: { src: string }) {
+/** The mascot rises into place in full colour, in front of the growing disc. */
+function HeroArt() {
   const ready = useHeroEntrance();
-  const img = () => <img src={src} alt="" decoding="async" loading="eager" fetchPriority="high" draggable={false} />;
-  return <div className={`cd-hero__art ${ready !== false ? 'cd-hero__art--shown' : ''}`} style={{
-    '--mascot-delay': `${HERO_CUES.mascot}ms`, '--colour-delay': `${HERO_CUES.colour}ms`, '--colour-fill': `${HERO_CUES.colourFill}ms`,
+  const img = () => <img {...HERO_ART} alt="" decoding="async" loading="eager" fetchPriority="high" draggable={false} />;
+  return <div className={`cd-hero__art ${ready === null ? '' : ready ? 'cd-hero__art--arrive' : 'cd-hero__art--waiting'}`} style={{
+    '--mascot-delay': `${HERO_CUES.mascot}ms`, '--mascot-rise': `${HERO_CUES.mascotRise}ms`,
   } as CSSProperties}>
     <div className="cd-hero__figure">{img()}</div>
   </div>;
@@ -19,7 +18,7 @@ function HeroArt({ src }: { src: string }) {
 export function HeroMascot({ className }: { className: string }) {
   return (
     <div className={`cd-cutout ${className}`} data-morph="type">
-      <HeroArt src={HERO_ART} />
+      <HeroArt />
     </div>
   );
 }

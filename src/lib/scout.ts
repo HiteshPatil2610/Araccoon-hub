@@ -1,7 +1,8 @@
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 export type Position = [number, number];
 
-export function savedPosition(raw: string | null): Position {
+/** `narrow`: a phone, where the pet waits in the bottom corner. On wider screens it stands above the hero's button. */
+export function savedPosition(raw: string | null, narrow = false): Position {
   if (raw) {
     try {
       const point = JSON.parse(raw);
@@ -10,7 +11,7 @@ export function savedPosition(raw: string | null): Position {
       }
     } catch { /* Ignore invalid browser preferences. */ }
   }
-  return [.96, .70];
+  return narrow ? [.97, .97] : [.97, .74];
 }
 
 export function idleCycle(elapsed: number, paused: boolean) {
@@ -19,11 +20,18 @@ export function idleCycle(elapsed: number, paused: boolean) {
   return { seconds, leg };
 }
 
-export const outfits = ['Original', 'Streetwear', 'Gamer', 'Detective', 'Ninja', 'Sleepy'] as const;
+/** How long the visitor must leave the site alone before the pet stirs. */
+export const QUIET_MS = 8000;
+// It then starts just short of its small performance, so something happens within a second and the walk follows.
+const STIR_AT = 5000;
+/** Milliseconds into the idle cycle, or null while the visitor is busy (or was a moment ago). */
+export const idleFor = (sinceActivity: number) => (sinceActivity < QUIET_MS ? null : sinceActivity - QUIET_MS + STIR_AT);
+
+export const outfits = ['Original', 'Streetwear', 'Gamer', 'Detective', 'Ninja', 'Sleepy', 'Astronaut', 'Wizard'] as const;
 export type Outfit = typeof outfits[number];
 export const petActions: Record<Outfit, string> = {
   Original: 'Send a heart', Streetwear: 'Tip the cap', Gamer: 'Power up',
-  Detective: 'Look for clues', Ninja: 'Vanish', Sleepy: 'Blow a sleep bubble',
+  Detective: 'Look for clues', Ninja: 'Vanish', Sleepy: 'Blow a sleep bubble', Astronaut: 'Plant a flag', Wizard: 'Cast a spell',
 };
 
 export const actionDuration = 2100;
@@ -34,8 +42,13 @@ export function actionProgress(elapsed: number, idleSeconds = 0) {
   return ms > 0 && ms < actionDuration ? ms / actionDuration : 0;
 }
 
-export interface PetProfile { name: string; outfit: Outfit }
-export const defaultPet: PetProfile = { name: 'Raccoon', outfit: 'Original' };
+/** Which creature the pet is. Every version can wear every outfit; its skins are in scoutVersions.ts. */
+export const versions = ['Normal', 'Robot', 'Ghost', 'Red panda', 'Dragon'] as const;
+export type PetVersion = typeof versions[number];
+export const SKINS = 3;
+export interface PetLook { outfit: Outfit; version: PetVersion; skin: number }
+export interface PetProfile extends PetLook { name: string }
+export const defaultPet: PetProfile = { name: 'Raccoon', outfit: 'Original', version: 'Normal', skin: 0 };
 export const nameLimit = 18;
 
 export function petName(value: string) {
@@ -50,6 +63,9 @@ export function savedPet(raw: string | null): PetProfile {
     return {
       name: typeof data?.name === 'string' ? petName(data.name) || defaultPet.name : defaultPet.name,
       outfit: outfits.find(item => item === data?.outfit) ?? defaultPet.outfit,
+      // Pets saved before there were versions have neither.
+      version: versions.find(item => item === data?.version) ?? defaultPet.version,
+      skin: Number.isInteger(data?.skin) && data.skin >= 0 && data.skin < SKINS ? data.skin : 0,
     };
   } catch { return defaultPet; }
 }

@@ -46,6 +46,7 @@ const router = createBrowserRouter([{ element: <><Outlet /><ScrollRestoration />
           { path: 'products', ...page(async () => ({ Component: (await import('./admin/Products')).Products })) },
           { path: 'analytics', ...page(async () => ({ Component: (await import('./admin/Analytics')).Analytics })) },
           { path: 'collections', ...page(async () => ({ Component: (await import('./admin/Collections')).Collections })) },
+          { path: 'setups', ...page(async () => ({ Component: (await import('./admin/Setups')).Setups })) },
           { path: 'site-text', ...page(async () => ({ Component: (await import('./admin/SiteText')).SiteTextEditor })) },
           { path: 'usage', ...page(async () => ({ Component: (await import('./admin/Usage')).Usage })) },
           { path: 'activity', ...page(async () => ({ Component: (await import('./admin/Activity')).ActivityLog })) },
