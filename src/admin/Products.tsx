@@ -3,11 +3,13 @@ import { useSearchParams } from 'react-router';
 import { AlertTriangle, Copy, ExternalLink, Pencil, Plus, RefreshCw, Search, Star, Trash2 } from 'lucide-react';
 import { priceIsStale } from '../../shared/priceBands';
 import { productReview, reviewKeys, reviewProducts, reviews } from './productReview';
+import { useSettled } from '../lib/useSettled';
 import { api } from '../lib/api';
 import { Pagination, usePagination } from '../components/Pagination';
 import { PageHeader } from './AdminLayout';
 import { ProductEditor } from './ProductEditor';
 import { ConfirmDialog } from '../components/Dialog';
+import { RowSkeleton } from '../components/Skeletons';
 import { ProductImage } from '../components/ProductImage';
 import { useToast } from '../components/Toasts';
 import type { Product, ProductStatus } from '../../shared/types';
@@ -25,6 +27,7 @@ export function Products() {
     : reviewKeys.find(key => key === params.get('review')) ?? '';
   const [checking, setChecking] = useState(false);
   const [search, setSearch] = useState('');
+  const term = useSettled(search, 180);
   const [products, setProducts] = useState<Product[] | null>(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -33,7 +36,10 @@ export function Products() {
   const [confirm, setConfirm] = useState<{ ids: string[]; label: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [mutationError, setMutationError] = useState('');
+  // Keep the last confirmed rows intact so failure can drop just the pending stars.
+  const [pendingFeature, setPendingFeature] = useState<{ ids: Set<string>; featured: boolean } | null>(null);
   const busyRef = useRef(false);
+  const duplicateKeys = useRef(new Map<string, string>());
   const duplicating = useRef(new Set<string>());
 
   const requestId = useRef(0);
@@ -58,10 +64,10 @@ export function Products() {
     const now = Date.now();
     return (products ?? []).map(p => productReview(p, now));
   }, [products]);
-  const { visible, counts: reviewCounts } = useMemo(() => reviewProducts(rows, tab, search, review), [rows, tab, search, review]);
-  const results = usePagination(visible, 50, JSON.stringify([tab, search, review]));
+  const { visible, counts: reviewCounts } = useMemo(() => reviewProducts(rows, tab, term, review), [rows, tab, term, review]);
+  const results = usePagination(visible, 50, JSON.stringify([tab, term, review]));
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => { setSelected(new Set()); }, [tab, search, review, results.page, products]);
+  useEffect(() => { setSelected(new Set()); }, [tab, term, review, results.page, products]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: products?.length ?? 0 };
@@ -87,6 +93,9 @@ export function Products() {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
+    if (action === 'feature' || action === 'unfeature') {
+      setPendingFeature({ ids: new Set(ids), featured: action === 'feature' });
+    }
     setMutationError('');
     try {
       const { affected } = await api.bulkProducts(ids, action);
@@ -98,6 +107,7 @@ export function Products() {
       setMutationError(e instanceof Error ? e.message : 'The change failed. Try again.');
       toast('error', e instanceof Error ? e.message : 'Bulk action failed.');
     } finally {
+      setPendingFeature(null);
       busyRef.current = false;
       setBusy(false);
     }
@@ -115,9 +125,7 @@ export function Products() {
     setChecking(true);
     try {
       const r = await api.checkProductLinks();
-      const parts = [`${r.ok} found`, r.gone ? `${r.gone} look removed` : '', r.unknown ? `${r.unknown} could not be told (Amazon blocked the check or it is a short link)` : ''].filter(Boolean);
-      toast(r.gone ? 'error' : 'success', r.checked ? `Checked ${r.checked} listing${r.checked === 1 ? '' : 's'}: ${parts.join(', ')}.` : 'No published products to check.');
-      await load();
+      toast('success', r.queued ? 'Queued ' + r.queued + (r.queued === 1 ? ' listing check.' : ' listing checks.') + ' Refresh in a minute to see results.' : 'No published products to check.');
     } catch (e) {
       toast('error', e instanceof Error ? e.message : 'Could not check the listings.');
     } finally {
@@ -129,7 +137,10 @@ export function Products() {
     if (duplicating.current.has(p.id)) return;
     duplicating.current.add(p.id);
     try {
-      const copy = await api.duplicateProduct(p.id);
+      const key = duplicateKeys.current.get(p.id) ?? crypto.randomUUID();
+      duplicateKeys.current.set(p.id, key);
+      const copy = await api.duplicateProduct(p.id, key);
+      duplicateKeys.current.delete(p.id);
       setProducts(list => [copy, ...(list ?? [])]);
       if (loading.current || !products) void load();
       toast('success', 'Duplicated as a draft.');
@@ -143,7 +154,7 @@ export function Products() {
       <PageHeader title="Products" subtitle="Everything in the store. Drafts and archived items are hidden from visitors."
         actions={<>
           <button type="button" className="btn !px-3" onClick={load} aria-label="Reload"><RefreshCw className="w-4 h-4" /></button>
-          <button type="button" className="btn" disabled={checking} onClick={checkLinks} title="Asks Amazon whether up to 10 listings still exist, starting with those checked longest ago. This also runs once a day by itself.">{checking ? 'Checking…' : 'Check listings'}</button>
+          <button type="button" className="btn min-w-36" disabled={checking} onClick={checkLinks} title="Asks Amazon whether up to 10 listings still exist, starting with those checked longest ago. This also runs once a day by itself.">{checking ? 'Checking…' : 'Check listings'}</button>
           <button type="button" className="btn btn-primary" onClick={() => { setEditing(null); setEditorOpen(true); }}><Plus className="w-4 h-4" /> Add product</button>
         </>} />
 
@@ -152,7 +163,7 @@ export function Products() {
           {TABS.map(t => (
             <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setFilters(t.key)}
               className={`btn !text-lg whitespace-nowrap ${tab === t.key ? 'btn-sun' : ''}`}>
-              {t.label} <span className="opacity-70">{counts[t.key] ?? 0}</span>
+              {t.label} <span className="opacity-70 min-w-[2ch] tabular-nums">{counts[t.key] ?? 0}</span>
             </button>
           ))}
         </div>
@@ -191,10 +202,11 @@ export function Products() {
       {error ? (
         <div role="alert" className="panel p-6 text-center"><p className="font-bold mb-3">{error}</p><button type="button" className="btn btn-sun" onClick={load}>Try again</button></div>
       ) : !products ? (
-        <div className="space-y-3" aria-busy="true">{Array.from({ length: 5 }, (_, i) => <div key={i} className="panel h-20 " />)}</div>
+        <RowSkeleton />
       ) : visible.length === 0 ? (
         <div className="panel p-10 text-center">
           <p className="font-bold">{products.length ? 'Nothing matches these filters.' : 'No products yet.'}</p>
+          {products.length > 0 && <button type="button" className="btn mt-4" onClick={clearFilters}>Show all products</button>}
           {!products.length && <button type="button" className="btn btn-primary mt-4" onClick={() => setEditorOpen(true)}><Plus className="w-4 h-4" /> Add your first find</button>}
         </div>
       ) : (
@@ -214,7 +226,10 @@ export function Products() {
                 </label>
                 <ProductImage src={p.imageUrl} fit={p.imageFit} title={p.title} compact className="w-14 h-14 md:w-16 md:h-16 rounded border border-line object-contain bg-muted" />
                 <div className="min-w-0">
-                  <p className="font-bold flex items-start gap-1.5 break-words">{p.featured && <Star className="w-4 h-4 fill-current text-fg shrink-0" aria-label="Featured" />}<span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]" title={p.title}>{p.title}</span></p>
+                  <p className="font-bold flex items-start gap-1.5 break-words"><span className="size-4 shrink-0" aria-busy={pendingFeature?.ids.has(p.id)}>
+                    {(pendingFeature?.ids.has(p.id) ? pendingFeature.featured : p.featured) &&
+                      <Star className="size-4 fill-current text-fg" aria-label="Featured" />}
+                  </span><span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]" title={p.title}>{p.title}</span></p>
                   <p className="text-xs text-muted-fg truncate">{p.category} · {p.store}{p.badge ? ` · ${p.badge}` : ''}</p>
                   <p className="text-xs mt-1 break-words">
                     {p.brand || 'No brand'} · {p.productType || 'No type'} · {p.priceInr == null ? 'No price' : '₹' + p.priceInr.toLocaleString('en-IN')}
@@ -231,7 +246,7 @@ export function Products() {
                 <span className="hidden xl:inline-flex">
                   {p.linkHealthy && p.listing.status === 'gone' ? <span className="chip !bg-coral !text-on-coral" title={`Amazon answered "not found" when checked${p.listing.checkedAt ? ` on ${new Date(p.listing.checkedAt).toLocaleDateString()}` : ''}. Open the test link to confirm.`}><AlertTriangle className="w-3 h-3" /> Gone?</span> : p.linkHealthy ? <span className={p.listing.status === 'ok' ? 'chip !bg-sky !text-on-sky !border-line' : 'chip !bg-muted'} title={p.listing.status === 'ok' && p.listing.checkedAt ? `Listing found on ${new Date(p.listing.checkedAt).toLocaleDateString()}` : 'Approved Amazon link. Listing not confirmed yet.'}>{p.listing.status === 'ok' ? 'OK' : p.listing.status ? 'Unknown' : 'Pending'}</span> : <span className="chip !bg-coral !text-on-coral" title="Not an approved Amazon host"><AlertTriangle className="w-3 h-3" /> Blocked</span>}
                 </span>
-                <div className="col-span-3 xl:col-span-1 flex gap-1 justify-end">
+                <div className="col-span-3 xl:col-span-1 flex flex-wrap gap-1 justify-end">
                   <button type="button" className="btn btn-ghost !px-2" aria-label={`Edit ${p.title}`} onClick={() => { setEditing(p); setEditorOpen(true); }}><Pencil className="w-4 h-4" /></button>
                   <button type="button" className="btn btn-ghost !px-2" aria-label={`Duplicate ${p.title}`} onClick={() => duplicate(p)}><Copy className="w-4 h-4" /></button>
                   <a className="btn btn-ghost !px-2" href={`/r/${p.id}?utm_source=owner_test`} target="_blank" rel="noopener noreferrer" aria-label={`Test link for ${p.title} (not counted)`}><ExternalLink className="w-4 h-4" /></a>

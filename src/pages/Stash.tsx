@@ -1,3 +1,4 @@
+import { GridSkeleton } from '../components/Skeletons';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, BookmarkPlus, Pencil, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react';
@@ -120,9 +121,7 @@ export function StashPage() {
         </div>
 
         {failed ? <CatalogFailed retry={retry} /> : !products && selected.ids.length ? (
-          <div className="find-grid mt-4" aria-busy="true" aria-label="Loading finds">
-            {Array.from({ length: Math.min(4, Math.max(1, selected.ids.length)) }, (_, i) => <div key={i} className="panel h-64 sm:h-96 !bg-muted" />)}
-          </div>
+          <GridSkeleton className="mt-4" count={Math.min(4, selected.ids.length)} />
         ) : shown.finds.length ? (
           <div className="find-grid mt-4">
             {shown.finds.map(p => <ProductCard key={p.id} product={p} from={FROM_STASH} />)}
@@ -189,9 +188,7 @@ export function SharedListPage() {
       </header>
 
       {failed ? <CatalogFailed retry={retry} /> : !products ? (
-        <div className="find-grid mt-10" aria-busy="true" aria-label="Loading finds">
-          {Array.from({ length: Math.min(4, Math.max(1, shared.keys.length)) }, (_, i) => <div key={i} className="panel h-64 sm:h-96 !bg-muted" />)}
-        </div>
+        <GridSkeleton className="mt-10" count={Math.min(4, Math.max(1, shared.keys.length))} />
       ) : shown.finds.length ? (
         <div className="find-grid mt-10">
           {shown.finds.map(p => <ProductCard key={p.id} product={p} from={FROM_SHARED} />)}

@@ -1,6 +1,6 @@
 # AI workflow rules — Araccoon Hub
 
-Updated 3 November 2026. How an AI assistant (or any contributor) should work in this repository.
+Updated 27 December 2026. How an AI assistant (or any contributor) should work in this repository.
 
 ## Before starting
 
@@ -29,6 +29,12 @@ Updated 3 November 2026. How an AI assistant (or any contributor) should work in
 - Do not weaken the security invariants in `code-standards.md` to make something work; find another way or ask.
 - Do not add third-party media (screenshots of other sites, brand logos, copyrighted images or video) to the repo; it is public. Keep private artwork, production files and credentials local. Review staged paths before every commit.
 - Destructive operations (history rewrites, deleting data, force pushes) need explicit approval and a backup first.
+
+## Public repository safeguards
+
+- The owner chose public visibility and local safeguards. Keep that choice unless the owner explicitly changes it. Never rely on an assistant instruction, crawler policy, hidden filename or minification for confidentiality.
+- Keep this context suitable for public readers. Record implemented behavior, validation and outstanding setup. Keep private strategy, credentials, user records and recovery details outside tracked files.
+- Before publishing, review staged changes and the publication checks. Local hooks apply only to the checkout where installed. Do not upload this repository to external AI services or create a mirror without the owner's authorization.
 
 ## Keeping context current
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PublicProduct } from '../../shared/types';
 import { api } from './api';
 import { displayProduct } from './discovery';
@@ -50,4 +50,45 @@ export function useCatalog({ enabled = true } = {}) {
   }, [enabled]);
   const retry = useCallback(() => { set({ ...read(), error: '' }); void load(); }, []);
   return { products, error, retry };
+}
+
+/** A partial grid must never satisfy a global search, a saved list or a shared link. */
+export function useBrowseCatalog(paged: boolean) {
+  const full = useCatalog({ enabled: !paged || Boolean(read().products) });
+  const [grid, setGrid] = useState<PublicProduct[] | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const page = useRef(1);
+  const pending = useRef(false);
+  const [more, setMore] = useState(true);
+  const next = useCallback(async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const batch = await api.browsePage(page.current);
+      const incoming = batch.rows.map(displayProduct);
+      setGrid(old => {
+        const unique = new Map((old ?? []).map(p => [p.id, p]));
+        for (const p of incoming) unique.set(p.id, p);
+        return [...unique.values()];
+      });
+      if (page.current === 1 && !batch.more && !read().products) {
+        loadedAt = Date.now();
+        set({ products: incoming, error: '' });
+      }
+      page.current++;
+      setMore(batch.more);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load products.');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }, []);
+  const remote = paged && !full.products;
+  useEffect(() => { if (remote && !grid) void next(); }, [remote, grid, next]);
+  return remote ? { products: grid, error, retry: next, remote, more, busy, next }
+    : { ...full, remote, more: false, busy: false, next };
 }

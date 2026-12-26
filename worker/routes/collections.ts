@@ -30,7 +30,7 @@ publicCollectionRoutes.get('/:slug', async (c) => {
 
 // Owners: create, edit, reorder and delete collections.
 export const adminCollectionRoutes = new Hono<AppEnv>();
-adminCollectionRoutes.use('*', requireOwner());
+adminCollectionRoutes.use('*', requireOwner({ access: 'content' }));
 
 const ownerKey = (c: Ctx) => c.get('session')!.ownerId;
 

@@ -21,7 +21,8 @@ export const ROOM_KEYS = Object.keys(ROOMS) as Room[];
 export const isRoom = (v: unknown): v is Room => typeof v === 'string' && Object.hasOwn(ROOMS, v);
 
 export const SHELVES = {
-  screens: { aisle: 'desk', name: 'Screens & play', line: 'Monitors, tablets, games and what drives them.' },
+  screens: { aisle: 'desk', name: 'Screens & play', line: 'Monitors, tablets, webcams and games.' },
+  parts: { aisle: 'desk', name: 'PC parts', line: 'What goes inside the box.' },
   keys: { aisle: 'desk', name: 'Keyboards', line: 'What your fingers are on all day.' },
   mice: { aisle: 'desk', name: 'Mice', line: 'Mice, and the pads they run on.' },
   sound: { aisle: 'desk', name: 'Sound', line: 'For music, calls and shutting out the room.' },
@@ -74,7 +75,7 @@ const TYPES: Record<string, TypeInfo> = {
   'Power bank': { shelf: 'tidy', rooms: ['desk'], plural: 'Power banks', title: /\bpower\s?banks?\b/i },
   Charger: { shelf: 'tidy', rooms: ['desk'], plural: 'Chargers', aka: ['Charging station'], title: /\bchargers?\b|\bcharging\s+(?:station|dock|pad)\b/i },
   Webcam: { shelf: 'screens', rooms: ['desk'], plural: 'Webcams', title: /\bweb\s?cams?\b/i },
-  'Graphics card': { shelf: 'screens', rooms: ['desk'], plural: 'Graphics cards', aka: ['GPU'], title: /\bgraphics\s+cards?\b|\bRTX\s?\d{4}\b/i },
+  'Graphics card': { shelf: 'parts', rooms: ['desk'], plural: 'Graphics cards', aka: ['GPU'], title: /\bgraphics\s+cards?\b|\bRTX\s?\d{4}\b/i },
   'Game console': { shelf: 'screens', rooms: ['desk', 'living'], plural: 'Game consoles', aka: ['Console', 'Handheld'], title: /\b(?:gam(?:e|ing)|retro|handheld)\s+(?:game\s+)?consoles?\b/i },
   Earbuds: { shelf: 'sound', rooms: ['desk', 'living'], plural: 'Earbuds', aka: ['Earphones'], title: /\b(?:earbuds?|earphones?)\b/i },
   Headphones: { shelf: 'sound', rooms: ['desk', 'living'], plural: 'Headphones', aka: ['Headphone', 'Headset'], title: /\b(?:headphones?|headsets?)\b/i },

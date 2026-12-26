@@ -18,7 +18,7 @@ publicSetupRoutes.get('/', async (c) => {
 });
 
 export const adminSetupRoutes = new Hono<AppEnv>();
-adminSetupRoutes.use('*', requireOwner());
+adminSetupRoutes.use('*', requireOwner({ access: 'content' }));
 
 const ownerKey = (c: Ctx) => c.get('session')!.ownerId;
 

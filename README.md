@@ -85,8 +85,8 @@ The full design rules are in [`context/ui-context.md`](context/ui-context.md) an
 | --- | --- |
 | Website and API | Cloudflare Workers with static React assets and a Hono API |
 | Database | Neon Postgres via Cloudflare Hyperdrive |
-| Product images | Cloudinary with signed direct uploads |
-| Rate limits and bot checks | Upstash Redis and Cloudflare Turnstile |
+| Product images | Cloudinary with signed uploads through the Worker |
+| Catalog caching, rate limits and bot checks | Upstash Redis and Cloudflare Turnstile |
 | Owner sign-in | Email and password or WebAuthn passkeys, with one-time recovery codes |
 
 React 19 · TypeScript · Tailwind CSS 4 · Vite · Hono · zod · Motion · Recharts
@@ -139,11 +139,14 @@ npm run dev                           # http://localhost:5173
 | `npm run typecheck` | Strict TypeScript for client, Worker and tests |
 | `npm test` | Unit and integration tests against a throwaway Postgres cluster (never `.env`); visibly skips integration suites if PostgreSQL is unavailable |
 | `npm run test:security` | Full suite including adversarial security tests; fails if PostgreSQL integration tests cannot run |
+| `npm run test:password-runtime` | Build and exercise password setup, login, rotation and legacy upgrades through local Wrangler, the Durable Object and disposable Postgres |
 | `npm run test:responsive` | Build, then test the storefront and Owner Hub at six viewport sizes, and shelves, rooms, setups and the finder on desktop and phone. Needs PostgreSQL and Chrome (or `CHROME_CHANNEL=msedge`). Uses only disposable test data |
-| `npm run build` | Type-check and production build |
+| `npm run check:publication` | Check Git's index for private paths and common credential patterns |
+| `npm run check:assets` | Check public assets and browser output after building |
+| `npm run build` | Type-check, build for production and check browser output |
 | `npm run db:migrate -- --target=dev\|prod` | Apply versioned migrations (you must name the target) |
 | `npm run articles` | Compile `content/articles/*.md` (also runs before build, typecheck and test, and during dev) |
-| `npm run deploy` | Type-check, mandatory security/integration tests, build, `wrangler deploy` |
+| `npm run deploy` | Type-check, database tests, build, publish and verify with [automatic rollback](docs/reliability.md) |
 
 <details>
 <summary><b>UI verification preview (QA fixtures)</b></summary>
@@ -181,7 +184,7 @@ The Worker serves `/`, `/articles`, `/articles/<slug>`, each find's share link `
 - a `<noscript>` text version
 - the page's data (site text and products), so small catalogs render without another API call
 
-Above 200 published finds the browser retrieves the catalog in batches of 250. Both product list APIs accept one-based `page` and `pageSize` (1–1,000, default 1,000). Rendered pages are cached at the edge for 60 seconds in production. The Worker also serves `/robots.txt` and `/sitemap.xml`; outside production, pages and robots.txt tell search engines to stay away.
+Direct Browse visits load 24 finds at a time. Global filters and owner review use batches of 100. Both product list APIs accept one-based `page` and `pageSize` (1 to 1,000, default 24 public and 50 owner) and return `X-Has-More`. Rendered pages are cached at the edge for 60 seconds in production. Public list responses use a 30-second edge cache backed by the existing Upstash Redis credentials. Public HTML and JSON use Worker Brotli negotiation. Responsive Cloudinary and unsigned Unsplash photos request WebP without modifying originals. The Worker also serves `/robots.txt` and `/sitemap.xml`; outside production, pages and robots.txt tell search engines to stay away.
 
 ---
 
@@ -194,7 +197,7 @@ Above 200 published finds the browser retrieves the catalog in batches of 250. B
 
 1. Fill in `.env` (all values from the setup guide) and run `npx wrangler login`.
 2. Create the database connection: `npx wrangler hyperdrive create araccoon-hub-db --connection-string="<DATABASE_URL>"` and paste the returned id into `wrangler.jsonc` → `hyperdrive[0].id`.
-3. Migrate production: `npm run db:migrate -- --target=prod`. Run it again after updates that add migrations (including migration 11 for deleted-product analytics) before deploying.
+3. [Provision the work and dead-letter queues](docs/reliability.md#scaling-and-job-rollout) before publishing. Migration 15 adds shared idempotency receipts. Wrangler provisions the SQLite-backed `PasswordCoordinator` Durable Object through migration `v1` on deployment. This uses the Workers Free Durable Objects allowance for Argon2id and legacy password checks. The object stores no data. If unavailable, password operations return 503 and passkeys remain usable. Keep the existing recovery pepper and a working passkey. Migration 14 changes staff permissions, so review the earliest active account and coordinate the API update with the migration. Migrate production: `npm run db:migrate -- --target=prod`. Run it again after updates that add migrations (including migration 11 for deleted-product analytics) before deploying.
 4. Upload secrets one at a time with `npx wrangler secret put <NAME>`, pasting each value when prompted:
 
    ```
@@ -205,7 +208,7 @@ Above 200 published finds the browser retrieves the catalog in batches of 250. B
    ```
 
    For production, `PASSKEY_RP_ID` is your host (for example `araccoon-hub.<you>.workers.dev`) and `PASSKEY_ORIGIN` is `https://` + that host. Add the same host to the Turnstile widget.
-5. Run `npm run deploy`, open `https://<host>/admin/login` → **First-time setup** → your email + setup token → choose a password (or create a passkey) → save the recovery codes. Setup closes once the account has a sign-in method; then delete the `OWNER_SETUP_TOKEN` secret.
+5. Set `DEPLOY_ORIGIN` and follow the [release, queue, monitoring and encrypted backup setup](docs/reliability.md). For the initial release run `npm run deploy -- --initial`, open `https://<host>/admin/login` → **First-time setup** → your email + setup token → choose a password (or create a passkey) → save the recovery codes. Setup closes once the account has a sign-in method; then delete the `OWNER_SETUP_TOKEN` secret.
 6. Under **Account**, optionally add a passkey on each device as well as your password.
 
 </details>
@@ -214,14 +217,15 @@ Above 200 published finds the browser retrieves the catalog in batches of 250. B
 
 | Area | How it's handled |
 |---|---|
-| **Owner sign-in** | Email + password (12+ characters, PBKDF2-SHA256 with per-password salt and server pepper, Turnstile, per-IP and per-account rate limits) and/or phishing-resistant passkeys |
+| **Owner sign-in** | Email + password (12+ characters, Argon2id in a private Durable Object with per-password salt and server pepper, Turnstile, per-IP and per-account rate limits) and/or phishing-resistant passkeys |
 | **Sessions** | Server-side, in an HttpOnly, Secure, SameSite=Strict cookie; only a SHA-256 of the token is stored. Sign-out, sign-out-everywhere and disabling an owner take effect on the next request |
+| **Staff access** | Migration 14 promotes the earliest active owner with a sign-in method to admin. Others become editors. Admins invite editors or read-only report viewers and can promote staff after enrollment in Account. |
 | **Owner setup** | First owner needs `OWNER_EMAIL` + `OWNER_SETUP_TOKEN`; setup closes once any owner has a sign-in method. Further owners join by single-use 48-hour invites |
 | **Recovery** | One-time codes stored as keyed HMACs; a recovery session can only add a passkey or set a new password |
 | **CSRF** | SameSite=Strict cookies plus an exact `Origin` check on every state-changing call |
 | **Trusted links** | Product links must be `https` on `AFFILIATE_ALLOWED_HOSTS`, re-checked on every redirect. Visitors never see raw affiliate URLs; per-store tags are added automatically |
 | **Validation** | Shared zod schemas (unknown fields rejected), parameterized SQL, database CHECK constraints |
-| **Abuse limits** | Upstash-backed rate limits (sensitive routes fail closed if Redis is down), Turnstile on sign-in and recovery, 100 KB request bodies |
+| **Abuse limits** | Upstash-backed rate limits (sensitive routes fail closed if Redis is down), Turnstile on sign-in and recovery, 100 KB JSON request bodies, 8 MiB authenticated photo uploads |
 | **Analytics privacy** | Anonymous visitors; a keyed daily hash counts visitor-days, so no IP is stored. Owner test clicks are excluded. Clicks are kept for 90 days |
 | **Audit** | Append-only activity log of every sign-in and change (owner ids only, no secrets) |
 | **Headers** | Strict CSP (no inline scripts), HSTS, `frame-ancestors 'none'`, nosniff (see `public/_headers`) |
@@ -248,6 +252,8 @@ Deeper reading: [project overview](context/project-overview.md) · [architecture
 ---
 
 ## ✦ Contributing and security
+
+The repository is public. The owner asks automated agents to avoid bulk collection, AI training and reproduction of the storefront. Review the [publication safeguards](SECURITY.md#public-repository-boundary) and the [software terms](LICENSE) before using project material.
 
 | | |
 |---|---|

@@ -96,7 +96,10 @@ export interface AnalyticsSummary {
   recentClicks: ClickRecord[];
 }
 
+export type StaffRole = 'admin' | 'editor' | 'viewer';
+
 export interface OwnerProfile {
+  role: StaffRole;
   id: string;
   email: string;
   displayName: string;

@@ -1,13 +1,20 @@
 import type { Ctx } from '../app';
-import { countImageRefs } from '../repo/products';
 
-/** Deletes an uploaded image once no product or setup uses it. A failure only leaves an unused file behind. */
 export async function releaseImage(c: Ctx, publicId: string | null) {
-  if (!publicId) return;
-  if ((await countImageRefs(c.get('db'), publicId)) > 0) return;
+  await releaseImages(c, [publicId]);
+}
+
+export async function releaseImages(c: Ctx, ids: (string | null)[]) {
+  const candidates = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (!candidates.length) return;
   try {
-    await c.get('deps').images.destroy(publicId);
-  } catch (err) {
-    console.error(`[${c.get('correlationId')}] image cleanup failed: ${err instanceof Error ? err.message : err}`);
+    const { publish } = c.get('deps');
+    if (!publish) throw new Error('Missing queue');
+    for (let i = 0; i < candidates.length; i += 100) {
+      await publish(candidates.slice(i, i + 100).map(id => ({ kind: 'cleanup', id })));
+    }
+  } catch {
+    // The edit already committed. Never encourage a duplicate edit on a queue failure.
+    console.error({ event: 'image_cleanup_enqueue_failed', correlationId: c.get('correlationId') });
   }
 }

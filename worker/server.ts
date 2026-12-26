@@ -1,3 +1,5 @@
+import { passwordService } from './lib/password';
+import type { PasswordWork } from './lib/passwordWork';
 import { catalogCache } from './lib/catalogCache';
 import { createApp, type AppDeps } from './app';
 import { authRoutes } from './routes/auth';
@@ -14,8 +16,12 @@ import { adminProductImportRoutes } from './routes/adminProductImports';
 import { createSelectedProductImportProvider } from './lib/productImport/composition';
 
 /** Builds the full API. Shared by the Worker entry point and the test harness. */
-export function buildApp(deps: AppDeps) {
-  const app = createApp({ ...deps, productImporter: deps.productImporter ?? createSelectedProductImportProvider() });
+export function buildApp({ passwordWork, ...deps }: Omit<AppDeps, 'passwords'> & { passwordWork: () => PasswordWork }) {
+  const app = createApp({
+    ...deps,
+    passwords: passwordService(passwordWork, deps.config.recoveryPepper),
+    productImporter: deps.productImporter ?? createSelectedProductImportProvider(),
+  });
   for (const path of ['/api/products', '/api/collections', '/api/setups', '/api/site-text']) app.use(path, catalogCache);
   app.route('/', publicRoutes);
   app.route('/', pageRoutes);

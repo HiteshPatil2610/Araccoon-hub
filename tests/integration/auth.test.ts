@@ -128,6 +128,12 @@ describe('owner authentication with passkeys', { skip: integrationSkipReason }, 
     const done = await second.post('/api/auth/invite/verify', { token, challengeId: start.body.challengeId, response: await key.createResponse(start.body.options), name: 'Second key' });
     assert.equal(done.status, 200, done.text);
     assert.equal(done.body.owner.email, 'second@example.test');
+    assert.equal(done.body.owner.role, 'editor');
+    assert.equal((await second.get('/api/admin/products')).status, 200);
+    for (const path of ['activity', 'owners', 'analytics', 'analytics/usage']) {
+      assert.equal((await second.get('/api/admin/' + path)).status, 403);
+    }
+    assert.equal((await second.post('/api/admin/owners/invite', { email: 'blocked@example.test' })).status, 403);
     const reuse = await t.browser().post('/api/auth/invite/options', { token, turnstileToken: TURNSTILE_PASS });
     assert.equal(reuse.status, 400, 'invites are single use');
 
@@ -167,4 +173,40 @@ describe('owner authentication with passkeys', { skip: integrationSkipReason }, 
   it('dev-login does not exist outside development', async () => {
     assert.equal((await t.browser().post('/api/auth/dev-login', { token: 'anything' })).status, 404);
   });
+});
+it('viewer invitations grant only the dashboard and personal account access', { skip: integrationSkipReason }, async () => {
+  const ctx = await createTestContext();
+  try {
+    const { browser: admin } = await ctx.setupOwner();
+    const email = 'reader@example.test';
+    const invite = '/api/admin/owners/invite';
+    assert.equal((await admin.post(invite, { email, role: 'admin' })).status, 400);
+    const token = new URL((await admin.post(invite, { email, role: 'viewer' })).body.inviteUrl).hash.slice(1);
+    const viewer = ctx.browser();
+    const key = new VirtualAuthenticator('localhost', ORIGIN);
+    const start = await viewer.post('/api/auth/invite/options', { token, turnstileToken: TURNSTILE_PASS });
+    const done = await viewer.post('/api/auth/invite/verify', { token, challengeId: start.body.challengeId, response: await key.createResponse(start.body.options) });
+    assert.equal(done.body.owner.role, 'viewer');
+    assert.equal((await viewer.get('/api/admin/analytics')).status, 200);
+    assert.equal((await viewer.get('/api/admin/sessions')).status, 200);
+    for (const path of ['products', 'collections', 'setups', 'site-text', 'analytics/usage', 'analytics/export', 'analytics/conversions', 'owners', 'activity']) {
+      assert.equal((await viewer.get('/api/admin/' + path)).status, 403, path);
+    }
+    for (const path of ['analytics/reset', 'analytics/conversions', 'products', 'products/images/upload', 'owners/invite']) {
+      assert.equal((await viewer.post('/api/admin/' + path)).status, 403, path);
+    }
+    const rolePath = '/api/admin/owners/' + done.body.owner.id + '/role';
+    assert.equal((await ctx.browser().patch(rolePath, { role: 'admin' })).status, 401);
+    assert.equal((await viewer.patch(rolePath, { role: 'admin' })).status, 403);
+    assert.equal((await admin.patch(rolePath, { role: 'unknown' })).status, 400);
+    const self = (await admin.get('/api/admin/me')).body;
+    assert.equal((await admin.patch('/api/admin/owners/' + self.id + '/role', { role: 'editor' })).status, 400);
+    assert.equal((await admin.patch(rolePath, { role: 'admin' })).status, 200);
+    assert.equal((await viewer.get('/api/admin/me')).status, 401);
+    const promoted = await signIn(ctx, key);
+    assert.equal(promoted.res.body.owner.role, 'admin');
+    assert.equal((await promoted.b.get('/api/admin/owners')).status, 200);
+    assert.equal((await admin.patch(rolePath, { role: 'editor' })).status, 200);
+    assert.equal((await promoted.b.get('/api/admin/owners')).status, 401);
+  } finally { await ctx.close(); }
 });

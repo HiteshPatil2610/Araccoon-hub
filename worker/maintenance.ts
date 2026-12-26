@@ -12,5 +12,6 @@ export async function runMaintenance(db: Db, clickRetentionDays: number): Promis
   await run('challenges', `DELETE FROM auth_challenges WHERE expires_at < now() - interval '1 day'`);
   await run('invites', `DELETE FROM owner_invites WHERE expires_at < now() - interval '30 days'`);
   await run('audit', `DELETE FROM audit_events WHERE occurred_at < now() - interval '400 days'`);
+  await run('receipts', "DELETE FROM write_receipts WHERE created_at < now() - interval '24 hours'");
   return result;
 }

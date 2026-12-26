@@ -1,7 +1,8 @@
 import { MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Outlet, ScrollRestoration, createBrowserRouter } from 'react-router';
+import { createBrowserRouter } from 'react-router';
+import { PageFrame, PageSkeleton } from './components/PageFrame';
 import { RouterProvider } from 'react-router/dom';
 import './index.css';
 import './components/interactions.css';
@@ -17,25 +18,26 @@ import { PageLoadError } from './pages/PageLoadError';
 const page = (load: () => Promise<{ Component: React.ComponentType }>) => ({ lazy: load });
 
 // New pages open at the top and Back returns to where the visitor was. Filter changes keep the scroll themselves.
-const router = createBrowserRouter([{ element: <><Outlet /><ScrollRestoration /></>, children: [
+const router = createBrowserRouter([{ element: <PageFrame />, children: [
   { path: '/', element: <Storefront />, ErrorBoundary: PageLoadError },
-  { path: '/browse', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Browse')).BrowsePage })) },
-  { path: '/find/:slug', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Find')).FindPage })) },
-  { path: '/rooms/:room?', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Rooms')).RoomsPage })) },
-  { path: '/setups', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Setups')).SetupsPage })) },
-  { path: '/setups/:setup', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Setups')).SetupPage })) },
-  { path: '/finder', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Finder')).FinderPage })) },
-  { path: '/articles', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Articles')).ArticleList })) },
-  { path: '/articles/:slug', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Articles')).ArticlePage })) },
-  { path: '/collections/:slug', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Collection')).CollectionPage })) },
+  { path: '/browse', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Browse')).BrowsePage })) },
+  { path: '/find/:slug', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Find')).FindPage })) },
+  { path: '/rooms/:room?', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Rooms')).RoomsPage })) },
+  { path: '/setups', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Setups')).SetupsPage })) },
+  { path: '/setups/:setup', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Setups')).SetupPage })) },
+  { path: '/finder', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Finder')).FinderPage })) },
+  { path: '/privacy', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Privacy')).PrivacyPage })) },
+  { path: '/articles', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Articles')).ArticleList })) },
+  { path: '/articles/:slug', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Articles')).ArticlePage })) },
+  { path: '/collections/:slug', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Collection')).CollectionPage })) },
   // The visitor's lists and shared-list links: browser-only data, so the static app shell serves them.
-  { path: '/stash', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Stash')).StashPage })) },
-  { path: '/stash/shared', ErrorBoundary: PageLoadError, HydrateFallback: () => null, ...page(async () => ({ Component: (await import('./pages/Stash')).SharedListPage })) },
+  { path: '/stash', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Stash')).StashPage })) },
+  { path: '/stash/shared', ErrorBoundary: PageLoadError, HydrateFallback: PageSkeleton, ...page(async () => ({ Component: (await import('./pages/Stash')).SharedListPage })) },
   {
     path: '/admin',
     ErrorBoundary: PageLoadError,
     ...page(async () => ({ Component: (await import('./admin/AdminApp')).default })),
-    HydrateFallback: () => null,
+    HydrateFallback: PageSkeleton,
     children: [
       { path: 'login', ...page(async () => ({ Component: (await import('./admin/SignIn')).SignIn })) },
       { path: 'invite', ...page(async () => ({ Component: (await import('./admin/SignIn')).AcceptInvite })) },

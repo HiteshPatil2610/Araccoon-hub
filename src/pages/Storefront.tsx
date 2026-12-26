@@ -12,7 +12,8 @@ import { shelfText } from '../../shared/siteText';
 import { api } from '../lib/api';
 import { cardSummary, cardTitle } from '../lib/discovery';
 import { initialData } from '../lib/initialData';
-import { matchFinds } from '../lib/querySearch';
+import { useSettled } from '../lib/useSettled';
+import { matchFinds, parseQuery } from '../lib/querySearch';
 import { sectionFor } from '../lib/searchSection';
 import { usePageMeta } from '../lib/pageMeta';
 import { useSiteText } from '../lib/siteText';
@@ -55,8 +56,9 @@ function Home() {
   const navigate = useNavigate();
   const { products, error, retry } = useCatalog();
   const [search, setSearch] = useState('');
-  const { rows, vocab, dictionary, query, examples } = useFindSearch(products, search);
-  const matched = useMemo(() => (search.trim() ? matchFinds(rows, query, vocab) : { rows, unpriced: 0 }), [rows, query, vocab, search]);
+  const term = useSettled(search, 180);
+  const { rows, vocab, dictionary, query, examples } = useFindSearch(products, term);
+  const matched = useMemo(() => (term.trim() ? matchFinds(rows, query, vocab) : { rows, unpriced: 0 }), [rows, query, vocab, term]);
   const results = useMemo(() => matched.rows.map(r => r.product), [matched]);
   const shelves = useMemo(() => shelfList(products ?? []), [products]);
   const { setups } = useSetups();
@@ -70,7 +72,7 @@ function Home() {
     h?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
   };
   // Naming a kind of thing ("mice") opens its shelf; anything longer is a search.
-  const toResults = () => navigate(sectionFor(query, products ?? []) ?? `/browse${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`);
+  const toResults = () => navigate(sectionFor(parseQuery(search, vocab), products ?? []) ?? `/browse${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`);
 
   const sections: Record<HomeSection, ReactNode> = {
     finds: (
@@ -79,7 +81,7 @@ function Home() {
           <h2 id="catalog-heading" tabIndex={-1}><Title>{text.homeFindsTitle}</Title></h2>
           {!!products?.length && <Link to="/browse" className="text-link">All {count(products.length)} <ArrowRight size={16} aria-hidden="true" /></Link>}
         </div>
-        <SearchPrompt value={search} onChange={setSearch} dictionary={dictionary} examples={examples} onSubmit={toResults} />
+        <SearchPrompt loading={!products && !error} value={search} onChange={setSearch} dictionary={dictionary} examples={examples} onSubmit={toResults} />
         <CatalogStatus products={products} error={error} retry={retry} empty={text.emptyCatalog} />
         {shelves.length > 0 && <Shelves shelves={shelves} />}
       </section>

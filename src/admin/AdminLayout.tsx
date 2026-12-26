@@ -45,6 +45,15 @@ export function AdminLayout() {
   if (!owner) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
   if (owner.needsPasskey && location.pathname !== '/admin/settings') return <Navigate to="/admin/settings" replace />;
 
+  const nav = NAV.filter(({ to }) => {
+    if (to === '/admin/settings') return true;
+    if (owner.needsPasskey) return false;
+    if (owner.role === 'admin') return true;
+    if (owner.role === 'viewer') return to === '/admin/analytics';
+    return owner.role === 'editor' && ['/admin/products', '/admin/setups', '/admin/collections', '/admin/site-text'].includes(to);
+  });
+  if (!nav.some(item => item.to === location.pathname.replace(/\/$/, ''))) return <Navigate to={nav[0]!.to} replace />;
+
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)] bg-bg">
       <a href="#owner-main" className="skip-link">Skip to workspace</a>
@@ -53,7 +62,7 @@ export function AdminLayout() {
           <BrandLogo textClassName="text-[24px]" iconClassName="h-8 w-8" />
           <span className="eyebrow text-white/60">Owner hub .</span>
         </NavLink>
-        {NAV.map(({ to, label, icon: Icon, end, group }) => (
+        {nav.map(({ to, label, icon: Icon, end, group }) => (
           <div key={to}>
             {group && <p className="eyebrow text-white/60 px-4 mt-4 mb-1">{group}</p>}
             <NavLink to={to} end={end}
@@ -85,7 +94,7 @@ export function AdminLayout() {
           <nav aria-label="Owner sections" className="flex-1 min-w-0">
             <select aria-label="Owner section" className="field min-h-11 max-w-full !rounded-full !px-3 !font-bold"
               value={location.pathname.replace(/\/$/, '')} onChange={event => navigate(event.target.value)}>
-              {NAV.map(({ to, label }) => <option key={to} value={to}>{label}</option>)}
+              {nav.map(({ to, label }) => <option key={to} value={to}>{label}</option>)}
             </select>
           </nav>
           <div className="flex gap-2">

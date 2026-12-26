@@ -1,3 +1,4 @@
+import { createOnce } from '../lib/idempotency';
 import { readUsage } from '../lib/usage';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -11,10 +12,9 @@ import type { AnalyticsSummary, ClickRecord } from '../../shared/types';
 import { resetStatsCache } from './public';
 
 export const adminAnalyticsRoutes = new Hono<AppEnv>();
-adminAnalyticsRoutes.use('*', requireOwner());
 
 const ownerKey = (c: Ctx) => c.get('session')!.ownerId;
-adminAnalyticsRoutes.get('/usage', async c => {
+adminAnalyticsRoutes.get('/usage', requireOwner(), async c => {
   await limit(c, 'owner-usage', ownerKey(c), 6, 60);
   return c.json(await readUsage(c.get('deps').config, c.get('db')));
 });
@@ -34,7 +34,7 @@ const inRange = `occurred_at >= ($2::date::timestamp AT TIME ZONE $1::text)
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : 0);
 
-adminAnalyticsRoutes.get('/', async (c) => {
+adminAnalyticsRoutes.get('/', requireOwner({ access: 'report' }), async (c) => {
   await limit(c, 'owner-analytics', ownerKey(c), 60, 60);
   const { days } = rangeQuery.parse(c.req.query());
   const { config } = c.get('deps');
@@ -130,7 +130,7 @@ const toClickRecord = (r: RecentRow): ClickRecord => ({
 
 // Spreadsheet-safe CSV of every click in the range (owner clicks excluded).
 const EXPORT_MAX_ROWS = 50_000;
-adminAnalyticsRoutes.get('/export', async (c) => {
+adminAnalyticsRoutes.get('/export', requireOwner(), async (c) => {
   await limit(c, 'owner-export', ownerKey(c), 10, 60);
   // Pin the last day to the report on screen if midnight passed since it loaded.
   const { days, through } = rangeQuery.extend({ through: z.iso.date().optional() }).parse(c.req.query());
@@ -155,7 +155,7 @@ adminAnalyticsRoutes.get('/export', async (c) => {
   return c.body(`﻿${serializeCsv([header, ...lines])}`);
 });
 
-adminAnalyticsRoutes.get('/conversions', async (c) => {
+adminAnalyticsRoutes.get('/conversions', requireOwner(), async (c) => {
   const { rows } = await c.get('db').query<{ id: string; product_id: string | null; product_title: string; occurred_at: Date; source: string; amount_cents: number | null; note: string | null }>(
     `SELECT id, product_id, product_title, occurred_at, source, amount_cents, note FROM conversions ORDER BY occurred_at DESC LIMIT 200`
   );
@@ -165,27 +165,28 @@ adminAnalyticsRoutes.get('/conversions', async (c) => {
   })));
 });
 
-adminAnalyticsRoutes.post('/conversions', async (c) => {
+adminAnalyticsRoutes.post('/conversions', requireOwner(), async (c) => {
   await limit(c, 'owner-write', ownerKey(c), 60, 60);
   const input = await body(c, manualConversionSchema);
-  const db = c.get('db');
-  const { rows: products } = await db.query<{ id: string; title: string }>('SELECT id, title FROM products WHERE id = $1', [input.productId]);
-  if (!products[0]) fail(404, 'Product not found.');
-  if (input.clickId) {
-    const { rows } = await db.query<{ product_id: string | null }>('SELECT product_id FROM clicks WHERE id = $1', [input.clickId]);
-    if (!rows[0] || rows[0].product_id !== input.productId) fail(422, 'That click does not belong to this product.');
-  }
-  const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO conversions (product_id, product_title, click_id, occurred_at, source, amount_cents, note)
-     VALUES ($1, $2, $3, coalesce($4::timestamptz, (($7::date + time '12:00') AT TIME ZONE $8::text), now()), 'manual', $5, $6) RETURNING id`,
-    [products[0].id, products[0].title, input.clickId ?? null, input.occurredAt ?? null, input.amountCents ?? null, input.note ?? null,
-      input.reportDay ?? null, c.get('deps').config.reportTimezone]
-  );
-  await audit(c, 'conversion.manual', 'success', rows[0]!.id);
-  return c.json({ id: rows[0]!.id }, 201);
+  const row = await createOnce(c, 'conversion.manual', input, async db => {
+    const { rows: products } = await db.query<{ id: string; title: string }>('SELECT id, title FROM products WHERE id = $1', [input.productId]);
+    if (!products[0]) fail(404, 'Product not found.');
+    if (input.clickId) {
+      const { rows } = await db.query<{ product_id: string | null }>('SELECT product_id FROM clicks WHERE id = $1', [input.clickId]);
+      if (!rows[0] || rows[0].product_id !== input.productId) fail(422, 'That click does not belong to this product.');
+    }
+    const { rows } = await db.query<{ id: string }>(
+      `INSERT INTO conversions (product_id, product_title, click_id, occurred_at, source, amount_cents, note)
+       VALUES ($1, $2, $3, coalesce($4::timestamptz, (($7::date + time '12:00') AT TIME ZONE $8::text), now()), 'manual', $5, $6) RETURNING id`,
+      [products[0].id, products[0].title, input.clickId ?? null, input.occurredAt ?? null, input.amountCents ?? null, input.note ?? null,
+        input.reportDay ?? null, c.get('deps').config.reportTimezone]
+    );
+    return rows[0]!;
+  }, async (db, id) => (await db.query<{ id: string }>('SELECT id FROM conversions WHERE id = $1', [id])).rows[0]);
+  return c.json({ id: row.id }, 201);
 });
 
-adminAnalyticsRoutes.delete('/conversions/:id', async (c) => {
+adminAnalyticsRoutes.delete('/conversions/:id', requireOwner(), async (c) => {
   await limit(c, 'owner-write', ownerKey(c), 60, 60);
   const { rowCount } = await c.get('db').query(`DELETE FROM conversions WHERE id = $1 AND source = 'manual'`, [z.uuid().parse(c.req.param('id'))]);
   if (!rowCount) fail(404, 'Manual conversion not found.');
@@ -194,14 +195,14 @@ adminAnalyticsRoutes.delete('/conversions/:id', async (c) => {
 });
 
 // Destructive: requires typing RESET. Clears clicks and conversions together.
-adminAnalyticsRoutes.post('/reset', async (c) => {
+adminAnalyticsRoutes.post('/reset', requireOwner(), async (c) => {
   await limit(c, 'owner-reset', ownerKey(c), 3, 3600);
   await body(c, z.strictObject({ confirm: z.literal('RESET') }));
   await c.get('db').tx(async (t) => {
     await t.query('DELETE FROM conversions');
     await t.query('DELETE FROM clicks');
   });
-  resetStatsCache();
+  resetStatsCache(c.get('deps').config);
   await audit(c, 'analytics.reset', 'success');
   return c.json({ ok: true });
 });

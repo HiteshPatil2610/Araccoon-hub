@@ -47,7 +47,19 @@ export async function readUsage(config: Config, db: Db, fetcher: typeof fetch = 
     const bytes = /^used_memory:(\d+)\s*$/m.exec(info.result)?.[1];
     return { current_storage: bytes ? Number(bytes) : null, total_monthly_requests: null };
   }
-  const [cf, pg, neon, redis, cloud] = await Promise.all([
+  async function latency() {
+    if (!keys?.cfId || !keys.cfToken) return null;
+    const response = await fetcher('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(keys.cfId) + '/analytics_engine/sql', {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(4000),
+      headers: { Authorization: 'Bearer ' + keys.cfToken, 'Content-Type': 'text/plain' },
+      body: "SELECT quantileWeighted(0.95, double1, _sample_interval) AS p95, sum(_sample_interval) AS requests FROM araccoon_api WHERE timestamp >= NOW() - INTERVAL '1' HOUR FORMAT JSON",
+    });
+    if (!response.ok) return null;
+    const numeric = z.union([z.number(), z.string().min(1)]).transform(Number).pipe(z.number().finite().nonnegative());
+    return z.object({ data: z.array(z.object({ p95: numeric.nullable(), requests: numeric })) }).parse(await response.json()).data[0];
+  }
+  const [api, cf, pg, neon, redis, cloud] = await Promise.all([
+    latency().catch(() => null),
     keys?.cfId && keys.cfToken ? read(cfSchema, 'https://api.cloudflare.com/client/v4/graphql', 'Bearer ' + keys.cfToken,
       { query, variables: { id: keys.cfId, start: now.slice(0, 10) + 'T00:00:00Z', end: now } })
       .then(r => r.data.viewer.accounts[0]).catch(() => null) : null,
@@ -61,6 +73,8 @@ export async function readUsage(config: Config, db: Db, fetcher: typeof fetch = 
   ]);
   const values: UsageSnapshot = {
     at: now,
+    apiP95Ms: api?.requests ? api.p95 : null,
+    apiRequests: api?.requests ?? null,
     workers: cf?.workersInvocationsAdaptive[0]?.sum.requests ?? null,
     queries: cf?.hyperdriveQueriesAdaptiveGroups[0]?.count ?? null,
     databaseMB: pg != null ? pg / 1e6 : null,

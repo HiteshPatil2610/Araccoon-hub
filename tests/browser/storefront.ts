@@ -41,14 +41,14 @@ test('shelves, rooms, setups and the finder', async t => {
     await connect(page, ctx.app);
     await page.goto(ORIGIN + path);
     // The finds arrive from the API here, as they do for a catalog too large to embed.
-    await page.waitForFunction(() => document.querySelector('.product-card, .photo-tile, .option, .setup-finds'));
+    await page.waitForFunction(() => document.querySelector('.product-card, .photo-tile, .option, .setup-finds, .article-body'));
     return { page, done: async () => { assert.deepEqual(errors, []); await context.close(); } };
   };
   const query = (page: Page) => new URL(page.url()).searchParams;
   const cards = (page: Page) => page.locator('#finds .product-card').count();
 
   await t.test('every page fits phones, tablets and desktops', async () => {
-    const paths = ['/', '/browse', '/browse?shelf=mice', '/rooms', '/rooms/living', '/rooms/desk', '/setups', '/setups/clean-desk', '/setups/slow-sunday', '/finder', '/finder?room=desk&shelf=mice&type=Mouse&tier=value'];
+    const paths = ['/', '/privacy', '/browse', '/browse?shelf=mice', '/rooms', '/rooms/living', '/rooms/desk', '/setups', '/setups/clean-desk', '/setups/slow-sunday', '/finder', '/finder?room=desk&shelf=mice&type=Mouse&tier=value'];
     await Promise.all(paths.map(async path => {
       const { page, done } = await open(1440, path);
       for (const width of [320, 375, 600, 768, 834, 1024, 1280, 1920, 2560]) {
@@ -278,7 +278,7 @@ test('shelves, rooms, setups and the finder', async t => {
     await page.getByRole('heading', { level: 1, name: 'Mice.' }).waitFor();
     assert.equal(await cards(page), 1);
     await page.locator('.filter-row').getByRole('button', { name: 'Clear' }).click();
-    assert.equal(await cards(page), 4);
+    await page.waitForFunction(() => document.querySelectorAll('#finds .product-card').length === 4);
     await done();
   });
 
@@ -417,6 +417,30 @@ test('shelves, rooms, setups and the finder', async t => {
     const { page, done } = await open(1440, '/setups', true);
     await page.getByRole('button', { name: /^Living room/ }).click();
     assert.equal(await page.locator('.photo-wall').evaluate(el => getComputedStyle(el).animationName), 'none');
+    await done();
+  });
+
+  await t.test('Browse waits for Show more and debounces a global search', async () => {
+    await ctx.db.query(`INSERT INTO products(title,category,image_url,affiliate_url,sort_order,featured)
+      SELECT 'Extra ' || i, category, image_url, affiliate_url, 100 + i, false
+      FROM (SELECT * FROM products LIMIT 1) p CROSS JOIN generate_series(1,40) i`);
+    const { page, done } = await open(375, '/browse', true);
+    assert.equal(await cards(page), 24);
+    assert.equal(await page.locator('#finds img').first().getAttribute('loading'), 'lazy');
+    const requests: string[] = [];
+    page.on('request', r => { if (r.url().includes('/api/products?')) requests.push(r.url()); });
+    await page.getByRole('button', { name: 'Show more', exact: true }).click();
+    await page.locator('#finds .product-card').nth(47).waitFor();
+    assert.equal(await cards(page), 48);
+    assert.equal(requests.length, 1);
+    const input = page.locator('#catalog-search');
+    await input.fill('Ex');
+    await input.fill('Extra');
+    await input.fill('Extra 40');
+    await page.waitForURL('**/browse?q=Extra+40');
+    await page.locator('#finds').getByText('Extra 40', { exact: true }).first().waitFor();
+    assert.equal(requests.length, 2);
+    await fits(page);
     await done();
   });
 });

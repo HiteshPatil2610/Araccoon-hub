@@ -92,7 +92,7 @@ export function SiteTextEditor() {
                 const describedBy = [`${id}-help`, errors[key] ? `${id}-error` : ''].filter(Boolean).join(' ');
                 const props = {
                   id, value, maxLength: field.max, disabled: saving, className: 'field',
-                  placeholder: field.optional ? (field.link ? '/articles or https://…' : 'Empty: hidden') : undefined,
+                  placeholder: field.optional ? (field.link ? '/articles or https://…' : field.email ? 'name@example.com' : 'Empty: hidden') : undefined,
                   'aria-invalid': errors[key] ? true : undefined, 'aria-describedby': describedBy,
                   onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }),
                 };
@@ -103,7 +103,7 @@ export function SiteTextEditor() {
                       <label htmlFor={id} className="field-label">{field.label}{field.optional && <span className="text-muted-fg font-normal"> (optional)</span>}</label>
                       <span className="text-xs text-muted-fg">{status} · {value.trim().length}/{field.max}</span>
                     </div>
-                    {field.multiline ? <textarea {...props} rows={2} /> : <input {...props} type="text" inputMode={field.link ? 'url' : undefined} />}
+                    {field.multiline ? <textarea {...props} rows={2} /> : <input {...props} type="text" inputMode={field.link ? 'url' : field.email ? 'email' : undefined} />}
                     <div className="flex flex-wrap items-center justify-between gap-2 mt-1">
                       <p id={`${id}-help`} className="text-xs text-muted-fg">{field.help}</p>
                       {custom && (

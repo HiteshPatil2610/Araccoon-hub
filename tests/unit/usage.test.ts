@@ -36,6 +36,10 @@ it('isolates provider errors and caches only numeric usage without credentials',
     calls++;
     assert.equal(init?.redirect, 'manual');
     const host = new URL(String(url)).hostname;
+    if (String(url).endsWith('/analytics_engine/sql')) {
+      assert.match(String(init?.body), /quantileWeighted\(0.95, double1, _sample_interval\)/);
+      return Response.json({ data: [{ p95: 482, requests: '55' }] });
+    }
     if (host === 'api.cloudflare.com') return Response.json({ data: { viewer: { accounts: [{
       workersInvocationsAdaptive: [{ sum: { requests: 25 } }], hyperdriveQueriesAdaptiveGroups: [{ count: 14 }],
     }] } }, errors: null });
@@ -44,10 +48,10 @@ it('isolates provider errors and caches only numeric usage without credentials',
     return new Response('private', { status: 503 });
   };
   const r = await readUsage(config, db, fake);
-  assert.deepEqual(r, { at: r.at, workers: 25, queries: 14, computeHours: 1.5, transferGB: 0.5,
+  assert.deepEqual(r, { at: r.at, apiP95Ms: 482, apiRequests: 55, workers: 25, queries: 14, computeHours: 1.5, transferGB: 0.5,
     databaseMB: 1, redisMB: 4.5, commands: 245, credits: null, creditLimit: null });
   assert.deepEqual(await readUsage(config, db, fake), r);
-  assert.equal(calls, 4);
+  assert.equal(calls, 5);
 });
 
 it('does not report lifetime Redis commands as monthly usage', async () => {
@@ -67,10 +71,14 @@ it('signs image uploads and deletion with SHA-256', async () => {
     async (_, init) => {
       assert.equal(init?.redirect, 'manual');
       const body = init?.body as FormData;
+      if (body.has('file')) {
+        assert.equal(body.get('api_key'), 'key');
+        assert.equal(body.get('signature'), await sha256Hex('folder=' + IMAGE_FOLDER + '&timestamp=' + body.get('timestamp') + '&upload_preset=presetprivate'));
+        return Response.json({ public_id: id });
+      }
       assert.equal(body.get('signature'), await sha256Hex('public_id=' + id + '&timestamp=' + body.get('timestamp') + 'private'));
       return new Response();
     });
-  const signed = await store.signUpload();
-  assert.equal(signed.signature, await sha256Hex('folder=' + IMAGE_FOLDER + '&timestamp=' + signed.timestamp + '&upload_preset=presetprivate'));
+  assert.equal(await store.upload(new Blob(['test'])), id);
   assert.equal(await store.destroy(id), true);
 });

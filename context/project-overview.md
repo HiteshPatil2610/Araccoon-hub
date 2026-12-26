@@ -1,12 +1,12 @@
 # Project overview — Araccoon Hub
 
-Updated 20 December 2026 (sentence search and owner-only prices).
+Updated 27 December 2026.
 
 ## What it is
 
 Raccoon Hub ("Desk gear, everyday tech and useful home finds") is a curated Amazon affiliate storefront. Visitors browse hand-picked products and open them on Amazon in a new tab; the site earns through the Amazon Associates program. A private owner hub manages the catalog, the site's short copy, analytics and account security. The raccoon mascot and the Cine Daily look (near-black, white, one crimson) are the brand.
 
-The repository is public. Reuse of newly covered owner-authored code and artwork requires prior written permission under LICENSE and LICENSE-ART.md. Earlier grants remain in effect under their original terms. Keep private production files and credentials outside Git.
+The owner chose to keep the GitHub repository public on 27 December 2026. Assume every committed source file, test, feature description and design note can be read by automated clients. Reuse of newly covered owner-authored code and artwork requires prior written permission under LICENSE and LICENSE-ART.md. Earlier grants remain in effect under their original terms. Keep private production files and credentials outside Git.
 
 ## Goals
 
@@ -19,7 +19,7 @@ The repository is public. Reuse of newly covered owner-authored code and artwork
 ## Users
 
 - **Visitors**: anonymous, no accounts. They browse, search, filter, open and share finds, read articles and go to Amazon.
-- **Owners**: one or more people who sign in with a password or passkey and manage products, site text and settings, and read reports.
+- **Staff** sign in with a password or passkey. Admins manage the site, staff and reports. Editors manage content. Viewers read the analytics dashboard.
 - **Writers**: anyone with repo access who adds Markdown articles in `content/articles/`.
 
 ## Features in scope
@@ -53,8 +53,10 @@ Built on the product facts (brand, product type, tier, specs) added on 14 Novemb
 
 ## Hosting and services
 
-Cloudflare Workers (static React assets + Hono API), Neon Postgres via Hyperdrive, Cloudinary (product images), Upstash Redis (rate limits), Cloudflare Turnstile (bot checks). All chosen to fit free tiers; see `README.md`.
+Cloudflare Workers (static React assets + Hono API), Neon Postgres via Hyperdrive, Cloudinary (product images), Upstash Redis (rate limits and short-lived public catalog caching), Cloudflare Turnstile (bot checks). A private SQLite-backed Durable Object handles password work on Workers Free. The v3 checkout also targets Cloudflare Queues for listing checks and image cleanup, Analytics Engine for latency and private R2 for encrypted database snapshots. See [operations](../docs/reliability.md) for provisioning and recovery.
 
 ## Status
+
+The current v3 work is locally verified. Public repository visibility and a deployed storefront do not establish which v3 changes are live. The application records affiliate clicks and conversions. Amazon handles purchases.
 
 Live at https://araccoon-hub.raccoon-26-io-2oo5.workers.dev/ (Cloudflare Workers; the address answered with HTTP 200 on 14 November 2026). See [progress-tracker.md](progress-tracker.md).

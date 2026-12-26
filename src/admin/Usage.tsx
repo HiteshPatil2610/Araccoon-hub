@@ -59,13 +59,24 @@ export function Usage() {
 
   return <>
     <PageHeader title="Usage" subtitle="Compare recent usage with free plan limits. Provider reports can lag."
-      actions={<button className="btn" type="button" disabled={loading} onClick={() => setAttempt(n => n + 1)}>
+      actions={<button className="btn min-w-36" type="button" disabled={loading} onClick={() => setAttempt(n => n + 1)}>
         <RefreshCw size={16} aria-hidden />{loading ? 'Checking…' : 'Refresh'}</button>} />
     {error && <p className="field-error mb-3" role="alert">Could not refresh usage. Try again in a minute.</p>}
+    {loading && !data && <div className="grid gap-4 lg:grid-cols-2" role="status" aria-busy="true" aria-label="Loading usage">
+      {Array.from({ length: 4 }, (_, i) => <div className="panel p-5" aria-hidden="true" key={i}>
+        <div className="placeholder-block h-7 w-36 mb-6" />
+        {[0, 1, 2].map(row => <div className="mt-7" key={row}>
+          <div className="placeholder-block w-1/2 h-4 mb-3" />
+          <div className="placeholder-block w-full h-2" />
+        </div>)}
+      </div>)}
+    </div>}
     {data && <>
       <p role="status" className="text-sm mb-4">Checked {new Date(data.at).toLocaleString()} · Readings are reused for up to five minutes.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Service title="Cloudflare" href="https://dash.cloudflare.com/" note="Account estimates since midnight UTC.">
+          <Meter name="API p95 latency (last hour)" value={data.apiP95Ms} limit={0} unit="ms" />
+          <Meter name="API requests (last hour)" value={data.apiRequests} limit={0} />
           <Meter name="Worker requests" value={data.workers} limit={100000} />
           <Meter name="Hyperdrive queries" value={data.queries} limit={100000} />
         </Service>

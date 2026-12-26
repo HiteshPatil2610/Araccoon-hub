@@ -1,5 +1,60 @@
 # Progress tracker
 
+## Current phase (27 December 2026)
+
+The local v3 checkout has passed storefront, staff, API and queue integration checks. Changes remain uncommitted. The rollout guide in [docs/reliability.md](../docs/reliability.md) covers deployment and recovery.
+
+- Performance and security include bounded catalog paging, Redis and edge caching, WebP delivery, debounced search, server-side credentials, Argon2id through a private Durable Object and admin/editor/viewer roles.
+- Operations include hourly p95, sampled traces, deadlines, structured logs, guarded releases, queue retries and encrypted database backup tooling. Production queue provisioning, migration 15, backup environment setup, actual restoration from R2, and live load and quota verification remain outstanding. Verify migration 14 and the first admin before rollout.
+- UI checks cover responsive layouts, skeletons, navigation, instant saves and rollback of optimistic feature changes. See [UI context](ui-context.md).
+- The owner chose public GitHub visibility. Local publication checks reduce accidental disclosures. Public code and its history remain readable and cloneable by people and bots. No GitHub setting changed.
+
+## Verification history
+
+**26 Dec 2026 - Password runtime result.** npm run test:password-runtime passed, including upgrading a PBKDF2 record to Argon2id v19 with 19 MiB, two passes and one lane. Migration v1 is configured for the next Wrangler deployment. Live CPU usage and quotas remain unverified. No deployment or plan change.
+
+**26 Dec 2026 - Local Wrangler verification.** Build, typecheck and 305 tests passed. Local RPC setup, sign-in and rotation succeeded with isolated Hyperdrive and Postgres. Added test:password-runtime including a legacy password upgrade check.
+
+**26 Dec 2026 - Coordinator configuration.** Regenerated Wrangler types without .env bindings, documented free-tier deployment and added outage coverage for login, password mutation and passkey access. Checks pending.
+
+**26 Dec 2026 - Free-plan password isolation.** Moved password derivation to the private PasswordCoordinator RPC binding, with no storage writes. CLI and disposable test contexts explicitly use the same local implementation. Worker runtime and error-path checks pending.
+
+**26 Dec 2026 - Security verification complete (local).** Typecheck and build passed, 304 tests passed with real disposable Postgres and no skips including the populated migration fixture. All 27 browser tests passed. Provider checks used test transports. Production CPU capacity, live Cloudinary and live Upstash remain unverified. No production migration, deployment or billing changes.
+
+**26 Dec 2026 - Pre-upgrade coverage.** Added an isolated migration fixture for disabled, pending, passkey and password accounts. Browser checks passed for all 27 cases plus staff navigation on Vite against disposable data. Worker runtime Argon2id round-trip passed. The built client scan found no private credential names or Cloudinary API calls.
+
+**26 Dec 2026 - Follow-up.** Existing accounts cannot be enrolled by invitation. Invitation acceptance checks the issuing admin, and password replacement checks the previous hash inside the revocation transaction. Isolated the SQL test from shared write quotas. Role browser tests passed at 375 and 1440 px.
+
+**26 Dec 2026 - Security coverage.** Added integration checks for Argon2id interoperability, cookie rotation, permissions, upload validation, SQL inputs and private request limits. Added desktop and phone role checks. Final checks pending.
+
+**26 Dec 2026 - Server-side credentials.** Removed the browser signing endpoint, routed bounded binary image uploads through the authenticated Worker and restricted connect-src to same origin. Tests pending.
+
+**26 Dec 2026 - Staff UI.** Role-specific navigation, viewer reports, invitations and role controls in Account. Browser checks pending.
+
+**26 Dec 2026 - API hardening.** Default-deny role guards, typed invitations, serialized staff changes, cookie rotation, private route IP limits, explicit SQL column allowlist and disabled Vite client env injection. Verification pending.
+
+**26 Dec 2026 - Role enforcement.** Added migration 14, database-backed roles, explicit content/report permissions, stricter cookie parsing and 15-minute recovery sessions. No production migration. Staff settings and verification pending.
+
+**26 Dec 2026 - Password storage.** Added Argon2id with the existing pepper and login-time PBKDF2 upgrade. Local 19 MiB benchmark about 61 ms. Worker CPU allowance must be checked before a rollout. Integration tests pending.
+
+**26 Dec 2026 - Performance verification complete (local).** Typecheck, production build, 298 unit/integration tests and 19 Chrome storefront tests passed. The 54-item fixture loaded 24 cards, then 24 more on demand, and a single global search batch for rapid edits. Redis used a test transport. Live Upstash, CDN compression, image delivery and production latency were not tested. No deployment. The build still warns about Rooms being imported both statically and dynamically.
+
+**26 Dec 2026 - Final refinements.** Batched recovery-code inserts inside the existing locked transaction and retained original photo fallback for setup images. Local Vite at 375 and 1440 px showed 14 cards with no overflow. An isolated local Worker served valid Brotli and identity variants of the same sample JSON. Final checks pending.
+
+**26 Dec 2026 - Verification.** Initial build and 297 tests passed, plus 19 storefront browser checks with disposable Postgres. Follow-up work covers the shelf strip during paged browsing, signed photo URLs and compression tests.
+
+**26 Dec 2026 - Images.** Responsive Cloudinary and unsigned Unsplash photo candidates use WebP. Product images default to lazy loading with eager detail photos. Owner pickers debounce their filters. Checks pending.
+
+**26 Dec 2026 - Public delivery.** Added Upstash behind the edge cache and Worker Brotli negotiation after caching. Live provider behavior remains unverified.
+
+**26 Dec 2026 - Browse and search.** Show more requests another page on direct Browse visits. Local catalog matching waits 180 ms and submission uses current input. Browser verification pending.
+
+**26 Dec 2026 - Product pages.** Bounded defaults, smaller HTML embeds and lookahead pagination. Client wiring and tests in progress.
+
+**26 Dec 2026 - Database batching.** Listing results, image reference checks and site text patches now use set-based SQL. Disposable Postgres verification pending.
+
+**25 Dec 2026 — privacy page, package fixes, PC parts shelf, link referrer (branch v3, uncommitted).** Open, waiting for the owner: a public contact email for `/privacy`, and Amazon Associates support's answer on linked product photos, saved prices and the `/r/` redirect. The import, daily price read and Amazon photo links are unchanged until then.
+
 **24 Dec 2026 — screen sizes and nav bar (branch v3, not merged or deployed).** All CSS uses five widths (640, 768, 1024, 1280, 1800), guarded by a unit test. New nav bar with search and a shelf strip, restyled the same day in the site's poster lettering after the owner found the first version off-style. Checked from 320 to 2560 px with the browser suites and pictures in light and dark; not on a physical phone.
 
 **24 Dec 2026 — short hero opening, full recheck (branch v3, not merged or deployed).** 292 unit and integration tests, security checks, build and both browser suites pass. Every sitemap page plus stash, finder, search, sign-in and 404 was opened at 1440 px light and 390 px dark: no errors, broken images, dead links or sideways overflow. Found and fixed: quick double clicks on the setup order arrows, and the pet covering the hero button on desktop.
@@ -94,7 +149,7 @@
 
 **19 Dec 2026 — expression-set phone preview (local only).** Test the approved Curious, Blink and Squeeze artwork in the existing eyes-first reveal before the wordmark becomes the signature OO. The temporary poses end before the static phone stretch; touch gaze and reduced motion stay unchanged. Verified a production build, 141 unit tests, a 390 × 844 Chromium recording with all three poses and touch gaze, plus 320 × 568, 844 × 390 and reduced-motion checks. Not deployed; no physical device tested.
 
-## Current phase (3 November 2026)
+## Historical phase (3 November 2026)
 
 Feature-complete for the public (source-available) release; preparing first production deployment.
 
@@ -211,7 +266,7 @@ Feature-complete for the public (source-available) release; preparing first prod
 - Two seeded sample products link to amazon.com while `AMAZON_ASSOCIATE_TAG` only has one (amazon.in) tag, so the Overview flags them as unopenable. Expected; add `amazon.com=<tag>` or edit/replace the samples.
 - The production page cache and `ASSETS` binding have only run in dev and tests, not on Cloudflare.
 
-### Next steps
+### Historical next steps (superseded by the current phase)
 
 1. ~~Fix the Neon dev database~~ Done 12 Nov 2026: new `development` branch in the Neon project Araccoon-hub (endpoint `ep-autumn-smoke`, copied from production at migration 9) is `DATABASE_URL_DEV`; the `.env.local` override was removed. The old dev branch (`ep-calm-lab`) no longer existed. `npm run db:local` is still available as an offline fallback.
 2. First deployment: Hyperdrive id in `wrangler.jsonc`, production secrets, `npm run deploy`. (Production database migrated on 12 Nov 2026: migrations 1–9 applied to the Neon endpoint `ep-sparkling-base`, which was empty until then.)
@@ -288,3 +343,59 @@ The initial sandbox attempts at dev/test failed with process-spawn EPERM. Approv
 - The inherited calendar-report versus rolling-export boundary difference is now explicit; changing it would be separate reporting behavior work.
 
 No supported function was replaced with a decorative placeholder. No new cart, checkout, prices, testimonials, newsletter, wishlist or fabricated business metrics were added.
+
+- 26 Dec 2026: Added Worker version metadata, Analytics Engine binding and sampled tracing configuration. Production activation pending.
+
+- 26 Dec 2026: Added API request and database spans, deadline guards including transaction callbacks, structured request metrics and browser deadlines.
+
+- 26 Dec 2026: Usage now shows a weighted hourly API p95 and request volume, with numeric-only cached readings. App error logs use bounded event fields.
+
+- 26 Dec 2026: npm run deploy now checks a stable release, repeatedly probes the database, catalog and homepage, and rolls back an unhealthy release if still current. Initial migration requires --initial.
+
+- 26 Dec 2026: Nightly GitHub Actions snapshot script validates a PostgreSQL dump, excludes transient credentials, encrypts with age, and verifies the downloaded private R2 ciphertext. Requires backups environment configuration.
+
+- 26 Dec 2026: Added integration coverage for release probes, telemetry privacy, timeout rollback, snapshot restoration, release race tests and Usage browser checks.
+
+- 26 Dec 2026: Isolated rendered page caches by release, verified all three response versions, and propagated deadline cancellation through streamed request bodies and listing checks.
+
+- 26 Dec 2026: Documented the initial release exception, monitoring setup, encrypted backup configuration, restore drill and recovery limits in docs/reliability.md.
+
+- 26 Dec 2026: Added Ubuntu PostgreSQL 18 client installation fallback. Verified 311/311 mandatory tests, typecheck, build, Wrangler dry run, local Durable Object runtime and staff UI at 375/1440 widths. An interrupted run showed a deadline after a large clock jump, with the full rerun green. No production deployment, cloud backup or external collector configured.
+
+- 26 Dec 2026: Configured bounded Cloudflare Queues delivery and dead letters, and recorded scaling boundaries. Live queues still need provisioning.
+
+- 26 Dec 2026: Added per-item background listing and cleanup jobs with version guards, image reference rechecks and 202 acceptance. Worker consumer wiring and validation in progress.
+
+- 26 Dec 2026: Bound runtime dependencies to their own environment, added queue consumption and isolated provider breakers. Updated staff listing feedback and redelivery coverage. Local validation pending.
+
+- 26 Dec 2026: Added migration 15 and atomic keyed product creation/duplication with owner and action scoping, expiry and replay guards. Corrected queue typing after initial typecheck.
+
+- 26 Dec 2026: Manual conversion creation uses the same transactional receipt as products. Staff forms reuse keys after ambiguous failures until inputs change or the form closes. Concurrent integration tests next.
+
+- 26 Dec 2026: Added two-replica concurrent SQL tests, in-flight listing edits and retry coverage, circuit recovery and browser key tests. Verification running.
+
+- 26 Dec 2026: Scoped template and counter caches to each environment. Added a local Wrangler queue delivery check and phone/desktop checks of queue acceptance. Runtime verification pending.
+
+- 26 Dec 2026: Documented queue provisioning, rollout checks, limits and receipt behavior. Local queue and both browser variants passed.
+
+- 26 Dec 2026: Final scaling verification passed typecheck, 315/315 tests, production build, Wrangler dry run, actual local queue delivery, and staff checks at 375 and 1440 on dev and built pages. No production queue, migration or live load test.
+
+- 27 Dec 2026: Added route loading and reduced-motion-aware page fades, responsive grid, row and detail skeletons, and useful empty catalog and collection actions. Binding placeholders and browser validation in progress.
+
+- 27 Dec 2026: Added optimistic feature stars with error rollback, better product and activity recovery actions, reserved chart and toolbar space, narrow-screen wrapping and compact lists. Pending browser checks.
+
+- 27 Dec 2026: Added a browser regression test for delayed and empty catalog reads, six viewport widths, bookmark geometry, and successful and rejected optimistic writes. Browser verification running.
+
+- 27 Dec 2026: Switched compact grids to intrinsic sizing following the shared breakpoint test. Reserved search suggestions and Usage panels. New browser checks passed on dev and build before this refinement.
+
+- 27 Dec 2026: Initial full browser run found three premature readiness checks because placeholders matched the live product selector. Removed that class from loading tiles. Isolated navigation checks confirmed fade and progress animation with normal motion and neither animation under reduced motion. Rerunning full checks.
+
+- 27 Dec 2026: Final UI verification passed typecheck, 315/315 automated unit/integration tests, production build and 29/29 local Chrome checks including a separate motion probe. Responsive storefront checks covered 320 through 2560 px. The dev site was checked at phone and desktop widths using isolated API fixtures. No deployment, physical-device, Safari or Firefox testing. Existing Rooms import warning remains.
+
+- 27 Dec 2026: Owner chose public GitHub visibility and local safeguards only. Added Git index and public artifact checks, backup/key exclusions and explicit source map suppression. No GitHub settings changed. Verification pending.
+
+- 27 Dec 2026: Added isolated regression tests for private filenames, index vs working tree, filename-only error output, client secrets and inline maps. No real credentials used.
+
+- 27 Dec 2026: Installed a checkout-only pre-commit snapshot without overwriting an existing hook. git hook run pre-commit passed. Updated the six core context files and reading index. Verified GitHub visibility read-only and retained public access as requested.
+
+- 27 Dec 2026: Documented local guard operation, scope, limitations and disclosure response in README, security, contributing and changelog files. Verified 317/317 tests, typecheck and production build including asset checks.

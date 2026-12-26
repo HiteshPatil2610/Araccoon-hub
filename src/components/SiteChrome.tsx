@@ -63,11 +63,11 @@ export function Footer() {
           <div className="text-sm text-[var(--stage-muted)]" data-morph="move">
             <SectionLabel className="text-[var(--stage-fg)]">Information</SectionLabel>
             <p className="mt-4">Prices and availability are shown on Amazon and may change.</p>
-            <details className="mt-2">
-              <summary className="cursor-pointer py-3">Privacy and saved lists</summary>
-              <p>Your lists are kept in this browser. A shared link includes the list name and product references. Anyone with the link can see that copy. We record outbound product clicks. Amazon handles purchases on its site.</p>
-            </details>
-            <Link to="/admin" className="inline-flex min-h-11 items-center mt-1 eyebrow text-[var(--stage-muted)] hover:text-[var(--stage-fg)]">Owner sign-in</Link>
+            <p className="mt-3">Your lists stay in this browser. We record clicks to Amazon.</p>
+            <div className="mt-1 flex flex-wrap gap-x-6">
+              <Link to="/privacy" className="inline-flex min-h-11 items-center eyebrow text-[var(--stage-muted)] hover:text-[var(--stage-fg)]">Privacy</Link>
+              <Link to="/admin" className="inline-flex min-h-11 items-center eyebrow text-[var(--stage-muted)] hover:text-[var(--stage-fg)]">Owner sign-in</Link>
+            </div>
           </div>
           <div className="cd-footer__mascot">
             <img src="/art/video-concept/raccoon-closing-heart.webp" srcSet="/art/video-concept/raccoon-closing-heart-720.webp 676w, /art/video-concept/raccoon-closing-heart.webp 1200w" sizes="(max-width: 639px) 270px, (max-width: 1023px) 340px, 31vw" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} />

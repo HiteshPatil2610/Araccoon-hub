@@ -17,7 +17,9 @@
     "prebuild": "tsx scripts/articles.ts",
     "pretypecheck": "tsx scripts/articles.ts",
     "pretest": "tsx scripts/articles.ts",
-    "build": "tsc -b && vite build --configLoader runner",
+    "check:publication": "node scripts/publication.ts --index",
+    "check:assets": "node scripts/publication.ts --assets",
+    "build": "tsc -b && vite build --configLoader runner && npm run check:assets",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "node --import tsx --test --test-global-setup=tests/support/globalPostgres.ts --test-concurrency=4 \"tests/**/*.test.ts\"",
@@ -26,17 +28,22 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "owner:password": "tsx scripts/owner-password.ts",
-    "deploy": "npm run typecheck && npm run test:security && vite build --configLoader runner && wrangler deploy",
+    "deploy": "npm run typecheck && npm run test:security && vite build --configLoader runner && npm run check:assets && tsx scripts/deploy.ts",
     "cf-typegen": "wrangler types",
+    "test:password-runtime": "npm run build && node --import tsx --test --test-global-setup=tests/support/globalPostgres.ts tests/runtime/password.ts",
     "test:responsive": "npm run build && node --import tsx --test --test-global-setup=tests/support/globalPostgres.ts \"tests/browser/*.ts\""
   },
   "dependencies": {
     "@fontsource/archivo": "^5.3.1",
     "@fontsource/bebas-neue": "^5.3.1",
+    "@noble/hashes": "^2.5.1",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.0",
-    "cheerio": "^1.2.0",
+    "css-select": "^7.0.0",
+    "domhandler": "^6.0.1",
+    "domutils": "^4.1.2",
     "hono": "^5.0.3",
+    "htmlparser2": "^12.0.0",
     "lucide-react": "^1.91.0",
     "motion": "^15.0.2",
     "pg": "^8.23.1",
@@ -67,9 +74,5 @@
     "esbuild@0.28.1": true,
     "workerd@1.20261201.1": true,
     "workerd@1.20261208.1": true
-  },
-  "overrides": {
-    "css-what": "8.1.0",
-    "parse5": "8.1.1"
   }
 }

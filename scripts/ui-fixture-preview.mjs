@@ -25,7 +25,7 @@ products[2].description = [
  'Availability: Check Amazon for current availability.'
 ].join('\n');
 const at='2026-10-03T06:00:00Z';
-const owner={id:'fixture-owner',email:'fixture-owner-with-a-long-address@example.test',displayName:'QA fixture owner',needsPasskey:false};
+const owner={role:'admin',id:'fixture-owner',email:'fixture-owner-with-a-long-address@example.test',displayName:'QA fixture owner',needsPasskey:false};
 const importPreview={provider:'amazon-page',identity:{marketplace:'amazon.in',asin:'B0CH4X2FVM',canonicalUrl:'https://www.amazon.in/dp/B0CH4X2FVM'},affiliateUrl:'https://www.amazon.in/dp/B0CH4X2FVM?tag=fixture-21',suggestions:{title:'QA single monitor arm',description:'Compatibility: 13–32 inch screens, 2–9 kg\nMounting: C-clamp or grommet\nMovement: Tilt, swivel and rotation\nMaterial: Steel',category:'Desk & Office'},details:{brand:'QA fixture',features:['Fits 13–32 inch screens weighing 2–9 kg.','Tilt from -45° to 90°, swivel ±90° and rotate 360°.'],specifications:[{name:'Mounting type',value:'C-clamp or grommet mounting with included hardware'},{name:'Material',value:'Alloy steel'}]},provenance:'product-page',sourceUrl:'https://www.amazon.in/dp/B0CH4X2FVM',warnings:['Isolated QA fixture: no Amazon page was fetched.'],duplicate:null};
 http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');

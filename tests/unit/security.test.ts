@@ -1,3 +1,4 @@
+import { localPasswordWork } from '../../worker/lib/passwordWork';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from '../../worker/server';
@@ -10,7 +11,10 @@ import type { Db } from '../../worker/db/db';
 function harness(limiter: RateLimiter = memoryLimiter()) {
   let queries = 0;
   const db: Db = { query: async () => { queries++; return { rows: [], rowCount: 0 }; }, tx: async fn => fn(db) };
-  const app = buildApp({ config: loadConfig({ ENVIRONMENT: 'test' }), limiter, human: { verify: async () => false }, images: fakeImages(), openDb: () => db });
+  const app = buildApp({
+    passwordWork: () => localPasswordWork,
+    config: loadConfig({ ENVIRONMENT: 'test' }), limiter, human: { verify: async () => false }, images: fakeImages(), openDb: () => db,
+  });
   return { app, queries: () => queries };
 }
 

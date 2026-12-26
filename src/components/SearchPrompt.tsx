@@ -7,7 +7,8 @@ import { applySuggestion, suggest, wordAt, type SpellDictionary } from '../lib/s
 // While they type, words close to the one under the caret appear above the line (completions and
 // spelling fixes); arrow keys or the pointer pick one. It is an ARIA combobox with a listbox.
 
-export function SearchPrompt({ value, onChange, dictionary, examples, onSubmit }: {
+export function SearchPrompt({ value, onChange, dictionary, examples, onSubmit, loading = false }: {
+  loading?: boolean;
   value: string;
   onChange: (value: string) => void;
   dictionary: SpellDictionary;
@@ -83,6 +84,10 @@ export function SearchPrompt({ value, onChange, dictionary, examples, onSubmit }
         {value && <button type="button" className="ask__clear" aria-label="Clear search" onClick={() => { onChange(''); input.current?.focus(); }}><X size={18} /></button>}
         <button type="button" className="ask__go" aria-label="Show the finds" onClick={onSubmit}><ArrowUp size={22} strokeWidth={2.5} /></button>
       </div>
+      {!value && loading && !examples.length && <div className="ask__try" aria-hidden="true">
+        <span className="placeholder-block w-24 h-10" />
+        <span className="placeholder-block w-36 h-10" />
+      </div>}
       {!value && examples.length > 0 && (
         <div className="ask__try">
           <span className="ask__try-label">Try</span>

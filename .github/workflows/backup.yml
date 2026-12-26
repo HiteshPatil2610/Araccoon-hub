@@ -1,0 +1,33 @@
+name: Nightly database backup
+on:
+  schedule:
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: production-backup
+jobs:
+  snapshot:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: backups
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - name: Install age and PostgreSQL clients
+        run: bash scripts/backup-tools.sh
+      - name: Encrypt, upload and verify
+        run: node --import tsx scripts/backup.ts
+        env:
+          PG_BIN: /usr/lib/postgresql/18/bin
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_RECIPIENT: ${{ vars.BACKUP_RECIPIENT }}
+          BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.BACKUP_R2_TOKEN }}

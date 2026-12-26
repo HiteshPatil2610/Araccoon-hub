@@ -25,18 +25,13 @@ export async function getSiteText(db: Db): Promise<SiteText> {
 export async function updateSiteText(db: Db, patch: SiteTextPatch, ownerId: string): Promise<SiteTextKey[]> {
   const entries = Object.entries(patch).filter((e): e is [SiteTextKey, string | null] => e[1] !== undefined && isSiteTextKey(e[0]));
   if (!entries.length) return [];
-  await db.tx(async (t) => {
-    for (const [key, value] of entries) {
-      if (value === null) {
-        await t.query('DELETE FROM site_text WHERE key = $1', [key]);
-      } else {
-        await t.query(
-          `INSERT INTO site_text (key, value, updated_by) VALUES ($1, $2, $3)
-           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-          [key, value, ownerId],
-        );
-      }
-    }
-  });
+  await db.query(
+    `WITH patch AS (SELECT key, value FROM jsonb_each_text($1::jsonb)),
+       removed AS (DELETE FROM site_text WHERE key IN (SELECT key FROM patch WHERE value IS NULL))
+     INSERT INTO site_text (key, value, updated_by)
+       SELECT key, value, $2 FROM patch WHERE value IS NOT NULL
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+    [JSON.stringify(Object.fromEntries(entries)), ownerId],
+  );
   return entries.map(([key]) => key);
 }

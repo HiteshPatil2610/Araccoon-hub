@@ -310,7 +310,7 @@ export function AcceptInvite() {
     );
   }
   return (
-    <Shell title="Accept your invitation" subtitle="Create a passkey on this device to become an owner of Raccoon Hub.">
+    <Shell title="Accept your invitation" subtitle="Create a passkey on this device to join the Raccoon Hub team.">
       {!token && <p role="alert" className="field-error mb-4">This invitation link is incomplete. Ask for a new one.</p>}
       <Turnstile siteKey={state?.turnstileSiteKey ?? null} onToken={setTurnstile} />
       <button type="button" className="btn btn-primary w-full !py-3 mt-4" disabled={busy || !token} onClick={accept}>

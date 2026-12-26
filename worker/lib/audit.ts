@@ -8,7 +8,7 @@ export async function audit(c: Ctx, action: string, result: 'success' | 'failure
       `INSERT INTO audit_events (actor_id, action, target, result, correlation_id) VALUES ($1, $2, $3, $4, $5)`,
       [actorId ?? c.get('session')?.ownerId ?? null, action.slice(0, 64), target?.slice(0, 200) ?? null, result, c.get('correlationId')]
     );
-  } catch (err) {
-    console.error(`[${c.get('correlationId')}] audit write failed: ${err instanceof Error ? err.message : err}`);
+  } catch {
+    console.error({ event: 'audit_write_failed', correlationId: c.get('correlationId') });
   }
 }

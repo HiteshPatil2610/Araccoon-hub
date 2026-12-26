@@ -14,10 +14,13 @@ export const SAFE_LINK = /^(?:\/(?![/\\])[^\s\\]*|https:\/\/[^\s/\\]+(?:\/[^\s\\
 const optionalLink = (max: number) => optionalLine(max)
   .refine(v => !v || SAFE_LINK.test(v), 'Use a site path such as /articles or a full https:// address.');
 
+const optionalEmail = (max: number) => optionalLine(max)
+  .refine(v => !v || z.email().safeParse(v).success, 'Enter a full email address, or leave it empty.');
+
 function fieldSchema(key: SiteTextKey) {
   const f = siteTextField(key);
   if (f.layout) return z.string().refine(isHomeLayout, 'That order could not be read. Reload and try again.').nullable().optional();
-  const base = f.link ? optionalLink(f.max) : f.optional ? optionalLine(f.max) : line(f.max);
+  const base = f.link ? optionalLink(f.max) : f.email ? optionalEmail(f.max) : f.optional ? optionalLine(f.max) : line(f.max);
   return base.transform(v => v || null).nullable().optional();
 }
 

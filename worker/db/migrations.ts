@@ -301,6 +301,34 @@ ALTER TABLE product_content_sources ADD CONSTRAINT product_content_sources_provi
     ALTER TABLE products ADD COLUMN image_fit text NOT NULL DEFAULT 'contain' CHECK (image_fit IN ('contain', 'cover'));
     UPDATE products SET image_fit = 'cover' WHERE image_url LIKE 'https://images.unsplash.com/%';`,
   },
+  {
+    version: 14,
+    name: 'staff_roles',
+    sql: `ALTER TABLE owners DROP CONSTRAINT owners_role_check;
+      ALTER TABLE owners ALTER COLUMN role SET DEFAULT 'editor';
+      UPDATE owners SET role = 'editor';
+      UPDATE owners SET role = 'admin' WHERE id = (
+        SELECT o.id FROM owners o WHERE disabled_at IS NULL AND
+          (password_hash IS NOT NULL OR EXISTS (SELECT 1 FROM passkeys p WHERE p.owner_id = o.id))
+        ORDER BY created_at, id LIMIT 1
+      );
+      ALTER TABLE owners ADD CONSTRAINT owners_role_check CHECK (role IN ('admin', 'editor', 'viewer'));
+      ALTER TABLE owner_invites ADD COLUMN role text NOT NULL DEFAULT 'editor' CHECK (role IN ('editor', 'viewer'));`,
+  },
+  {
+    version: 15,
+    name: 'write_receipts',
+    sql: `CREATE TABLE write_receipts (
+      owner_id uuid NOT NULL REFERENCES owners(id) ON DELETE CASCADE,
+      action text NOT NULL,
+      request_key text NOT NULL,
+      fingerprint text NOT NULL,
+      result_id uuid,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (owner_id, action, request_key)
+    );
+    CREATE INDEX write_receipts_created_idx ON write_receipts(created_at);`,
+  },
 ];
 
 const LOCK_KEY = 4_204_201_337;

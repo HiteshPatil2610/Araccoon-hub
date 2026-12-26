@@ -1,16 +1,12 @@
 import { sha256Hex } from './crypto';
 
-// Direct-to-Cloudinary signed uploads. The browser asks the API for a short-
-// lived signature, uploads the file straight to Cloudinary (the signed upload
-// preset enforces formats and the 8 MB limit, and Cloudinary re-encodes on
-// delivery), then saves the returned public_id/secure_url on the product.
-// The API only accepts images from this cloud and folder.
+// Sign and send uploads inside the Worker. Never return the provider response to a browser.
 
 export const IMAGE_FOLDER = 'araccoon-hub/products';
 
 export interface ImageStore {
   readonly configured: boolean;
-  signUpload(): Promise<{ cloudName: string; apiKey: string; timestamp: number; signature: string; folder: string; uploadPreset: string }>;
+  upload(file: Blob): Promise<string | null>;
   isOwnImage(url: string, publicId: string | null): boolean;
   deliveryUrl(publicId: string, width?: number): string;
   destroy(publicId: string): Promise<boolean>;
@@ -26,18 +22,22 @@ async function signParams(params: Record<string, string | number>, apiSecret: st
 export function cloudinaryStore(cfg: CloudinaryConfig | null, fetcher: typeof fetch = fetch): ImageStore {
   return {
     configured: cfg !== null,
-    async signUpload() {
+    async upload(file) {
       if (!cfg) throw new Error('Image uploads are not configured (CLOUDINARY_* settings).');
       const timestamp = Math.floor(Date.now() / 1000);
       const params = { folder: IMAGE_FOLDER, timestamp, upload_preset: cfg.uploadPreset };
-      return {
-        cloudName: cfg.cloudName,
-        apiKey: cfg.apiKey,
-        timestamp,
-        folder: IMAGE_FOLDER,
-        uploadPreset: cfg.uploadPreset,
-        signature: await signParams(params, cfg.apiSecret),
-      };
+      const body = new FormData();
+      body.set('file', file, 'photo');
+      body.set('api_key', cfg.apiKey);
+      body.set('signature', await signParams(params, cfg.apiSecret));
+      for (const [name, value] of Object.entries(params)) body.set(name, String(value));
+      const response = await fetcher(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/upload`, {
+        method: 'POST', body, redirect: 'manual', signal: AbortSignal.timeout(45_000),
+      });
+      if (!response.ok) { await response.body?.cancel(); return null; }
+      const data = await response.json() as { public_id?: unknown };
+      return typeof data.public_id === 'string' && data.public_id.startsWith(IMAGE_FOLDER + '/')
+        && /^[a-zA-Z0-9_-]+$/.test(data.public_id.slice(IMAGE_FOLDER.length + 1)) ? data.public_id : null;
     },
     isOwnImage(url, publicId) {
       if (!cfg || !publicId || !publicId.startsWith(`${IMAGE_FOLDER}/`)) return false;

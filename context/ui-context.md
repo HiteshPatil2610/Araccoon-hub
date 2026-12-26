@@ -1,6 +1,6 @@
 # Implemented UI — Araccoon Hub
 
-Updated 20 December 2026 (search prompt). The Cine Daily design system (handoff bundle in the repo root) replaced the brutalist theme. Current source is authoritative; the attached brief's old component names and 14-day reporting assumptions do not describe this app.
+Updated 27 December 2026. The Cine Daily design system (handoff bundle in the repo root) replaced the brutalist theme. Current source is authoritative; the attached brief's old component names and 14-day reporting assumptions do not describe this app.
 
 ## Motion
 
@@ -67,7 +67,7 @@ The theme switch is a crimson curtain (12 November 2026, replacing the 11 Novemb
 
 Quick View keeps its close control in a fixed header. Product names occupy two lines inside the scrolling area, with a full-title toggle only when the name overflows. The image height is limited on phones, and the product column scrolls normally in short landscape windows.
 
-Catalog navigation shows 24 finds per page and 50 products per owner page. Filters reset pagination, and owner selection is limited to the current page.
+Catalog navigation shows 24 finds per page and 50 products per owner page. When the full catalog is unavailable, unfiltered Browse uses a grid and Show more. A plus sign marks a partial count, the shelf strip reflects loaded finds and filter counts wait for the full catalog. Search matching waits 180 ms after typing, while Enter uses the current text. Filters reset pagination, and owner selection is limited to the current page.
 
 Header includes identity, Browse, Owner Hub and a named theme control, plus a keyboard skip link. Search lives beside catalog discovery rather than competing with header navigation. The hero says what the site sells: the default taglines read “Desk gear. Daily tech.” and “Useful home finds. Odd little upgrades.” (owner-editable in Site text), and the hero title's accessible name is “Raccoon Hub: desk gear, everyday tech, and useful home finds.” Its curiosity board draws only explicitly featured records with nonempty image URLs, newest first with ID ties, maximum three. Narrow screens show one preview; none/one/two records adapt without filler cards. Every preview opens the existing quick-view dialog. The Browse CTA scrolls to and focuses the catalog heading, respecting reduced motion.
 
@@ -101,6 +101,8 @@ Beside the sort control sits "Surprise me". Each card has a 44px bookmark disc a
 
 ## Owner workspace and forms
 
+Navigation follows the role returned by the server. Editors land in Products, viewers in Analytics and admins in Overview. Account is available to everyone. Only admins see Staff access, invitations, exports and report changes.
+
 Desktop keeps the navigation rail. Below 1024px a native section picker shares one sticky row with the storefront link, theme and sign-out controls. Switching sections returns to the top. Product image, details, comparison, destination and display are disclosures. Below 768px only product details starts open. Validation opens affected sections before focusing an invalid field. Publication status remains visible outside the disclosures. Products has a "Check listings" action; a find whose Amazon listing returned "not found" shows a "Gone?" chip there and a banner on the Overview. Collections (list, plus an editor dialog with title, description, status, order, an ordered list of chosen finds with move up/down/remove, and a searchable list to add from) sits after Products in the navigation. Products and Analytics remain primary work areas, while the supported Overview, Activity and Account destinations are retained. NavLink identifies the current destination programmatically. Sign-in offers Email & password and Passkey tabs (added 9 November 2026), with recovery codes for both.
 
 The editor groups product details, image, Amazon destination and display details, reuses the API/shared schemas, and focuses the first invalid field. Existing server-backed optional Associates tag/sub-ID values are editable and preserved when saving. Field errors are associated via aria-invalid/aria-describedby and a summary announces validation. Failed saves preserve entered values and unlock submission. A synchronous guard prevents duplicate saves; close/cancel/Escape are blocked while writing or uploading. Closing a changed draft opens a safe unsaved-changes confirmation; no persistence across reloads is promised.
@@ -119,4 +121,7 @@ Charts have units and an accessible daily-count table; animation is disabled. To
 
 The 24 requested 375/768/1440 viewport/theme/layout combinations were browser-checked and captured using clearly named isolated QA fixtures; each had scrollWidth equal to clientWidth. The real local catalog was empty and its empty state was checked. Keyboard dialog checks, filter/no-results recovery, catalog Retry, editor validation/save failure, unsaved-change cancellation, delete cancellation/failure, analytics zero/unavailable/retry and invalid file selection were checked. See the [progress tracker](progress-tracker.md). The October fixture screenshots were removed from the repo on 10 November 2026 (they showed the previous design); they remain in git history.
 
-No full WCAG conformance claim is made. True 200% browser zoom, assistive-technology announcements, real device touch/keyboard behavior, successful external upload/storage, actual passkey device prompts, runtime reduced motion, forced popup blocking/slow tracking and production end-to-end activity remain unverified. A representative-user usability study has not been conducted.
+No full WCAG conformance claim is made. True 200% browser zoom, assistive-technology announcements, real device touch/keyboard behavior, successful external upload/storage, actual passkey device prompts, forced popup blocking/slow tracking and production end-to-end activity remain unverified. A representative-user usability study has not been conducted.
+
+### Loading and navigation (27 Dec 2026)
+PageFrame keeps the previous page visible during navigation, shows progress and fades in the next main region. Reduced motion skips transitions, as do the existing hero entrance, list flaps and filter changes. Shared grid, detail and row placeholders follow the content geometry. Product feature stars update immediately and revert on rejected writes. Catalog empties link to the journal. The latest local Chrome checks exercised responsive routes from 320 through 2560 CSS pixels, slow and empty catalogs, save button geometry, rejected feature changes, and both motion preferences. These are simulated viewports. Keep the five shared CSS widths and use intrinsic sizing for narrow cards.

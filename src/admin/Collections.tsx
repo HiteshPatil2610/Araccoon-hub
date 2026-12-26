@@ -1,3 +1,4 @@
+import { useSettled } from '../lib/useSettled';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, ExternalLink, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { api, HttpError } from '../lib/api';
@@ -118,16 +119,17 @@ function CollectionEditor({ collection, products, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [search, setSearch] = useState('');
+  const term = useSettled(search, 180);
   const busy = useRef(false);
   const summaryRef = useRef<HTMLParagraphElement>(null);
 
   const byId = useMemo(() => new Map(products.map(p => [p.id, p])), [products]);
   const chosen = form.productIds.flatMap(id => { const p = byId.get(id); return p ? [p] : []; });
   const available = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = term.trim().toLowerCase();
     const picked = new Set(form.productIds);
     return products.filter(p => !picked.has(p.id) && p.status !== 'archived' && (!q || `${p.title} ${p.category}`.toLowerCase().includes(q)));
-  }, [products, form.productIds, search]);
+  }, [products, form.productIds, term]);
   const full = form.productIds.length >= MAX_COLLECTION_PRODUCTS;
   const changed = JSON.stringify(form) !== JSON.stringify(initial);
 

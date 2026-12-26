@@ -14,7 +14,7 @@ test('finds saved before product types existed still land on the right shelf', (
     [find('HyperX Pulsefire Mat Gaming Mouse Pad - Medium'), 'Mouse pad', 'mice'],
     [find('Logitech G304 Lightspeed', { description: 'Sensor: HERO optical sensor\nSensitivity: 12,000 DPI\nTracking speed: 400 IPS' }), 'Mouse', 'mice'],
     [find('Lenovo Legion R27qe Gen 2', { description: 'Display: 27-inch QHD IPS\nRefresh rate: 200Hz' }), 'Monitor', 'screens'],
-    [find('ASUS Prime RTX 5080 EVO 16GB GDDR7 Graphics Card'), 'Graphics card', 'screens'],
+    [find('ASUS Prime RTX 5080 EVO 16GB GDDR7 Graphics Card'), 'Graphics card', 'parts'],
     [find('Apple iPad 11″: A16 chip'), 'Tablet', 'screens'],
     [find('Cement Grey Peel and Stick Wallpaper for Bathroom Kitchen Cabinets'), 'Wallpaper', 'decor'],
     [find('Gas Spring Monitor Arm with Clamp'), 'Monitor arm', 'tidy'],

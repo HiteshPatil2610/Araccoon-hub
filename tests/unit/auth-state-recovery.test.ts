@@ -1,3 +1,4 @@
+import { localPasswordWork } from '../../worker/lib/passwordWork';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from '../../worker/server';
@@ -11,6 +12,7 @@ function fixture(errors: Error[]) {
   let hits = 0;
   const closed: number[] = [];
   const app = buildApp({
+    passwordWork: () => localPasswordWork,
     config: loadConfig({ ENVIRONMENT: 'test', OWNER_EMAIL, OWNER_SETUP_TOKEN: SETUP_TOKEN }),
     human: { verify: async () => false },
     limiter: { async hit() { hits++; return { ok: true, retryAfter: 0 }; } },

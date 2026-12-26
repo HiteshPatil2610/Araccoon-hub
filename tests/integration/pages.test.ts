@@ -1,3 +1,4 @@
+import { PRIVACY_SECTIONS } from '../../shared/privacy';
 import { describe, it, before, after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -46,7 +47,11 @@ describe('site text and Worker-rendered pages', { skip: integrationSkipReason },
     assert.equal((await visitor.get('/api/products?page=0')).status, 400);
     assert.equal((await owner.get('/api/admin/products?pageSize=1001')).status, 400);
     assert.equal((await visitor.get('/api/admin/products?page=2')).status, 401);
-    assert.equal((await owner.get('/api/admin/products?page=2')).body.length, 2);
+    assert.equal((await owner.get('/api/admin/products?page=2&pageSize=1000')).body.length, 2);
+    assert.equal((await owner.get('/api/admin/products')).body.length, 50);
+    assert.equal((await visitor.get('/api/products')).body.length, 24);
+    assert.equal(first.headers.get('x-has-more'), 'true');
+    assert.equal(tail.headers.get('x-has-more'), 'false');
     const page = await visitor.get(findPath(last));
     assert.equal(page.status, 200);
     assert.ok(page.text.includes('/r/' + last.id));
@@ -218,12 +223,14 @@ describe('site text and Worker-rendered pages', { skip: integrationSkipReason },
 
   it('renders the browsing pages with their own titles, finds and links, and lists rooms once they have enough finds', async () => {
     const visitor = t.browser();
-    for (const path of ['/browse', '/finder', '/rooms', '/setups', '/rooms/desk']) {
+    for (const path of ['/browse', '/finder', '/privacy', '/rooms', '/setups', '/rooms/desk']) {
       const res = await visitor.get(path);
       assert.equal(res.status, 200, path);
       assert.ok(!res.text.includes('<title>Static title</title>'), path);
       assert.match(res.text, /<meta property="og:title"/, path);
     }
+    const privacy = await visitor.get('/privacy');
+    for (const s of PRIVACY_SECTIONS) assert.ok(privacy.text.includes(`<h2>${s.title}</h2>`), s.title);
     for (const path of ['/rooms/castle', '/setups/nope']) {
       const res = await visitor.get(path);
       assert.equal(res.status, 404, path);

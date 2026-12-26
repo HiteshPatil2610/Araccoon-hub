@@ -1,6 +1,6 @@
 # Code standards — Araccoon Hub
 
-Updated 3 November 2026. These describe how the existing code is written; follow them so new code reads like the code around it.
+Updated 27 December 2026. These describe how the existing code is written; follow them so new code reads like the code around it.
 
 ## Language and tooling
 
@@ -21,7 +21,7 @@ Updated 3 November 2026. These describe how the existing code is written; follow
 
 - Validate every request body with a shared Zod schema (`body(c, schema)`); use `z.strictObject` so unknown fields are rejected. The server is authoritative; the client reuses the same schema for instant feedback.
 - SQL uses `$n` placeholders only. Never build SQL from strings.
-- Owner routes use `requireOwner()`; state changes are rate-limited (`limit(c, 'owner-write', ownerId, …)`) and audited (`audit(c, 'thing.action', …)`). Audit entries hold owner ids and targets, never secrets or emails.
+- Staff routes use `requireOwner()` (admin only by default). Explicitly grant content, report or self access where appropriate. In addition, state changes are rate-limited (`limit(c, 'owner-write', ownerId, …)`) and audited (`audit(c, 'thing.action', …)`). Audit entries hold owner ids and targets, never secrets or emails.
 - Schema changes are new numbered entries in `worker/db/migrations.ts`; never edit an applied migration.
 - Errors: throw `fail(status, message, fields?)`; the app returns `{ error, fields, correlationId }`. Never leak stack traces.
 - Visitor responses never include affiliate URLs or other owner-only fields (`toPublic`).
@@ -29,13 +29,20 @@ Updated 3 November 2026. These describe how the existing code is written; follow
 
 ## Security invariants (do not weaken)
 
-Owner sign-in by passkey or email + password (hashed as described in `architecture.md`; never stored or logged in plain text); HttpOnly SameSite=Strict session cookie with hashed tokens; exact `Origin` check on state-changing API calls; strict CSP with no inline scripts in production (`public/_headers` and `worker/lib/pageHeaders.ts` must match; a test checks this); trusted Amazon hosts for outbound links; rate limits that fail closed on sensitive routes; 100 KB request bodies; no secrets in the repo or in client code.
+Owner sign-in by passkey or email + password (hashed as described in `architecture.md`; never stored or logged in plain text); HttpOnly SameSite=Strict session cookie with hashed tokens; exact `Origin` check on state-changing API calls; strict CSP with no inline scripts in production (`public/_headers` and `worker/lib/pageHeaders.ts` must match; a test checks this); trusted Amazon hosts for outbound links; rate limits that fail closed on sensitive routes; 100 KB JSON bodies and an 8 MiB authenticated binary image endpoint; no secrets in the repo or in client code.
+
+## Publication and operations
+
+- Inspect staged paths and run `npm run check:publication` before committing. The check uses the Git index, including previously tracked files. Review the actual diff too. Keep unpublished feature plans, credential files, backup keys and exports out of Git.
+- Keep browser output separate from Worker bundles. Run `npm run check:assets` after building. Avoid raw sources, maps, private data and symlinks in public assets. Changes to the permitted asset formats need regression coverage.
+- Treat queue delivery as repeatable. Check current references and versions before a side effect. Keep idempotency receipts and their writes in one transaction. Production request handlers must work on a fresh isolate. Use bounded calls and structured logs without input bodies, credentials or raw errors.
 
 ## Frontend conventions
 
 - Reuse the Cine Daily primitives in `src/components/cine.tsx` and the tokens in `src/index.css`; no new colours or fonts without updating `ui-context.md`.
 - Accessible by default: labelled controls, `aria-invalid`/`aria-describedby` for field errors, focus management in dialogs (`Dialog`), reduced-motion support, no emoji.
 - Lazy-load anything owner-only or heavy (`page(async () => import(...))` in `src/main.tsx`).
+- Reuse the page and content skeletons. Respect reduced motion, reserve control dimensions, and roll back optimistic state on rejection.
 - Keep the hero/story animation layout intact; editable copy goes through `useSiteText()`, not hard-coded strings.
 
 ## Comments

@@ -1,3 +1,4 @@
+import { processJob } from '../../worker/lib/jobs';
 import { describe, it, before, after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -114,8 +115,15 @@ describe('store: products, outbound links, analytics, exports, conversions', { s
 
     assert.equal((await t.browser().post('/api/admin/products/check-links')).status, 401);
     const run = await owner.post('/api/admin/products/check-links');
-    assert.equal(run.status, 200, run.text);
-    assert.deepEqual(run.body, { checked: 4, ok: 1, gone: 1, unknown: 2 });
+    assert.equal(run.status, 202, run.text);
+    assert.deepEqual(run.body, { queued: 4 });
+    assert.equal(requested.length, 0);
+    const batch = t.jobs.splice(0);
+    for (const job of batch) await processJob(t.db, t.images, fetch, job, false);
+    const requests = requested.length;
+    assert.ok(requests > 0);
+    for (const job of batch) await processJob(t.db, t.images, fetch, job);
+    assert.equal(requested.length, requests);
     assert.ok(requested.every(u => /^https:\/\/www\.amazon\.in\//.test(u) && !u.includes('tag=')), `only clean Amazon product pages are requested: ${requested.join(' ')}`);
     assert.ok(!requested.some(u => u.includes('B0DRAFT001')), 'drafts are not checked');
     assert.ok(!requested.some(u => u.includes('/s?k=')), 'a redirect away from the product is not followed');
@@ -188,6 +196,8 @@ describe('store: products, outbound links, analytics, exports, conversions', { s
     assert.equal(dest.hostname, 'www.amazon.in');
     assert.equal(dest.searchParams.get('tag'), 'test-21');
     const r = await visitor.get(`/r/${p.id}?ck=${ck}`);
+    // Amazon has to see which site sent the visitor.
+    assert.equal(r.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
     assert.equal(r.status, 302);
     const com = await create({ affiliateUrl: 'https://www.amazon.com/dp/B0COM' });
     const r2 = await visitor.get(`/r/${com.id}`);
@@ -331,4 +341,19 @@ describe('store: products, outbound links, analytics, exports, conversions', { s
     assert.equal((await owner.post('/api/admin/analytics/reset', { confirm: 'RESET' })).status, 200);
     assert.equal((await t.db.query('SELECT 1 FROM clicks')).rowCount, 0);
   });
+});
+it('treats punctuation and SQL wildcard characters as data', { skip: integrationSkipReason }, async () => {
+  const ctx = await createTestContext();
+  try {
+    const { browser } = await ctx.setupOwner();
+    const title = "Owner's 10%_off stand";
+    const item = await browser.post('/api/admin/products', { ...VALID_PRODUCT, title });
+    assert.equal(item.status, 201);
+    assert.equal((await browser.post('/api/admin/products', { ...VALID_PRODUCT, title: 'Other 100-off stand' })).status, 201);
+    const found = await ctx.browser().get('/api/products?search=' + encodeURIComponent('10%_off'));
+    assert.deepEqual(found.body.map((r: { id: string }) => r.id), [item.body.id]);
+    const path = '/api/admin/products/' + item.body.id;
+    assert.equal((await browser.patch(path, { 'unknown field': 'value' })).status, 400);
+    assert.equal((await browser.patch(path, { title: "Chef's stand" })).body.title, "Chef's stand");
+  } finally { await ctx.close(); }
 });

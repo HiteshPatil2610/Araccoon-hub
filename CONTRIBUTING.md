@@ -3,6 +3,10 @@
 Thanks for your interest in improving the project. Bug reports, fixes, docs and
 new ideas are all welcome.
 
+## Before sharing changes
+
+Keep private material outside Git. Review the staged diff locally, run `npm run check:publication` and check the [public repository boundary](SECURITY.md#public-repository-boundary). Use invented test data in examples. Never paste real secrets or database records into issues, pull requests or AI prompts.
+
 ## Getting started
 
 1. Obtain written permission from the maintainer for the proposed work before using covered material. Then fork the repository and clone your fork.

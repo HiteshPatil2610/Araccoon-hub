@@ -17,14 +17,17 @@ export class HttpError extends Error {
 
 export const SESSION_EXPIRED_EVENT = 'araccoon:session-expired';
 
-async function request<T>(method: string, path: string, body?: unknown, opts: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<T> {
-  const signal = opts.signal ?? AbortSignal.timeout(opts.timeoutMs ?? 15_000);
+async function request<T>(method: string, path: string, body?: unknown, opts: { onHeaders?: (headers: Headers) => void; signal?: AbortSignal; timeoutMs?: number; key?: string } = {}): Promise<T> {
+  const deadline = AbortSignal.timeout(opts.timeoutMs ?? 15_000);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, deadline]) : deadline;
   let res: Response;
   try {
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: body === undefined ? undefined : {
+        'Content-Type': 'application/json', ...(opts.key ? { 'Idempotency-Key': opts.key } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     });
@@ -43,33 +46,42 @@ async function request<T>(method: string, path: string, body?: unknown, opts: { 
     const msg = res.status === 429 && retry ? `${data.error ?? 'Too many requests.'} Try again in ${retry}s.` : data.error ?? `Request failed (${res.status}).`;
     throw new HttpError(res.status, msg, data.fields ?? {}, data.correlationId);
   }
+  opts.onHeaders?.(res.headers);
   if (res.status === 204) return undefined as T;
   const type = res.headers.get('content-type') ?? '';
   return (type.includes('application/json') ? res.json() : res.text()) as Promise<T>;
 }
 
+async function productPage<T>(path: string, params: URLSearchParams, page: number, size: number) {
+  params.set('pageSize', String(size));
+  params.set('page', String(page));
+  let more: string | null = null;
+  const rows = await request<T[]>('GET', `${path}?${params}`, undefined, {
+    onHeaders: headers => { more = headers.get('X-Has-More'); },
+  });
+  return { rows, more: more === null ? rows.length === size : more === 'true' };
+}
+
 // Filters, saved lists and surprise picks use the whole catalog. Bound each
 // transfer and ignore duplicates if an edit moves a row between requests.
 async function catalog<T extends { id: string }>(path: string, params: URLSearchParams): Promise<T[]> {
-  const size = 250;
   const products = new Map<string, T>();
-  params.set('pageSize', String(size));
   for (let page = 1; ; page++) {
-    params.set('page', String(page));
-    const rows = await request<T[]>('GET', `${path}?${params}`);
+    const { rows, more } = await productPage<T>(path, params, page, 100);
     for (const row of rows) products.set(row.id, row);
-    if (rows.length < size) return [...products.values()];
+    if (!more) return [...products.values()];
   }
 }
 
 type Options = { challengeId: string; options: any };
 export interface AuthState { owner: OwnerProfile | null; setupOpen: boolean; turnstileSiteKey: string | null; devLogin: boolean }
-export interface OwnerRow { id: string; email: string; displayName: string; disabled: boolean; createdAt: string; passkeys: number; you: boolean }
+export interface OwnerRow { role: OwnerProfile['role']; id: string; email: string; displayName: string; disabled: boolean; createdAt: string; passkeys: number; you: boolean }
 export interface SessionRow { id: string; current: boolean; createdAt: string; lastSeenAt: string; userAgent: string | null }
 export interface ConversionRow { id: string; productId: string | null; productTitle: string; occurredAt: string; source: 'manual' | 'webhook'; amountCents: number | null; note: string | null }
 
 export const api = {
   // ---- public storefront
+  browsePage: (page: number) => productPage<PublicProduct>('/api/products', new URLSearchParams(), page, 24),
   products: (q: { category?: string; search?: string } = {}) => {
     const p = new URLSearchParams();
     if (q.category && q.category !== 'All') p.set('category', q.category);
@@ -107,7 +119,7 @@ export const api = {
     if (q.search) p.set('search', q.search);
     return catalog<Product>('/api/admin/products', p);
   },
-  createProduct: (b: ProductInput) => request<Product>('POST', '/api/admin/products', b),
+  createProduct: (b: ProductInput, key: string) => request<Product>('POST', '/api/admin/products', b, { key }),
   previewProductImport: async (b: ProductImportRequest, signal: AbortSignal): Promise<ProductImportPreview> => {
     const response = await request<unknown>('POST', '/api/admin/product-imports/preview', b, { signal });
     const { productImportPreviewSchema } = await import('../../shared/productImport');
@@ -118,11 +130,26 @@ export const api = {
   createAssistedDraft: (product: ProductInput, source: OwnerContentSource) => request<Product>('POST', '/api/admin/product-imports/draft', { product, source }),
   updateProduct: (product: Product, patch: ProductPatch) => request<Product>('PATCH', `/api/admin/products/${product.id}`, { ...patch, expectedUpdatedAt: product.updatedAt }),
   deleteProduct: (id: string) => request<{ ok: true }>('DELETE', `/api/admin/products/${id}`, {}),
-  duplicateProduct: (id: string) => request<Product>('POST', `/api/admin/products/${id}/duplicate`, {}),
+  duplicateProduct: (id: string, key: string) => request<Product>('POST', `/api/admin/products/${id}/duplicate`, {}, { key }),
   bulkProducts: (ids: string[], action: 'publish' | 'draft' | 'archive' | 'feature' | 'unfeature' | 'delete') =>
     request<{ affected: number }>('POST', '/api/admin/products/bulk', { ids, action }),
-  checkProductLinks: () => request<{ checked: number; ok: number; gone: number; unknown: number }>('POST', '/api/admin/products/check-links', {}, { timeoutMs: 90_000 }),
-  signImageUpload: () => request<{ cloudName: string; apiKey: string; timestamp: number; signature: string; folder: string; uploadPreset: string }>('POST', '/api/admin/products/images/sign', {}),
+  checkProductLinks: () => request<{ queued: number }>('POST', '/api/admin/products/check-links', {}),
+  uploadImage: (file: File, onProgress: (pct: number) => void) => new Promise<{ url: string; publicId: string }>((resolve, reject) => {
+    // XHR exposes real transfer progress for the file upload.
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/products/images/upload');
+    xhr.timeout = 60_000;
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = e => e.lengthComputable && onProgress(Math.round(e.loaded / e.total * 100));
+    xhr.onload = () => {
+      if (xhr.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      if (xhr.status === 201 && xhr.response?.url && xhr.response?.publicId) resolve(xhr.response);
+      else reject(new HttpError(xhr.status, xhr.response?.error ?? 'The upload failed. Try again.'));
+    };
+    xhr.ontimeout = () => reject(new Error('Upload timed out. Select the image again to retry.'));
+    xhr.onerror = () => reject(new Error('Upload failed. Check your connection and try again.'));
+    xhr.send(file);
+  }),
 
   // ---- owner: collections
   adminCollections: () => request<Collection[]>('GET', '/api/admin/collections'),
@@ -145,13 +172,13 @@ export const api = {
   usage: () => request<UsageSnapshot>('GET', '/api/admin/analytics/usage'),
   analytics: (days: number) => request<AnalyticsSummary>('GET', `/api/admin/analytics?days=${days}`),
   exportCsv: async (days: number, through: string) => {
-    const res = await fetch(`/api/admin/analytics/export?days=${days}&through=${encodeURIComponent(through)}`, { credentials: 'same-origin' });
+    const res = await fetch(`/api/admin/analytics/export?days=${days}&through=${encodeURIComponent(through)}`, { credentials: 'same-origin', signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new HttpError(res.status, 'Export failed.');
     const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `araccoon_clicks_${days}d.csv`;
     return { blob: await res.blob(), name, truncated: res.headers.get('x-export-truncated') === 'true' };
   },
   conversions: () => request<ConversionRow[]>('GET', '/api/admin/analytics/conversions'),
-  addConversion: (b: { productId: string; amountCents?: number; note?: string; reportDay?: string }) => request<{ id: string }>('POST', '/api/admin/analytics/conversions', b),
+  addConversion: (b: { productId: string; amountCents?: number; note?: string; reportDay?: string }, key: string) => request<{ id: string }>('POST', '/api/admin/analytics/conversions', b, { key }),
   deleteConversion: (id: string) => request<{ ok: true }>('DELETE', `/api/admin/analytics/conversions/${id}`, {}),
   resetAnalytics: () => request<{ ok: true }>('POST', '/api/admin/analytics/reset', { confirm: 'RESET' }),
 
@@ -171,7 +198,8 @@ export const api = {
   revokeSession: (id: string) => request<{ ok: true }>('DELETE', `/api/admin/sessions/${id}`, {}),
   revokeOtherSessions: () => request<{ revoked: number }>('POST', '/api/admin/sessions/revoke-others', {}),
   owners: () => request<OwnerRow[]>('GET', '/api/admin/owners'),
-  inviteOwner: (email: string) => request<{ inviteUrl: string; expiresInHours: number }>('POST', '/api/admin/owners/invite', { email }),
+  inviteOwner: (email: string, role: 'editor' | 'viewer') => request<{ inviteUrl: string; expiresInHours: number }>('POST', '/api/admin/owners/invite', { email, role }),
+  changeRole: (id: string, role: OwnerRow['role']) => request<{ ok: true }>('PATCH', `/api/admin/owners/${id}/role`, { role }),
   disableOwner: (id: string) => request<{ ok: true }>('POST', `/api/admin/owners/${id}/disable`, {}),
   enableOwner: (id: string) => request<{ ok: true }>('POST', `/api/admin/owners/${id}/enable`, {}),
   activity: (before?: string) => request<AuditEntry[]>('GET', `/api/admin/activity${before ? `?before=${before}` : ''}`),

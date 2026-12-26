@@ -32,6 +32,8 @@ export function Settings() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [owners, setOwners] = useState<OwnerRow[]>([]);
   const [name, setName] = useState(owner?.displayName ?? '');
+  const admin = owner?.role === 'admin';
+  const [inviteRole, setInviteRole] = useState<'editor' | 'viewer'>('editor');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteUrl, setInviteUrl] = useState('');
   const [rename, setRename] = useState<PasskeyInfo | null>(null);
@@ -43,10 +45,10 @@ export function Settings() {
   const load = useCallback(async () => {
     setPasskeys(await api.passkeys());
     if (!recovering) {
-      const [c, s, o] = await Promise.all([api.recoveryStatus(), api.sessions(), api.owners()]);
+      const [c, s, o] = await Promise.all([api.recoveryStatus(), api.sessions(), admin ? api.owners() : []]);
       setCodesLeft(c); setSessions(s); setOwners(o);
     }
-  }, [recovering]);
+  }, [recovering, admin]);
   useEffect(() => { load().catch(e => toast('error', e.message)); }, [load, toast]);
 
   const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -84,12 +86,12 @@ export function Settings() {
 
   const invite = (e: FormEvent) => {
     e.preventDefault();
-    void act(async () => { setInviteUrl((await api.inviteOwner(inviteEmail)).inviteUrl); setInviteEmail(''); }, 'Invitation created — send the link privately.');
+    void act(async () => { setInviteUrl((await api.inviteOwner(inviteEmail, inviteRole)).inviteUrl); setInviteEmail(''); }, 'Invitation created — send the link privately.');
   };
 
   return (
     <>
-      <PageHeader title="Account & security" subtitle="Your profile, sign-in methods and who can manage the store." />
+      <PageHeader title="Account & security" subtitle={`Your role is ${owner?.role}. Manage your profile and sign-in methods.`} />
       <div className="grid gap-6">
         <PasswordCard recovering={recovering} hasPassword={owner?.hasPassword ?? false} canRemove={passkeys.length > 0} busy={busy}
           onSave={(b) => act(async () => setOwner(await api.setPassword(b)), owner?.hasPassword && !recovering ? 'Password changed. Other devices were signed out.' : 'Password set. You can now sign in with your email and password.')}
@@ -157,7 +159,7 @@ export function Settings() {
             {sessions.length > 1 && <button type="button" className="btn" disabled={busy} onClick={() => act(api.revokeOtherSessions, 'Other devices signed out.')}>Sign out all other devices</button>}
           </Card>
 
-          <Card title="Owners" description="Everyone listed can manage products and see analytics. Disabling someone signs them out instantly.">
+          {admin && <Card title="Staff access" description="Editors manage content. Viewers can read reports. Admins can also manage staff and site settings.">
             <ul className="space-y-2 mb-4">
               {owners.map(o => (
                 <li key={o.id} className="flex flex-col items-start sm:flex-row sm:items-center gap-3 panel-sm p-3">
@@ -165,6 +167,17 @@ export function Settings() {
                     <p className="font-bold text-sm truncate">{o.displayName || o.email}{o.you && <span className="chip !ml-2">You</span>}{o.disabled && <span className="chip !ml-2 !bg-coral !text-on-coral">Disabled</span>}</p>
                     <p className="text-xs text-muted-fg truncate">{o.email} · {o.passkeys} passkey{o.passkeys === 1 ? '' : 's'}</p>
                   </div>
+                  {o.you || o.disabled ? <span className="chip">{o.role}</span> : (
+                    <select aria-label={`Role for ${o.email}`} className="field sm:!w-auto" disabled={busy} value={o.role}
+                      onChange={e => {
+                        const role = e.target.value as OwnerRow['role'];
+                        setConfirm({ title: `Make ${o.email} a${role === 'viewer' ? '' : 'n'} ${role}?`,
+                          message: 'They will be signed out on all devices. Their unused invitations will expire.',
+                          action: () => api.changeRole(o.id, role) });
+                      }}>
+                      <option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option>
+                    </select>
+                  )}
                   {!o.you && (o.disabled
                     ? <button type="button" className="btn btn-ghost" onClick={() => act(() => api.enableOwner(o.id), 'Owner re-enabled.')}>Enable</button>
                     : <button type="button" className="btn btn-ghost text-danger" onClick={() => setConfirm({ title: `Disable ${o.email}?`, message: 'They will be signed out everywhere and cannot sign in until re-enabled.', action: () => api.disableOwner(o.id) })}>Disable</button>)}
@@ -172,7 +185,12 @@ export function Settings() {
               ))}
             </ul>
             <form onSubmit={invite} className="flex flex-col sm:flex-row gap-3 sm:items-end">
-              <div className="flex-1"><label htmlFor="s-inv" className="field-label">Invite another owner</label><input id="s-inv" type="email" className="field" placeholder="name@example.com" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} required /></div>
+              <div className="flex-1"><label htmlFor="s-inv" className="field-label">Invite a staff member</label><input id="s-inv" type="email" className="field" placeholder="name@example.com" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} required /></div>
+              <label className="field-label">Role
+                <select className="field" value={inviteRole} onChange={e => setInviteRole(e.target.value === 'viewer' ? 'viewer' : 'editor')}>
+                  <option value="editor">Editor</option><option value="viewer">Viewer</option>
+                </select>
+              </label>
               <button type="submit" className="btn btn-sun" disabled={busy || !inviteEmail}><UserPlus className="w-4 h-4" /> Create invite</button>
             </form>
             {inviteUrl && (
@@ -182,7 +200,7 @@ export function Settings() {
                   <button type="button" className="btn !px-3" aria-label="Copy link" onClick={() => navigator.clipboard.writeText(inviteUrl).then(() => toast('success', 'Copied.'))}><Copy className="w-4 h-4" /></button></div>
               </div>
             )}
-          </Card>
+          </Card>}
         </>}
       </div>
 

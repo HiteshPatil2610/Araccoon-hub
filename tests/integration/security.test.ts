@@ -1,3 +1,4 @@
+import { MIGRATIONS } from '../../worker/db/migrations';
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestContext, integrationSkipReason, ORIGIN, OWNER_EMAIL, SETUP_TOKEN, TURNSTILE_PASS, type TestContext } from '../support/testApp';
@@ -113,4 +114,55 @@ describe('adversarial registration and concurrency', { skip: integrationSkipReas
       assert.equal((await fresh.db.query('SELECT id FROM passkeys')).rowCount, 1);
     } finally { await fresh.close(); }
   });
+});
+it('restricts signed image uploads to staff, validates bytes and keeps keys on the server', { skip: integrationSkipReason }, async () => {
+  const ctx = await createTestContext();
+  try {
+    const { browser } = await ctx.setupOwner();
+    const path = '/api/admin/products/images/upload';
+    const headers = { 'content-type': 'image/gif' };
+    const raw = 'GIF89a';
+    assert.equal((await ctx.browser().request('POST', path, { headers, raw })).status, 401);
+    assert.equal((await browser.request('POST', path, { headers, raw, origin: null })).status, 403);
+    assert.equal((await browser.post(path, {})).status, 415);
+    assert.equal((await browser.request('POST', path, { headers, raw: 'not an image' })).status, 400);
+    assert.equal((await browser.request('POST', path, { headers, raw: raw + 'x'.repeat(8 * 1024 * 1024) })).status, 413);
+    const saved = await browser.request('POST', path, { headers, raw });
+    assert.equal(saved.status, 201);
+    assert.deepEqual(Object.keys(saved.body).sort(), ['publicId', 'url']);
+    assert.equal((await browser.post('/api/admin/products/images/sign')).status, 404);
+  } finally { await ctx.close(); }
+});
+
+it('limits malformed authentication requests before parsing them', { skip: integrationSkipReason }, async () => {
+  const ctx = await createTestContext();
+  try {
+    const b = ctx.browser();
+    for (let i = 0; i < 60; i++) assert.equal((await b.post('/api/auth/password-login', {})).status, 400);
+    const blocked = await b.post('/api/auth/password-login', {});
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+  } finally { await ctx.close(); }
+});
+it('upgrades only the earliest active enrolled owner to admin', { skip: integrationSkipReason }, async () => {
+  const ctx = await createTestContext();
+  try {
+    await ctx.db.tx(async db => {
+      await db.query('CREATE SCHEMA prior_version');
+      await db.query('SET LOCAL search_path TO prior_version');
+      for (const migration of MIGRATIONS.filter(m => m.version < 14)) await db.query(migration.sql);
+      await db.query(`INSERT INTO owners (email, created_at, disabled_at, password_hash) VALUES
+        ('disabled@example.test', '2025-01-01', now(), 'old'),
+        ('pending@example.test', '2025-01-02', NULL, NULL),
+        ('first@example.test', '2025-01-03', NULL, NULL),
+        ('later@example.test', '2025-01-04', NULL, 'old')`);
+      await db.query(`INSERT INTO passkeys (id, owner_id, public_key)
+        SELECT 'sample', id, 'sample' FROM owners WHERE email = 'first@example.test'`);
+      await db.query(MIGRATIONS.find(m => m.version === 14)!.sql);
+      await db.query("INSERT INTO owners (email) VALUES ('new@example.test')");
+      const { rows } = await db.query<{ email: string; role: string }>('SELECT email, role FROM owners');
+      assert.equal(rows.length, 5);
+      for (const row of rows) assert.equal(row.role, row.email === 'first@example.test' ? 'admin' : 'editor');
+    });
+  } finally { await ctx.close(); }
 });

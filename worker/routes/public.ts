@@ -63,14 +63,15 @@ publicRoutes.get('/api/products', async (c) => {
   await limit(c, 'catalog', ipKey(c), 300, 60, true);
   const q = searchParams.parse(c.req.query());
   const rows = await listProducts(c.get('db'), {
-    limit: q.pageSize, offset: (q.page - 1) * q.pageSize,
+    limit: q.pageSize + 1, offset: (q.page - 1) * q.pageSize,
     statuses: ['published'],
     category: q.category && q.category !== 'All' ? q.category : undefined,
     search: q.search || undefined,
     featuredOnly: q.featured === 'true',
   });
   c.header('Cache-Control', 'public, max-age=30');
-  return c.json(rows.map(toPublic));
+  c.header('X-Has-More', String(rows.length > q.pageSize));
+  return c.json(rows.slice(0, q.pageSize).map(toPublic));
 });
 
 publicRoutes.get('/api/products/:id', async (c) => {
@@ -108,7 +109,8 @@ publicRoutes.get('/r/:id', async (c) => {
     clickKey: ck.success ? ck.data : undefined,
   });
   c.header('Cache-Control', 'no-store');
-  c.header('Referrer-Policy', 'no-referrer');
+  // Amazon must be able to see which site sent the visitor (Associates policies): the site's address, never the page.
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
   return c.redirect(destination, 302);
 });
 
@@ -128,11 +130,12 @@ publicRoutes.post('/api/track', async (c) => {
 });
 
 // Tiny public counter for the storefront ("N finds opened today").
-let statsCache: { value: number; expires: number; day: string } | null = null;
+const snapshots = new WeakMap<Config, { value: number; expires: number; day: string }>();
 publicRoutes.get('/api/stats', async (c) => {
   await limit(c, 'stats', ipKey(c), 60, 60, true);
   const { config } = c.get('deps');
   const day = reportDate(config.reportTimezone);
+  let statsCache = snapshots.get(config);
   if (!statsCache || statsCache.expires < Date.now() || statsCache.day !== day) {
     const { rows } = await c.get('db').query<{ n: string }>(
       `SELECT count(*) AS n FROM clicks
@@ -141,11 +144,12 @@ publicRoutes.get('/api/stats', async (c) => {
       [config.reportTimezone, day]
     );
     statsCache = { value: Number(rows[0]!.n), expires: Date.now() + 60_000, day };
+    snapshots.set(config, statsCache);
   }
   c.header('Cache-Control', 'public, max-age=60');
   return c.json({ clicksToday: statsCache.value });
 });
 
-export function resetStatsCache() {
-  statsCache = null;
+export function resetStatsCache(config: Config) {
+  snapshots.delete(config);
 }

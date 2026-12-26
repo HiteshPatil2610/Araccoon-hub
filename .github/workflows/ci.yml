@@ -30,7 +30,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: bash scripts/backup-tools.sh
+      - run: npm run test:security
+        env:
+          PG_BIN: /usr/lib/postgresql/18/bin
       - run: npm run build
       - name: Dependency advisories (runtime)
         run: npm audit --omit=dev --audit-level=high

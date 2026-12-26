@@ -4,7 +4,7 @@ import { ImageOff } from 'lucide-react';
 import type { ImageFit } from '../../shared/types';
 
 /** Shared stable fallback; never replaces a catalog image with unrelated photography. */
-export function ProductImage({ src, title, className = '', compact = false, lazy = false, fit, sizes }: { src: string; /** How wide it is shown, so the right copy is downloaded. */ sizes?: string; fit?: ImageFit; title: string; className?: string; compact?: boolean; lazy?: boolean }) {
+export function ProductImage({ src, title, className = '', compact = false, lazy = true, fit, sizes }: { src: string; /** How wide it is shown, so the right copy is downloaded. */ sizes?: string; fit?: ImageFit; title: string; className?: string; compact?: boolean; lazy?: boolean }) {
   const [failed, setFailed] = useState(false);
   const [plain, setPlain] = useState(false); // a smaller copy was missing: try the original before giving up
   useEffect(() => { setFailed(false); setPlain(false); }, [src]);

@@ -114,3 +114,9 @@ test('applying a fetched image clears an old upload ID, while unselected fields 
   assert.equal(merged.status, 'draft');
   assert.equal(applyImportFields(current, preview, { title: false, description: false, category: false, affiliateUrl: false }).imagePublicId, 'old-upload');
 });
+
+test('a page nested thousands deep is read without crashing', () => {
+  const deep = `<div>`.repeat(20_000);
+  const { suggestions } = extractAmazonPage(`<span id="productTitle">Deep mouse</span>${deep}x`, { asin: 'B012345678', marketplace: 'amazon.in' } as never);
+  assert.equal(suggestions.title, 'Deep mouse');
+});

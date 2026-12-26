@@ -1,3 +1,4 @@
+import { GridSkeleton } from '../components/Skeletons';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
@@ -59,9 +60,7 @@ function CollectionView({ slug }: { slug: string }) {
           <button type="button" className="btn btn-primary" onClick={retry}>Try again</button>
         </div>
       ) : !loaded ? (
-        <div className="find-grid mt-10" aria-busy="true" aria-label="Loading collection">
-          {Array.from({ length: 4 }, (_, i) => <div key={i} className="panel h-64 sm:h-96 !bg-muted" />)}
-        </div>
+        <GridSkeleton className="mt-10" label="Loading collection" count={4} />
       ) : (
         <>
           <header className="mt-4 border-b border-line pb-6">
@@ -70,6 +69,11 @@ function CollectionView({ slug }: { slug: string }) {
             {loaded.description && <p className="mt-4 text-lg text-muted-fg max-w-[60ch]">{loaded.description}</p>}
             <p className="mt-4 font-display text-2xl leading-none">[{String(products.length).padStart(2, '0')} {products.length === 1 ? 'find' : 'finds'}]</p>
           </header>
+          {!products.length && <div className="nothing">
+            <h2>This collection is waiting for its first find</h2>
+            <p>Explore the other shelves while we put it together.</p>
+            <Link className="btn btn-primary" to="/browse">Browse all finds</Link>
+          </div>}
           <CompareFinds finds={products} onOpen={find => navigate(findPath(find), { state: { from: FROM_COLLECTION } })} />
           <div className="find-grid mt-10">
             {products.map(p => (

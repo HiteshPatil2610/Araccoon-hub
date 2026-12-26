@@ -2,6 +2,12 @@
 
 The repository is public. Verify rights, staged files and privacy before publication. Earlier licensing decisions below are historical.
 
+## Local checks before publishing
+
+- Read the [publication boundary](../SECURITY.md#public-repository-boundary). The repository remains public by owner choice.
+- Run `npm run check:publication` on the Git index. Review new filenames and staged changes locally. Verify `npm run build` passes its browser artifact check.
+- Treat the GitHub settings below as suggestions. They require separate owner approval and do not block public clones.
+
 ## Already in the repository
 
 | Item | File |
@@ -19,9 +25,7 @@ The repository is public. Verify rights, staged files and privacy before publica
 | Weekly dependency updates | [`.github/dependabot.yml`](../.github/dependabot.yml) |
 | CI on every push and pull request (typecheck, tests, build, audit) | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
 | Project context for contributors and AI assistants | [`CLAUDE.md`](../CLAUDE.md), [`context/`](../context/README.md) |
-| Art sources and how to rebuild them | [`art/README.md`](../art/README.md) |
-| No secrets, personal paths or third-party media in tracked files; third-party media removed from history | checked 3 Nov 2026 |
-| Scripts work from any folder and on macOS/Linux (no fixed `E:/` or `C:/` paths) | `art/`, `video/` |
+| Local publication checks | [Checker](../scripts/publication.ts) and [tests](../tests/unit/publication.test.ts) |
 
 ## Your to-do list (GitHub website)
 
@@ -92,11 +96,9 @@ The current terms supersede these descriptions for newly covered work. Existing 
 
 Review requests for commercial and noncommercial use individually. Document the permitted materials, scope, duration and distribution in writing.
 
-## Still needed for the live site (not licence specific)
+## Release prerequisites
 
-- [ ] Fix the Neon dev password, or keep using the local database (`DATABASE_URL_DEV=` empty).
-- [ ] First deployment: set the Hyperdrive id in `wrangler.jsonc`, add production secrets with `wrangler secret put`, then `npm run db:migrate -- --target=prod` and `npm run deploy`.
-- [ ] Add the live URL to the repo **About** box and the README.
+Follow the [rollout and recovery guide](reliability.md). Verify the active release, migration state, backup and queue configuration before changing production.
 
 ## Keeping it healthy
 

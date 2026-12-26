@@ -16,7 +16,7 @@ publicSiteTextRoutes.get('/', async (c) => {
 });
 
 export const adminSiteTextRoutes = new Hono<AppEnv>();
-adminSiteTextRoutes.use('*', requireOwner());
+adminSiteTextRoutes.use('*', requireOwner({ access: 'content' }));
 
 adminSiteTextRoutes.get('/', async (c) => c.json(await getSiteTextState(c.get('db'))));
 

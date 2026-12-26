@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router';
 import { ArrowRight, Search, X } from 'lucide-react';
 import { findPath } from '../../shared/finds';
 import { cardSummary, cardTitle } from '../lib/discovery';
-import { matchFinds } from '../lib/querySearch';
+import { useSettled } from '../lib/useSettled';
+import { matchFinds, parseQuery } from '../lib/querySearch';
 import { sectionFor } from '../lib/searchSection';
 import { useCatalog } from '../lib/useCatalog';
 import { useFindSearch } from '../lib/useFindSearch';
@@ -21,16 +22,17 @@ export function NavSearch({ open, onClose }: { open: boolean; /** Phones only: p
   const [value, setValue] = useState('');
   const [active, setActive] = useState(false);
   const { products } = useCatalog({ enabled: active || open });
-  const { rows, vocab, query } = useFindSearch(active || open ? products : null, value);
+  const term = useSettled(value, 180);
+  const { rows, vocab, query } = useFindSearch(active || open ? products : null, term);
   const words = value.trim();
-  const found = words && products ? matchFinds(rows, query, vocab).rows.map(r => r.product) : [];
-  const listed = active && Boolean(words) && Boolean(products);
+  const found = term === value && words && products ? matchFinds(rows, query, vocab).rows.map(r => r.product) : [];
+  const listed = active && term === value && Boolean(words) && Boolean(products);
 
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
   const finish = () => { setValue(''); setActive(false); input.current?.blur(); onClose(); };
   const go = () => {
     if (!words) { input.current?.focus(); return; }
-    navigate(sectionFor(query, products ?? []) ?? `/browse?q=${encodeURIComponent(words)}`);
+    navigate(sectionFor(parseQuery(value, vocab), products ?? []) ?? `/browse?q=${encodeURIComponent(words)}`);
     finish();
   };
 

@@ -1,3 +1,4 @@
+import { writeKey } from '../lib/writeKey';
 import { cardTitle } from '../lib/discovery';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, Copy, ImagePlus, Link2, Plus, RefreshCw, X } from 'lucide-react';
@@ -73,6 +74,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
   const [manualImage, setManualImage] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const key = useRef(writeKey());
   const savingRef = useRef(false);
   const uploadRef = useRef(false);
   const previewRef = useRef<string | null>(null);
@@ -103,6 +105,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
 
   useEffect(() => {
     if (open) {
+      key.current = writeKey();
       setForm(product ? fromProduct(product) : empty);
       setErrors({});
       setUpload(null);
@@ -188,7 +191,7 @@ export function ProductEditor({ product, open, onClose, onSaved }: {
       // Only submit a price on edit if the owner actually changed it.
       const { priceInr, ...otherFields } = input;
       onSaved(product ? await api.updateProduct(product, priceInr === product.priceInr ? otherFields : input) : assistance
-        ? await api.createAssistedDraft(input, { ...assistance, contentAuthorized: true }) : await api.createProduct(input));
+        ? await api.createAssistedDraft(input, { ...assistance, contentAuthorized: true }) : await api.createProduct(input, key.current(input)));
       onClose();
     } catch (err) {
       if (err instanceof HttpError) {

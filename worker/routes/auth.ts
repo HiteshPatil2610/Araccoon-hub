@@ -12,7 +12,7 @@ import { ApiError, body, fail, ipKey, limit, type AppEnv, type Ctx } from '../ap
 import { createSession, endSession, readSession, revokeAllSessions } from '../auth/sessions';
 import { audit } from '../lib/audit';
 import { generateRecoveryCode, hmacHex, normalizeRecoveryCode, safeEqual, sha256Hex } from '../lib/crypto';
-import { hashPassword, PASSWORD_MAX, PASSWORD_MIN, verifyPassword } from '../lib/password';
+import { needsUpgrade, PASSWORD_MAX, PASSWORD_MIN } from '../lib/password';
 import { clientIp } from '../lib/request';
 import type { Db } from '../db/db';
 import type { OwnerProfile } from '../../shared/types';
@@ -89,12 +89,20 @@ export async function finishRegistration(c: Ctx, challengeId: string, response: 
     if (!owner || owner.disabled_at) fail(403, 'This account is disabled.');
     if (context.startsWith('owner:') && context !== `owner:${challenge.owner_id}`) fail(403, 'This passkey request belongs to another account.');
     if (context === 'setup' && owner.email !== config.ownerEmail) fail(403, 'Invalid setup account.');
+    if (context === 'setup') await db.query("UPDATE owners SET role = 'admin' WHERE id = $1", [challenge.owner_id]);
     if (context.startsWith('invite:')) {
-      const { rowCount } = await db.query(
-        `UPDATE owner_invites SET used_at = now() WHERE token_hash = $1 AND email = $2 AND used_at IS NULL AND expires_at > now()`,
+      const { rows } = await db.query<{ role: 'editor' | 'viewer' }>(
+        `UPDATE owner_invites SET used_at = now() WHERE token_hash = $1 AND email = $2 AND used_at IS NULL AND expires_at > now()
+         AND EXISTS (SELECT 1 FROM owners WHERE id = owner_invites.created_by AND role = 'admin' AND disabled_at IS NULL)
+         RETURNING role`,
         [context.slice(7), owner.email]
       );
-      if (!rowCount) fail(400, 'This invitation is invalid or has expired.');
+      if (!rows[0]) fail(400, 'This invitation is invalid or has expired.');
+      const assigned = await db.query(
+        `UPDATE owners SET role = $2 WHERE id = $1 AND password_hash IS NULL
+         AND NOT EXISTS (SELECT 1 FROM passkeys WHERE owner_id = $1)`, [challenge.owner_id, rows[0].role],
+      );
+      if (!assigned.rowCount) fail(409, 'This account already has a sign-in method.');
     }
     let verification;
     try {
@@ -128,19 +136,20 @@ export async function issueRecoveryCodes(c: Ctx, ownerId: string): Promise<strin
   await c.get('db').tx(async (t) => {
     await t.query('SELECT id FROM owners WHERE id = $1 FOR UPDATE', [ownerId]);
     await t.query('DELETE FROM recovery_codes WHERE owner_id = $1', [ownerId]);
-    for (const hash of hashes) {
-      await t.query('INSERT INTO recovery_codes (owner_id, code_hash) VALUES ($1, $2)', [ownerId, hash]);
-    }
+    await t.query(
+      'INSERT INTO recovery_codes (owner_id, code_hash) SELECT $1, hash FROM unnest($2::text[]) AS codes(hash)',
+      [ownerId, hashes],
+    );
   });
   return codes;
 }
 
 export async function ownerProfile(db: Db, ownerId: string, needsPasskey: boolean): Promise<OwnerProfile> {
-  const { rows } = await db.query<{ id: string; email: string; display_name: string; has_password: boolean }>(
-    'SELECT id, email, display_name, password_hash IS NOT NULL AS has_password FROM owners WHERE id = $1', [ownerId]
+  const { rows } = await db.query<{ id: string; email: string; display_name: string; role: OwnerProfile['role']; has_password: boolean }>(
+    'SELECT id, email, display_name, role, password_hash IS NOT NULL AS has_password FROM owners WHERE id = $1', [ownerId]
   );
   const o = rows[0]!;
-  return { id: o.id, email: o.email, displayName: o.display_name, needsPasskey, hasPassword: o.has_password };
+  return { role: o.role, id: o.id, email: o.email, displayName: o.display_name, needsPasskey, hasPassword: o.has_password };
 }
 
 /** Passkeys plus owner passwords. First-owner setup stays open only while this is zero. */
@@ -187,7 +196,7 @@ authRoutes.get('/state', async (c) => {
       return c.json(await load(fresh));
     } catch (retryError) {
       if (!lostConnection(retryError)) throw retryError;
-      console.error('[' + c.get('correlationId') + '] Sign-in status database connection lost twice');
+      console.error({ event: 'sign-in_status', correlationId: c.get('correlationId') });
       throw new ApiError(503, 'Service temporarily unavailable. Please try again shortly.', undefined, { 'Retry-After': '2' });
     } finally {
       await fresh.close?.();
@@ -240,13 +249,13 @@ authRoutes.post('/setup/password', async (c) => {
     fail(403, 'Email or setup token is incorrect.');
   }
   if (input.password.trim().toLowerCase() === input.email) fail(400, 'Choose a password that is not your email address.');
-  const hash = await hashPassword(input.password, config.recoveryPepper);
+  const hash = await c.get('deps').passwords.hash(input.password);
   const ownerId = await c.get('db').tx(async (db) => {
     await db.query('SELECT pg_advisory_xact_lock($1)', [4204201338]);
     if (await signInMethodCount(db) > 0) fail(403, 'Setup is closed.');
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO owners (email, password_hash, password_updated_at) VALUES ($1, $2, now())
-       ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, password_updated_at = now() RETURNING id`,
+      `INSERT INTO owners (email, password_hash, password_updated_at, role) VALUES ($1, $2, now(), 'admin')
+       ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash, password_updated_at = now() RETURNING id`,
       [input.email, hash]
     );
     return rows[0]!.id;
@@ -266,7 +275,8 @@ authRoutes.post('/invite/options', async (c) => {
   await humanCheck(c, input.turnstileToken);
   const db = c.get('db');
   const { rows: invites } = await db.query<{ email: string }>(
-    `SELECT email FROM owner_invites WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`,
+    `SELECT email FROM owner_invites WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+     AND EXISTS (SELECT 1 FROM owners WHERE id = owner_invites.created_by AND role = 'admin' AND disabled_at IS NULL)`,
     [await sha256Hex(input.token)]
   );
   if (!invites[0]) fail(400, 'This invitation is invalid or has expired.');
@@ -350,17 +360,24 @@ authRoutes.post('/password-login', async (c) => {
   await limit(c, 'password-ip', ipKey(c), 10, 900);
   await limit(c, 'password-acct', input.email, 10, 3600);
   await humanCheck(c, input.turnstileToken);
-  const { config } = c.get('deps');
+  const { passwords } = c.get('deps');
   const db = c.get('db');
   const { rows } = await db.query<{ id: string; password_hash: string | null; disabled_at: Date | null }>(
     'SELECT id, password_hash, disabled_at FROM owners WHERE email = $1', [input.email]
   );
   const owner = rows[0];
   // Always run one hash so an unknown email takes as long as a wrong password.
-  const ok = await verifyPassword(input.password, owner?.password_hash ?? null, config.recoveryPepper);
+  const ok = await passwords.verify(input.password, owner?.password_hash ?? null);
   if (!owner || !ok || owner.disabled_at) {
     await audit(c, 'auth.password_login', 'failure', null, owner?.id ?? null);
     fail(401, 'Email or password is incorrect.');
+  }
+  if (owner.password_hash && needsUpgrade(owner.password_hash)) {
+    const { rowCount } = await db.query(
+      'UPDATE owners SET password_hash = $1 WHERE id = $2 AND password_hash = $3 AND disabled_at IS NULL',
+      [await passwords.hash(input.password), owner.id, owner.password_hash],
+    );
+    if (!rowCount) fail(401, 'Email or password is incorrect.');
   }
   await createSession(c, owner.id);
   await audit(c, 'auth.password_login', 'success', null, owner.id);
@@ -409,7 +426,7 @@ authRoutes.post('/dev-login', async (c) => {
   const input = await body(c, z.strictObject({ token: z.string().max(200) }));
   if (!safeEqual(input.token, config.devLoginToken)) fail(401, 'Invalid development token.');
   const { rows } = await c.get('db').query<{ id: string }>(
-    `INSERT INTO owners (email, display_name) VALUES ($1, 'Local owner') ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id`,
+    `INSERT INTO owners (email, display_name, role) VALUES ($1, 'Local owner', 'admin') ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id`,
     [config.ownerEmail]
   );
   await createSession(c, rows[0]!.id);

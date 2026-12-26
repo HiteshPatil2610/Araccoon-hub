@@ -9,8 +9,11 @@ import { ARTICLES_DIR, writeArticlesModule } from './scripts/articles';
 // One build produces the React client (static assets) and the Worker (API).
 // `npm run dev` runs the Worker in the real workerd runtime with Vite HMR.
 export default defineConfig({
+  // No process or .env variables are automatically exposed to browser modules.
+  envPrefix: [],
   // Keep the React runtime cacheable across storefront releases.
   build: {
+    sourcemap: false,
     rolldownOptions: {
       output: {
         codeSplitting: {

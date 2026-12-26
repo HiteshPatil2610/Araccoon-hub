@@ -1,3 +1,4 @@
+import type { Shelf } from '../../shared/shelves';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { ChevronDown, Menu, Moon, Search, Sun, X } from 'lucide-react';
@@ -39,7 +40,7 @@ const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? '
  * the hero and while the menu is open. Below 1024px the ways in move into the menu, search opens from its button, and
  * the strip swipes sideways and folds away while the page scrolls down.
  */
-export function Navbar({ wordmarkStretched, onToggleWordmark }: { wordmarkStretched?: boolean; onToggleWordmark?: () => void }) {
+export function Navbar({ wordmarkStretched, onToggleWordmark, browseShelves }: { browseShelves?: Shelf[]; wordmarkStretched?: boolean; onToggleWordmark?: () => void }) {
   const introReady = useHeroEntrance();
   const reducedMotion = usePrefersReducedMotion();
   const [introDone, setIntroDone] = useState(false);
@@ -50,8 +51,8 @@ export function Navbar({ wordmarkStretched, onToggleWordmark }: { wordmarkStretc
   const { pathname, search } = useLocation();
   const onStorefront = pathname === '/', onBrowse = pathname === '/browse';
   const text = useSiteText();
-  const { products } = useCatalog();
-  const shelves = useMemo(() => shelfList(products ?? []), [products]);
+  const { products } = useCatalog({ enabled: !onBrowse });
+  const shelves = useMemo(() => browseShelves ?? shelfList(products ?? []).map(s => s.key), [browseShelves, products]);
   const shelf = onBrowse ? new URLSearchParams(search).get('shelf') : null;
   const [searching, setSearching] = useState(false);
   const row = useRef<HTMLElement>(null);
@@ -117,7 +118,7 @@ export function Navbar({ wordmarkStretched, onToggleWordmark }: { wordmarkStretc
       </div>
       <nav ref={row} aria-label="Shelves" className="cd-nav__shelves">
         <Link to="/browse" className="cd-nav__link" aria-current={onBrowse && !shelf ? 'page' : undefined}>All finds</Link>
-        {shelves.map(({ key }) => <Link key={key} to={`/browse?shelf=${key}`} className="cd-nav__link" aria-current={shelf === key ? 'page' : undefined}>{shelfText(text, key).name}</Link>)}
+        {shelves.map(key => <Link key={key} to={`/browse?shelf=${key}`} className="cd-nav__link" aria-current={shelf === key ? 'page' : undefined}>{shelfText(text, key).name}</Link>)}
       </nav>
       <ShopMenu open={menu} onClose={closeMenu} opener={opener} />
     </header>

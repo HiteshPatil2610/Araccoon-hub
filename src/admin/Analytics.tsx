@@ -1,3 +1,5 @@
+import { writeKey } from '../lib/writeKey';
+import { useAuth } from './auth';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Download, MousePointerClick, Plus, RefreshCw, ShoppingBag, Trash2, Users } from 'lucide-react';
@@ -29,6 +31,7 @@ function Bars({ title, rows }: { title: string; rows: { key: string; clicks: num
 }
 
 export function Analytics() {
+  const admin = useAuth().owner?.role === 'admin';
   const toast = useToast();
   const [days, setDays] = useState<number>(30);
   const [data, setData] = useState<AnalyticsSummary | null>(null);
@@ -49,14 +52,14 @@ export function Analytics() {
   const load = useCallback(async () => {
     const id = ++requestId.current;
     setLoading(true); setError(''); setConversionError('');
-    const [summary, conv] = await Promise.allSettled([api.analytics(days), api.conversions()]);
+    const [summary, conv] = await Promise.allSettled([api.analytics(days), admin ? api.conversions() : Promise.resolve<ConversionRow[]>([])]);
     if (id !== requestId.current) return;
     if (summary.status === 'fulfilled') setData(summary.value);
     else setError(summary.reason instanceof Error ? summary.reason.message : 'Analytics unavailable.');
     if (conv.status === 'fulfilled') setConversions(conv.value);
     else setConversionError(conv.reason instanceof Error ? conv.reason.message : 'Conversion records unavailable.');
     setLoading(false);
-  }, [days]);
+  }, [days, admin]);
   useEffect(() => { void load(); }, [load]);
 
   const exportCsv = async () => {
@@ -88,7 +91,7 @@ export function Analytics() {
             ))}
           </div>
           <button type="button" className="btn !px-3" onClick={load} aria-label="Refresh"><RefreshCw className="w-4 h-4" /></button>
-          <button type="button" className="btn btn-mint" onClick={exportCsv} disabled={exporting || !data || loading || data.range.days !== days}><Download className="w-4 h-4" /> {exporting ? 'Exporting…' : 'Export report (CSV)'}</button>
+          {admin && <button type="button" className="btn btn-mint" onClick={exportCsv} disabled={exporting || !data || loading || data.range.days !== days}><Download className="w-4 h-4" /> {exporting ? 'Exporting…' : 'Export report (CSV)'}</button>}
         </>} />
 
       <p className="text-sm text-muted-fg mb-4" role="status">{loading ? 'Refreshing report…' : data ? `Report generated ${new Date(data.generatedAt).toLocaleString()} · ${Intl.DateTimeFormat().resolvedOptions().timeZone}. Clicks are outbound activity, not purchases.` : 'Report unavailable.'}</p>
@@ -104,7 +107,7 @@ export function Analytics() {
 
       <section className="panel p-4 mt-6">
         <h2 className="text-[30px] mb-3">Clicks per day</h2>
-        <div className={data ? 'h-64' : ''} role="img" aria-label={data ? `Daily clicks from ${data.range.from} to ${data.range.to}, total ${t?.clicks}` : loading ? 'Loading chart' : 'Chart unavailable'}>
+        <div className={!data && loading ? 'placeholder-block h-64' : 'h-64'} role="img" aria-label={data ? `Daily clicks from ${data.range.from} to ${data.range.to}, total ${t?.clicks}` : loading ? 'Loading chart' : 'Chart unavailable'}>
           {data && (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data.byDay} margin={{ left: -20, right: 8, top: 8 }}>
@@ -131,7 +134,7 @@ export function Analytics() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+      <div className={admin ? 'grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6' : 'mt-6'}>
         <section className="panel p-4 min-w-0 @container" aria-label="Top products">
           <h2 className="text-[30px] mb-3">Top products</h2>
           <ul className="@[28rem]:hidden divide-y divide-line text-sm">
@@ -161,7 +164,7 @@ export function Analytics() {
           {!data && <p className="text-sm text-muted-fg">{loading ? 'Loading product activity…' : 'Product activity unavailable.'}</p>}
         </section>
 
-        <section className="panel p-4">
+        {admin && <section className="panel p-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
             <h2 className="text-[30px]">Conversions</h2>
             <button type="button" className="btn btn-primary self-start" onClick={() => setAdding(true)}><Plus className="w-4 h-4" /> Record conversion</button>
@@ -182,7 +185,7 @@ export function Analytics() {
             {conversionError && <li role="alert" className="field-error">Conversion records unavailable. {conversionError}</li>}
             {!conversionError && !loading && conversions.length === 0 && <li className="text-sm text-muted-fg">None recorded yet.</li>}
           </ul>
-        </section>
+        </section>}
       </div>
 
       <section className="panel p-4 mt-6 min-w-0 @container" aria-label="Recent activity">
@@ -213,11 +216,11 @@ export function Analytics() {
         {!data && !loading && <p>Recent activity unavailable.</p>}
       </section>
 
-      <details className="panel p-4 mt-6 border-danger">
+      {admin && <details className="panel p-4 mt-6 border-danger">
         <summary className="cursor-pointer py-3 font-semibold">Advanced · Reset analytics</summary>
         <p className="text-sm text-muted-fg mt-1">Clear all clicks and conversions (for example after testing). Products are not affected.</p>
         <button type="button" className="btn btn-danger mt-3" onClick={() => setResetOpen(true)}>Reset analytics…</button>
-      </details>
+      </details>}
 
       <ConfirmDialog open={deletingConversion !== null} title={`Delete conversion for “${deletingConversion?.productTitle ?? ''}”?`} message={<>This removes this recorded conversion permanently.{deleteError && <p role="alert" className="field-error mt-3">{deleteError}</p>}</>} confirmLabel="Delete conversion" danger busy={deleting} onClose={() => { setDeletingConversion(null); setDeleteError(''); }} onConfirm={async () => { if (!deletingConversion || deleteLock.current) return; deleteLock.current = true; setDeleting(true); setDeleteError(''); try { await api.deleteConversion(deletingConversion.id); setDeletingConversion(null); setConversions(rows => rows.filter(row => row.id !== deletingConversion.id)); await load(); } catch(e) { setDeleteError(e instanceof Error ? e.message : 'Could not delete conversion.'); } finally { deleteLock.current = false; setDeleting(false); } }} />
       {adding && <AddConversion timezone={data?.range.timezone} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); void load(); toast('success', 'Sale recorded.'); }} />}
@@ -228,6 +231,7 @@ export function Analytics() {
 
 function AddConversion({ onClose, onSaved, timezone }: { timezone?: string; onClose: () => void; onSaved: () => void }) {
   const [products, setProducts] = useState<Product[]>([]);
+  const key = useRef(writeKey());
   const busyRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [productId, setProductId] = useState('');
@@ -254,7 +258,8 @@ function AddConversion({ onClose, onSaved, timezone }: { timezone?: string; onCl
     if (cents !== undefined && cents > 100_000_000) return setError('Commission cannot exceed 1,000,000.00.');
     busyRef.current = true; setSaving(true);
     try {
-      await api.addConversion({ productId, amountCents: cents, note: note || undefined, reportDay: date || undefined });
+      const input = { productId, amountCents: cents, note: note || undefined, reportDay: date || undefined };
+      await api.addConversion(input, key.current(input));
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save.');

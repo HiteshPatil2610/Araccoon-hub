@@ -13,7 +13,7 @@ import { matchFinds, parseQuery, removeChip } from '../lib/querySearch';
 import { sectionFor } from '../lib/searchSection';
 import { usePageMeta } from '../lib/pageMeta';
 import { useSiteText } from '../lib/siteText';
-import { useCatalog } from '../lib/useCatalog';
+import { useBrowseCatalog } from '../lib/useCatalog';
 import { useSetups } from '../lib/useSetups';
 import { useFindSearch, useSurprise } from '../lib/useFindSearch';
 import { useLayoutMorph } from '../lib/useLayoutMorph';
@@ -40,7 +40,6 @@ const finds = (n: number) => `${n} ${n === 1 ? 'find' : 'finds'}`;
 const values = (params: URLSearchParams, key: Filter) => (params.get(key) ?? '').split(',').filter(Boolean);
 
 export function BrowsePage() {
-  const { products, error, retry } = useCatalog();
   const text = useSiteText();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
@@ -61,6 +60,11 @@ export function BrowsePage() {
   useLayoutMorph();
 
   // The search is kept in the address (?q=) once typing pauses, so reloading, sharing or coming back keeps it.
+  const term = useSettled(search, 180);
+  const picked = FILTERS.reduce((n, k) => n + chosen[k].length, 0);
+  const { products, error, retry, remote, more, busy, next } = useBrowseCatalog(
+    !term.trim() && !picked && !shelf && !category && sort === 'curated',
+  );
   const settledSearch = useSettled(search.trim(), 500);
   const urlSearch = params.get('q') ?? '';
   useEffect(() => {
@@ -69,21 +73,21 @@ export function BrowsePage() {
   }, [settledSearch]); // the field leads; the address follows
   useEffect(() => { if (urlSearch !== settledSearch) setSearch(urlSearch); }, [urlSearch]); // unless a link or Back changed the address
 
-  const { rows, vocab, dictionary, query, examples } = useFindSearch(products, search);
+  const { rows, vocab, dictionary, query, examples } = useFindSearch(products, term);
   const navigate = useNavigate();
   /** Naming a kind of thing ("mice") opens its shelf. False for any other search, which stays a list of matches. */
   const openSection = () => {
-    const to = sectionFor(query, products ?? []);
+    const to = sectionFor(parseQuery(search, vocab), products ?? []);
     if (to) { setSearch(''); navigate(to, { replace: true, preventScrollReset: true }); }
     return Boolean(to);
   };
   // The same for a link that arrives with such a search, once the finds are here.
   const arrived = useRef(false);
   useEffect(() => {
-    if (!products || arrived.current) return;
+    if (!products || remote || arrived.current) return;
     arrived.current = true;
     if (search && ![...FILTERS, 'shelf', 'category'].some(k => params.has(k))) openSection();
-  }, [products]);
+  }, [products, remote]);
   const facts = useMemo(() => new Map(rows.map(({ product, groups }) => [product.id, { shelf: shelfOf(product), rooms: roomsOf(product) as readonly string[], tags: tagsOf(product) as string[], groups }])), [rows]);
   const has = useCallback((p: PublicProduct, key: Filter, value: string) => {
     const f = facts.get(p.id)!;
@@ -96,10 +100,9 @@ export function BrowsePage() {
   }, [facts, shelf, category, chosen, has]);
 
   const day = useMemo(() => siteDay(), []);
-  const daily = useMemo(() => findOfTheDay(products ?? [], day), [products, day]);
-  const picked = FILTERS.reduce((n, k) => n + chosen[k].length, 0);
-  const filtered = Boolean(search.trim() || picked || category);
-  const matched = useMemo(() => (search.trim() ? matchFinds(rows, query, vocab) : { rows, unpriced: 0 }), [rows, query, vocab, search]);
+  const daily = useMemo(() => remote ? null : findOfTheDay(products ?? [], day), [products, day, remote]);
+  const filtered = Boolean(term.trim() || picked || category);
+  const matched = useMemo(() => (term.trim() ? matchFinds(rows, query, vocab) : { rows, unpriced: 0 }), [rows, query, vocab, term]);
   const { visible, unpriced } = useMemo(() => {
     const list = matched.rows.map(r => r.product).filter(p => passes(p));
     if (sort === 'recent') list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -114,15 +117,15 @@ export function BrowsePage() {
   const loosen = useMemo(() => {
     if (visible.length || query.chips.length < 2) return [];
     return query.chips.map(chip => {
-      const next = removeChip(search, chip);
+      const next = removeChip(term, chip);
       return { chip, text: next, count: matchFinds(rows, parseQuery(next, vocab), vocab).rows.filter(r => passes(r.product)).length };
     }).filter(option => option.count > 0);
-  }, [visible.length, query, search, rows, vocab, passes]);
+  }, [visible.length, query, term, rows, vocab, passes]);
 
   const shelves = useMemo(() => shelfList(products ?? []), [products]);
   const { setups } = useSetups();
   const surprise = useSurprise(visible.length ? visible : products ?? []);
-  const announced = useSettled(error ? 'Catalog unavailable' : products ? finds(visible.length) : '', 600);
+  const announced = useSettled(error ? 'Catalog unavailable' : products ? finds(visible.length) + (more ? ' loaded' : '') : '', 600);
   const filterKey = `${shelf}|${params.get('room')}|${params.get('type')}|${params.get('tier')}|${params.get('tag')}|${settledSearch}|${sort}`;
   useEffect(() => { setLimit(STEP); }, [filterKey]);
 
@@ -158,7 +161,7 @@ export function BrowsePage() {
     { key: 'type' as const, label: 'Kind', options: (shelf ? typesOn(onShelf) : chosen.type).map(t => [t, typePlural(t)] as [string, string]) },
     { key: 'tier' as const, label: 'Level', options: TIERS.map(t => [t, t === 'value' ? 'Value' : TIER_LABELS[t]] as [string, string]) },
     { key: 'tag' as const, label: 'Good for', options: (shelf ? TAGS : chosen.tag).map(t => [t, t] as [string, string]) },
-  ].map(g => ({ ...g, options: g.options.filter(([v]) => chosen[g.key].includes(v) || onShelf.some(p => has(p, g.key, v))) }))
+  ].map(g => ({ ...g, options: g.options.filter(([v]) => more || chosen[g.key].includes(v) || onShelf.some(p => has(p, g.key, v))) }))
     // One lone option narrows nothing.
     .filter(g => g.options.length > 1 || chosen[g.key].length);
   const chips = groups.map(g => (
@@ -168,34 +171,37 @@ export function BrowsePage() {
         const on = chosen[g.key].includes(value);
         const n = matched.rows.filter(r => passes(r.product, g.key) && has(r.product, g.key, value)).length;
         return (
-          <button key={value} type="button" className="chip-btn" aria-pressed={on} disabled={!n && !on} onClick={() => toggle(g.key, value)}>
-            {label}<small>{n}</small>
+          <button key={value} type="button" className="chip-btn" aria-pressed={on} disabled={!more && !n && !on} onClick={() => toggle(g.key, value)}>
+            {label}{!more && <small>{n}</small>}
           </button>
         );
       })}
     </div>
   ));
 
-  const grouped = !shelf && !search.trim() && !category && sort === 'curated' && visible.length >= GROUP_FROM;
+  const grouped = !remote && !shelf && !term.trim() && !category && sort === 'curated' && visible.length >= GROUP_FROM;
   const capped = grouped && !filtered;
   const card = (p: PublicProduct) => <ProductCard key={p.id} product={p} daily={!filtered && !shelf && daily?.id === p.id} />;
   /** The owner's first setup that uses something from the open shelf. */
   const promo = shelf && !filtered ? setups.find(s => findsIn(s, onShelf).length > 0) : undefined;
 
   return (
-    <PublicPage>
+    <PublicPage browseShelves={remote ? shelves.map(s => s.key) : undefined}>
       <header className="browse-top">
-        <h1><Title>{title ?? text.browseTitle}</Title><small aria-hidden="true">[{products ? String(visible.length).padStart(2, '0') : '…'}]</small></h1>
+        <h1><Title>{title ?? text.browseTitle}</Title><small aria-hidden="true">[{products ? String(visible.length).padStart(2, '0') + (more ? '+' : '') : '…'}]</small></h1>
         {line && <p>{line}</p>}
         <span className="sr-only" aria-live="polite">{announced}</span>
-        {visible.length > 1 && <button type="button" className="text-link" onClick={surprise}><Dices className="text-red" size={20} aria-hidden="true" /> Surprise me</button>}
+        {(!products || visible.length > 1) && <button type="button" className="text-link" disabled={!products} onClick={surprise}><Dices className="text-red" size={20} aria-hidden="true" /> Surprise me</button>}
       </header>
-      <SearchPrompt value={search} onChange={setSearch} dictionary={dictionary} examples={examples} onSubmit={() => {
+      <SearchPrompt loading={!products && !error} value={search} onChange={setSearch} dictionary={dictionary} examples={examples} onSubmit={() => {
         openSection();
         if (matchMedia('(pointer: coarse)').matches) (document.activeElement as HTMLElement | null)?.blur();
         bar.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
       }} />
 
+      {!products && !error && <div className="shelf-bar" aria-hidden="true">
+        <div className="shelf-bar__tools"><div className="placeholder-block h-9 w-56 max-w-full" /></div>
+      </div>}
       {!!products?.length && (
         <>
           <div ref={bar} className="shelf-bar">
@@ -217,7 +223,7 @@ export function BrowsePage() {
               </div>
             </div>
           </div>
-          <SearchReading query={query} search={search} setSearch={setSearch} unpriced={visible.length ? unpriced : 0} />
+          <SearchReading query={query} search={term} setSearch={setSearch} unpriced={visible.length ? unpriced : 0} />
         </>
       )}
       <div ref={top} />
@@ -252,8 +258,11 @@ export function BrowsePage() {
             ))
           ) : (
             <>
-              <div className="find-grid shelf-group">{visible.slice(0, limit).map(card)}</div>
-              {visible.length > STEP && (
+              <div className="find-grid shelf-group">{(remote ? visible : visible.slice(0, limit)).map(card)}</div>
+              {more && !error && <div className="show-more">
+                <button type="button" className="btn" disabled={busy} onClick={next}>{busy ? 'Loading...' : 'Show more'}</button>
+              </div>}
+              {!remote && visible.length > STEP && (
                 <div className="show-more">
                   <span>Showing {Math.min(limit, visible.length)} of {visible.length}</span>
                   <span className="show-more__track" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, limit / visible.length)})` }} /></span>

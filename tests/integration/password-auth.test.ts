@@ -1,3 +1,4 @@
+import { createHmac, pbkdf2Sync, argon2Sync } from 'node:crypto';
 import { describe, it, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestContext, integrationSkipReason, OWNER_EMAIL, SETUP_TOKEN, TURNSTILE_PASS, type Browser, type TestContext } from '../support/testApp';
@@ -36,7 +37,7 @@ describe('owner authentication with email and password', { skip: integrationSkip
     assert.equal(set.status, 200, set.text);
     assert.equal(set.body.hasPassword, true);
     const { rows } = await t.db.query<{ password_hash: string }>('SELECT password_hash FROM owners WHERE email = $1', [OWNER_EMAIL]);
-    assert.match(rows[0]!.password_hash, /^pbkdf2-sha256\$\d+\$[\w-]+\$[\w-]+$/);
+    assert.match(rows[0]!.password_hash, /^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/);
     assert.ok(!rows[0]!.password_hash.includes(PASSWORD));
     assert.equal((await t.browser().get('/api/auth/state')).body.setupOpen, false);
   });
@@ -66,10 +67,17 @@ describe('owner authentication with email and password', { skip: integrationSkip
     const b = t.browser();
     const rec = await b.post('/api/auth/recover', { email: OWNER_EMAIL, code: owner.recoveryCodes[0], turnstileToken: TURNSTILE_PASS });
     assert.equal(rec.status, 200, rec.text);
+    assert.match(rec.headers.get('set-cookie')!, /Max-Age=900/i);
+    const old = b.cookies.get('__Host-rh_session');
+    assert.ok(old);
     assert.equal((await b.get('/api/admin/products')).status, 403, 'recovery session is limited');
     const set = await put(b, '/api/admin/password', { newPassword: 'recovered passphrase 1' });
     assert.equal(set.status, 200, set.text);
     assert.equal(set.body.needsPasskey, false);
+    assert.notEqual(b.cookies.get('__Host-rh_session'), old);
+    const replay = t.browser();
+    replay.cookies.set('__Host-rh_session', old);
+    assert.equal((await replay.get('/api/admin/me')).status, 401);
     assert.equal((await b.get('/api/admin/products')).status, 200, 'hub unlocked');
     assert.equal((await login(t, OWNER_EMAIL, 'recovered passphrase 1')).res.status, 200);
     owner.browser = b;
@@ -118,4 +126,49 @@ describe('first-owner setup with a password', { skip: integrationSkipReason }, (
     assert.equal((await setup(t.browser(), { password: 'a different passphrase' })).status, 403, 'setup is closed');
     assert.equal((await t.browser().post('/api/auth/password-login', { email: OWNER_EMAIL, password: PASSWORD, turnstileToken: TURNSTILE_PASS })).status, 200);
   });
+});
+it('upgrades existing password hashes only after a successful login', { skip: integrationSkipReason }, async () => {
+  const pepper = 'disposable-test-pepper';
+  const ctx = await createTestContext({ RECOVERY_CODE_PEPPER: pepper });
+  try {
+    await ctx.setupOwner();
+    const salt = Buffer.alloc(16, 7);
+    const message = createHmac('sha256', pepper).update('password|' + PASSWORD).digest('hex');
+    const digest = pbkdf2Sync(message, salt, 100000, 32, 'sha256').toString('base64url');
+    const legacy = ['pbkdf2-sha256', '100000', salt.toString('base64url'), digest].join('$');
+    await ctx.db.query('UPDATE owners SET password_hash = $1 WHERE email = $2', [legacy, OWNER_EMAIL]);
+    const stored = async () => (await ctx.db.query<{ password_hash: string }>('SELECT password_hash FROM owners WHERE email = $1', [OWNER_EMAIL])).rows[0]!.password_hash;
+    assert.equal((await login(ctx, OWNER_EMAIL, PASSWORD + 'x')).res.status, 401);
+    assert.equal(await stored(), legacy);
+    const result = await login(ctx, OWNER_EMAIL, PASSWORD);
+    assert.equal(result.res.status, 200);
+    const cookie = result.res.headers.get('set-cookie')!;
+    for (const flag of ['__Host-rh_session=', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/', 'Max-Age=43200']) assert.ok(cookie.includes(flag));
+    assert.doesNotMatch(cookie, /domain=/i);
+    const parts = (await stored()).split('$');
+    assert.equal(parts[1], 'argon2id');
+    const expected = argon2Sync('argon2id', { message, nonce: Buffer.from(parts[4]!, 'base64'), parallelism: 1, memory: 19456, passes: 2, tagLength: 32 });
+    assert.deepEqual(Buffer.from(parts[5]!, 'base64'), expected);
+  } finally { await ctx.close(); }
+});
+it('fails closed on password RPC failure and keeps passkeys available', { skip: integrationSkipReason }, async () => {
+  let calls = 0;
+  const ctx = await createTestContext({}, undefined, undefined, undefined, () => {
+    calls++;
+    throw new Error('private binding error');
+  });
+  try {
+    const { browser } = await ctx.setupOwner();
+    assert.equal(calls, 0);
+    const invalid = await login(ctx, OWNER_EMAIL, PASSWORD, {});
+    assert.equal(invalid.res.status, 400);
+    assert.equal(calls, 0, 'Turnstile must run first');
+    const { res } = await login(ctx, OWNER_EMAIL, PASSWORD);
+    assert.equal(res.status, 503);
+    assert.equal(res.headers.get('set-cookie'), null);
+    assert.doesNotMatch(res.text, /private binding error/);
+    assert.equal((await put(browser, '/api/admin/password', { newPassword: PASSWORD })).status, 503);
+    assert.equal(calls, 2);
+    assert.equal((await browser.get('/api/admin/me')).body.hasPassword, false);
+  } finally { await ctx.close(); }
 });

@@ -1,3 +1,4 @@
+import { serveApi, type Telemetry } from './lib/reliability';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { ZodError, type ZodType } from 'zod';
@@ -12,16 +13,19 @@ import type { ProductImportProvider } from './lib/productImport/contracts';
 import { PAGE_HEADERS } from './lib/pageHeaders';
 
 export interface AppDeps {
+  telemetry?: Telemetry;
+  apiTimeoutMs?: number;
   config: Config;
+  passwords: ReturnType<typeof import('./lib/password').passwordService>;
   limiter: RateLimiter;
   human: HumanCheck;
   images: ImageStore;
   productImporter?: ProductImportProvider;
-  /** Network access for the listing check (tests replace it); defaults to fetch. */
-  listingFetch?: typeof fetch;
+  publish?: import('./lib/jobs').Publish;
   /** The built static site (Cloudflare's ASSETS binding); pages read index.html from it. */
   assets?: { fetch(request: Request): Promise<Response> };
   /** Edge cache for rendered pages (caches.default in production; absent in dev and tests). */
+  catalogRedis?: ReturnType<typeof import('./lib/redisCatalog').redisCatalog>;
   pageCache?: Pick<Cache, 'match' | 'put'>;
   /** Opens the database for one request; close() runs after the response. */
   openDb: () => Db & { close?: () => Promise<void> };
@@ -32,6 +36,7 @@ export type AppEnv = {
     deps: AppDeps;
     db: Db;
     correlationId: string;
+    deadline: AbortSignal;
     session: OwnerSession | null;
   };
 };
@@ -68,8 +73,8 @@ export async function limit(c: Ctx, name: string, key: string, max: number, wind
   let result;
   try {
     result = await limiter.hit(`${name}:${key}`, max, windowSeconds);
-  } catch (err) {
-    console.error(`[${c.get('correlationId')}] rate limiter error: ${err instanceof Error ? err.message : err}`);
+  } catch {
+    console.error({ event: 'rate_limiter_error', correlationId: c.get('correlationId') });
     if (failOpen) return;
     throw new ApiError(503, 'Service temporarily unavailable. Please try again shortly.');
   }
@@ -93,8 +98,10 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     const db = deps.openDb();
     c.set('db', db);
     try {
-      await next();
+      if (c.req.path.startsWith('/api/')) await serveApi(c, next);
+      else await next();
     } finally {
+      if (deps.telemetry?.version) c.header('X-Worker-Version', deps.telemetry.version);
       c.header('X-Correlation-ID', correlationId);
       c.header('X-Content-Type-Options', 'nosniff');
       c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -128,16 +135,26 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       const site = c.req.header('sec-fetch-site');
       if (site === 'cross-site' || site === 'same-site') fail(403, 'Cross-origin request rejected.');
     }
+    // Bound unauthenticated scans and malformed traffic before body parsing or session SQL.
+    if (c.req.path.startsWith('/api/admin/')) await limit(c, 'admin-ip', ipKey(c), 240, 60);
+    if (c.req.path.startsWith('/api/auth/') && c.req.method === 'POST') await limit(c, 'auth-ip', ipKey(c), 60, 60);
+    // Only this binary endpoint reads its own bounded stream, after authentication.
+    if (c.req.method === 'POST' && c.req.path === '/api/admin/products/images/upload') return next();
     const max = c.req.path.startsWith('/api/webhooks/') ? 64 * 1024 : MAX_JSON_BYTES;
     const len = Number(c.req.header('content-length') ?? '0');
     if (len > max) fail(413, 'Request body is too large.');
     if (c.req.raw.body) {
+      const deadline = c.get('deadline');
+      deadline.throwIfAborted();
       const reader = c.req.raw.body.getReader();
+      const cancel = () => { void reader.cancel().catch(() => {}); };
+      deadline.addEventListener('abort', cancel, { once: true });
       const chunks: Uint8Array[] = [];
       let size = 0;
       try {
         for (;;) {
           const { done, value } = await reader.read();
+          deadline.throwIfAborted();
           if (done) break;
           size += value.byteLength;
           if (size > max) {
@@ -147,6 +164,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
           chunks.push(value);
         }
       } finally {
+        deadline.removeEventListener('abort', cancel);
         reader.releaseLock();
       }
       const bytes = new Uint8Array(size);
@@ -175,6 +193,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   });
 
   app.onError((err, c) => {
+    if (c.get('deadline')?.aborted) return c.res;
     const correlationId = c.get('correlationId');
     if (err instanceof ZodError) {
       const fields: Record<string, string> = {};
@@ -191,7 +210,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     if (err instanceof HTTPException) {
       return c.json({ error: err.message || 'Request failed.', correlationId }, err.status);
     }
-    console.error(`[${correlationId}] unhandled error: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
+    console.error({ event: 'unhandled_error', correlationId: c.get('correlationId') });
     return c.json({ error: 'An unexpected error occurred.', correlationId }, 500);
   });
 

@@ -8,7 +8,8 @@ import readline from 'node:readline';
 import { Writable } from 'node:stream';
 import { createPoolDb } from '../worker/db/db';
 import { loadConfig } from '../worker/config';
-import { hashPassword, PASSWORD_MAX, PASSWORD_MIN } from '../worker/lib/password';
+import { localPasswordWork } from '../worker/lib/passwordWork';
+import { passwordService, PASSWORD_MAX, PASSWORD_MIN } from '../worker/lib/password';
 import { describeUrl, devDatabaseUrl, loadEnv } from './env';
 
 const arg = (name: string) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
@@ -58,9 +59,9 @@ if ((await askHidden('Type it again: ')) !== password) {
 console.log(`Updating the ${target} database at ${describeUrl(url)} …`);
 const db = createPoolDb(url);
 try {
-  const hash = await hashPassword(password, pepper);
+  const hash = await passwordService(() => localPasswordWork, pepper).hash(password);
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO owners (email, password_hash, password_updated_at) VALUES ($1, $2, now())
+    `INSERT INTO owners (email, password_hash, password_updated_at, role) VALUES ($1, $2, now(), 'admin')
      ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, password_updated_at = now(), disabled_at = NULL
      RETURNING id`,
     [email, hash]

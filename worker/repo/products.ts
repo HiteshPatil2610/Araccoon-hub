@@ -119,7 +119,7 @@ export async function insertProduct(db: Db, input: ProductInput): Promise<Row> {
 export const nextProductVersion = "greatest(now(), updated_at + interval '1 millisecond')";
 
 export async function updateProduct(db: Db, id: string, patch: Partial<ProductInput>, version: Date): Promise<Row | undefined> {
-  const keys = (Object.keys(patch) as (keyof ProductInput)[]).filter(k => patch[k] !== undefined);
+  const keys = (Object.keys(COLUMNS) as (keyof ProductInput)[]).filter(k => Object.hasOwn(patch, k) && patch[k] !== undefined);
   if (!keys.length) return getProduct(db, id);
   const sets = keys.map((k, i) => `${COLUMNS[k]} = $${i + 2}`);
   // Full form saves include the URL even when only the title changed.
@@ -143,7 +143,10 @@ export async function updateProduct(db: Db, id: string, patch: Partial<ProductIn
   return rows[0];
 }
 
-export async function countImageRefs(db: Db, publicId: string): Promise<number> {
-  const { rows } = await db.query<{ n: string }>('SELECT (SELECT count(*) FROM products WHERE image_public_id = $1) + (SELECT count(*) FROM setups WHERE photo_public_id = $1) AS n', [publicId]);
-  return Number(rows[0]!.n);
+export async function unusedImages(db: Db, ids: string[]): Promise<string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT DISTINCT id FROM unnest($1::text[]) AS images(id)
+     WHERE NOT EXISTS (SELECT 1 FROM products WHERE image_public_id = images.id)
+       AND NOT EXISTS (SELECT 1 FROM setups WHERE photo_public_id = images.id)`, [ids]);
+  return rows.map(row => row.id);
 }

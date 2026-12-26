@@ -10,7 +10,7 @@ import { toProduct } from '../repo/products';
 import { resolveProductUrl } from '../lib/productImport/resolveProductUrl';
 
 export const adminProductImportRoutes = new Hono<AppEnv>();
-adminProductImportRoutes.use('*', requireOwner());
+adminProductImportRoutes.use('*', requireOwner({ access: 'content' }));
 
 adminProductImportRoutes.post('/preview', async c => {
   const ownerId = c.get('session')!.ownerId;

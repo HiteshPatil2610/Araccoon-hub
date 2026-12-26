@@ -12,6 +12,7 @@ import { getPublicCollection, listPublicCollections } from '../repo/collections'
 import { formatProductCopy } from '../../shared/productCopy';
 import { HERO_ART } from '../../shared/heroArt';
 import { BROWSE_META, FINDER_META } from '../../shared/sitePages';
+import { PRIVACY_INTRO, PRIVACY_META, PRIVACY_SECTIONS, PRIVACY_UPDATED } from '../../shared/privacy';
 import { isRoom, roomsOf } from '../../shared/shelves';
 import { findsIn, setupPath, type PublicSetup } from '../../shared/setups';
 import { SETUP_SLUG } from '../../shared/setupSchema';
@@ -35,21 +36,18 @@ const siteOrigin = (c: Ctx) => new URL(c.get('deps').config.environment === 'pro
 const absolute = (c: Ctx, path: string) => (/^https:\/\//.test(path) ? path : `${siteOrigin(c)}${path}`);
 const isProduction = (c: Ctx) => c.get('deps').config.environment === 'production';
 
-let templateCache: string | null = null;
+const templates = new WeakMap<object, string>();
 
 async function template(c: Ctx): Promise<string> {
-  if (templateCache) return templateCache;
   const { assets } = c.get('deps');
+  const cached = assets && templates.get(assets);
+  if (cached) return cached;
   if (!assets) throw new Error('The ASSETS binding is not configured.');
   const res = await assets.fetch(new Request(new URL('/', c.req.url)));
   if (!res.ok) throw new Error(`index.html could not be loaded (${res.status}).`);
   const html = await res.text();
-  if (isProduction(c)) templateCache = html; // fixed per deploy; dev keeps Vite's live version
+  if (isProduction(c)) templates.set(assets, html); // fixed per deploy; dev keeps Vite's live version
   return html;
-}
-
-export function resetPageTemplateCache() {
-  templateCache = null;
 }
 
 type Rendered = { status: 200 | 404; meta: PageMeta; data: { siteText: SiteText; products?: PublicProduct[]; collections?: CollectionSummary[]; setups?: PublicSetup[]; collection?: PublicCollection }; noscript: string; cacheable: boolean };
@@ -57,7 +55,10 @@ type Rendered = { status: 200 | 404; meta: PageMeta; data: { siteText: SiteText;
 /** Serves a page from the edge cache, or renders and caches it. Query strings never vary the HTML. */
 async function servePage(c: Ctx, render: () => Promise<Rendered>) {
   const { pageCache } = c.get('deps');
-  const key = new Request(new URL(c.req.path, siteOrigin(c)).toString());
+  const url = new URL(c.req.path, siteOrigin(c));
+  const version = c.get('deps').telemetry?.version;
+  if (version) url.searchParams.set('release', version);
+  const key = new Request(url);
   const hit = await pageCache?.match(key).catch(() => undefined);
   if (hit) {
     const res = new Response(hit.body, hit);
@@ -71,8 +72,8 @@ async function servePage(c: Ctx, render: () => Promise<Rendered>) {
   let html: string;
   try {
     html = renderPage(await template(c), page.meta, page.data, page.noscript);
-  } catch (err) {
-    console.error(`[${c.get('correlationId')}] page template unavailable: ${err instanceof Error ? err.message : err}`);
+  } catch {
+    console.error({ event: 'page_template_unavailable', correlationId: c.get('correlationId') });
     return c.html('<!doctype html><meta charset="utf-8"><title>Raccoon Hub</title><p>The site is briefly unavailable. Please try again in a moment.</p>', 503, { 'Retry-After': '30', 'Cache-Control': 'no-store' });
   }
   const res = new Response(html, {
@@ -82,13 +83,13 @@ async function servePage(c: Ctx, render: () => Promise<Rendered>) {
   if (pageCache && page.cacheable && page.status === 200) {
     const stored = res.clone();
     stored.headers.set('Cache-Control', `public, max-age=${PAGE_TTL_SECONDS}`);
-    const put = pageCache.put(key, stored).catch(err => console.error(`[${c.get('correlationId')}] page cache put failed: ${err}`));
+    const put = pageCache.put(key, stored).catch(() => console.error({ event: 'page_cache_put_failed', correlationId: c.get('correlationId') }));
     try { c.executionCtx.waitUntil(put); } catch { await put; }
   }
   return res;
 }
 
-const EMBED_MAX = 200;
+const EMBED_MAX = 24;
 
 /** Site text and catalog; a database outage still renders the page (with defaults, uncached). */
 async function loadData(c: Ctx, withProducts: boolean, withCollections = false, ids?: string[]): Promise<{ siteText: SiteText; products: PublicProduct[] | null; collections: CollectionSummary[] | null; setups: PublicSetup[] | null; ok: boolean }> {
@@ -96,14 +97,14 @@ async function loadData(c: Ctx, withProducts: boolean, withCollections = false, 
     const db = c.get('db');
     const [siteText, rows, collections, setups] = await Promise.all([
       getSiteText(db),
-      withProducts ? listProducts(db, { statuses: ['published'], limit: ids?.length ?? EMBED_MAX + 1, ids }) : Promise.resolve(null),
+      withProducts ? listProducts(db, { statuses: ['published'], limit: ids?.length ?? (c.req.path === '/browse' ? EMBED_MAX + 1 : c.req.path === '/' ? 60 : 201), ids }) : Promise.resolve(null),
       withCollections ? listPublicCollections(db) : Promise.resolve(null),
       // Pages that show the whole catalog also show setups.
       withProducts && !ids ? listPublicSetups(db) : Promise.resolve(null),
     ]);
     return { siteText, products: rows ? rows.map(toPublic) : null, collections: collections ? collections.map(({ updatedAt: _updatedAt, ...summary }) => summary) : null, setups: setups ? setups.map(({ updatedAt: _updatedAt, ...setup }) => setup) : null, ok: true };
-  } catch (err) {
-    console.error(`[${c.get('correlationId')}] page data unavailable: ${err instanceof Error ? err.message : err}`);
+  } catch {
+    console.error({ event: 'page_data_unavailable', correlationId: c.get('correlationId') });
     return { siteText: DEFAULT_SITE_TEXT, products: null, collections: null, setups: null, ok: false };
   }
 }
@@ -179,6 +180,22 @@ async function browsingPage(c: Ctx, describe: (finds: PublicProduct[], setups: P
 
 pageRoutes.get('/browse', (c) => servePage(c, () => browsingPage(c, finds => ({ ...BROWSE_META, path: '/browse', heading: 'All finds', finds }))));
 pageRoutes.get('/finder', (c) => servePage(c, () => browsingPage(c, finds => ({ ...FINDER_META, path: '/finder', heading: 'Help me choose', finds }))));
+pageRoutes.get('/privacy', (c) => servePage(c, async () => {
+  const { siteText, ok } = await loadData(c, false);
+  const url = `${siteOrigin(c)}/privacy`;
+  return {
+    status: 200,
+    cacheable: ok,
+    meta: { ...PRIVACY_META, url, image: absolute(c, SHARE_IMAGE), imageAlt: SHARE_IMAGE_ALT, type: 'website', noindex: !isProduction(c), jsonLd: [] },
+    data: { siteText },
+    noscript: [
+      '<h1>Privacy</h1>', `<p>${escapeHtml(PRIVACY_INTRO)}</p>`, `<p>Updated ${PRIVACY_UPDATED}</p>`,
+      ...PRIVACY_SECTIONS.map(s => `<h2>${escapeHtml(s.title)}</h2>${s.text.map(t => `<p>${escapeHtml(t)}</p>`).join('')}${s.list ? `<ul>${s.list.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : ''}`),
+      siteText.privacyEmail ? `<p>Questions: ${escapeHtml(siteText.privacyEmail)}</p>` : '',
+      '<p><a href="/">Raccoon Hub home</a></p>',
+    ].join(''),
+  };
+}));
 pageRoutes.get('/rooms', (c) => servePage(c, () => browsingPage(c, (finds, setups, text) => {
   const rooms = openRooms(finds, setups);
   return {
@@ -279,8 +296,8 @@ pageRoutes.get('/collections/:slug', (c) => servePage(c, async () => {
   try {
     const db = c.get('db');
     [siteText, found] = await Promise.all([getSiteText(db), slug.length <= 70 && COLLECTION_SLUG.test(slug) ? getPublicCollection(db, slug) : Promise.resolve(undefined)]);
-  } catch (err) {
-    console.error(`[${c.get('correlationId')}] page data unavailable: ${err instanceof Error ? err.message : err}`);
+  } catch {
+    console.error({ event: 'page_data_unavailable', correlationId: c.get('correlationId') });
     ok = false;
   }
   if (!ok) {
@@ -442,14 +459,15 @@ pageRoutes.get('/sitemap.xml', async (c) => {
       ...setups.map(s => ({ loc: absolute(c, setupPath(s.slug)), lastmod: s.updatedAt.slice(0, 10) })),
     ];
     finds.push(...rows.map(r => ({ loc: absolute(c, findPath({ id: r.id, title: formatProductCopy(r.title, r.description).title })), lastmod: r.updated_at.toISOString().slice(0, 10) })));
-  } catch (err) {
-    console.error(`[${c.get('correlationId')}] sitemap finds unavailable: ${err instanceof Error ? err.message : err}`);
+  } catch {
+    console.error({ event: 'sitemap_finds_unavailable', correlationId: c.get('correlationId') });
   }
   const latest = ARTICLES.map(a => a.updated ?? a.date).sort().at(-1);
   const urls = [
     { loc: `${siteOrigin(c)}/`, lastmod: undefined as string | undefined },
     { loc: `${siteOrigin(c)}/browse`, lastmod: undefined },
     { loc: `${siteOrigin(c)}/finder`, lastmod: undefined },
+    { loc: `${siteOrigin(c)}/privacy`, lastmod: PRIVACY_UPDATED },
     ...rooms,
     { loc: `${siteOrigin(c)}/articles`, lastmod: latest },
     ...ARTICLES.filter(a => !a.draft).map(a => ({ loc: absolute(c, articlePath(a.slug)), lastmod: a.updated ?? a.date })),

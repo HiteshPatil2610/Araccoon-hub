@@ -1,6 +1,6 @@
 # Project context
 
-Updated 3 November 2026. These files describe **this Cloudflare Worker / React checkout**. Start with [`CLAUDE.md`](../CLAUDE.md) at the repo root, which sets the reading order.
+Updated 27 December 2026. These files describe **this Cloudflare Worker / React checkout**. Start with [`AGENTS.md`](../AGENTS.md) at the repo root, which sets the reading order.
 
 Core files, in reading order:
 
@@ -10,6 +10,13 @@ Core files, in reading order:
 4. [Code standards](code-standards.md) — implementation rules and conventions
 5. [AI workflow rules](ai-workflow-rules.md) — workflow, scoping and delivery
 6. [Progress and verification](progress-tracker.md) — current phase, changes, open questions, next steps
+
+## Operating references
+
+- [Release, queue setup, monitoring and recovery](../docs/reliability.md)
+- [Local publication controls and their limits](../SECURITY.md#public-repository-boundary)
+
+The local v3 branch includes changes awaiting production setup. Use the current summary at the top of the progress tracker to distinguish local checks from deployed behavior.
 
 Reference material:
 

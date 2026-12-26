@@ -58,3 +58,19 @@ service-account*.json
 *.backup
 *.tfstate
 *.tfstate.*
+
+# Offline recovery keys, database exports and local credentials
+*.agekey
+*.age
+*.sql
+*.sql.zip
+*.dump.gz
+*.map
+*.map.gz
+*.map.br
+.npmrc
+.netrc
+.pgpass
+id_rsa
+id_ed25519
+id_ecdsa

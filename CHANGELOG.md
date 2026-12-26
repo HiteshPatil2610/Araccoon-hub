@@ -6,6 +6,13 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 
 ### Rights and privacy
 
+- Added local publication checks for private files, credentials and browser source maps. Repository visibility remains public.
+
+### Operations and interface
+
+- Added queue-backed listing checks and image cleanup, write receipts, provider circuit breakers, request tracing, latency reporting, release checks and backup tooling. See the [rollout guide](docs/reliability.md).
+- Added route and content skeletons, reduced-motion-aware navigation, actionable empty states and optimistic feature controls. Shared layouts adapt to narrow screens.
+
 - Require written permission for reuse of newly covered code and artwork. Preserve prior grants and exclude private production files from Git.
 
 ### Added
@@ -36,6 +43,10 @@ Notable changes to Araccoon Hub. The format follows [Keep a Changelog](https://k
 ### Changed
 
 - The home page's opening is under a second instead of nearly eight: the disc swells, the raccoon rises and the letters ripple in together. It still plays once per visit and is skipped with reduced motion.
+- Privacy page (`/privacy`) listing what is recorded, for how long and who else is involved, with an optional contact email set in the Owner Hub.
+- PC parts is its own shelf; graphics cards moved there from Screens & play.
+- `/r/` links now let Amazon see which site sent the visitor.
+- Updated `es-toolkit`, and replaced `cheerio` in the product import with `htmlparser2` and `css-select`, which clears all known package warnings.
 - New nav bar on every page, in the site's poster lettering: Browse, Setups, Rooms, Help me choose and a search box with instant results, above a strip with every shelf, the open one in crimson. The strip steps aside over the opening screen. On phones and tablets it swipes and folds away while scrolling down.
 - Every page now follows one set of screen sizes (640, 768, 1024, 1280, 1800). Tablets get side-by-side layouts instead of a stretched phone page, the footer holds together on small laptops, and content stops growing at 1600px on large monitors.
 - The pet's panel is redesigned as a speech bubble: search first, then matching finds you can open, shelves with counts, and quieter pet settings.

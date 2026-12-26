@@ -1,17 +1,19 @@
+import { createOnce } from '../lib/idempotency';
+import { readPhoto } from '../lib/imageUpload';
 import { catalogPage } from './catalogPage';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { ApiError, body, fail, limit, type AppEnv, type Ctx } from '../app';
 import { requireOwner } from '../auth/sessions';
 import { audit } from '../lib/audit';
-import { releaseImage } from '../lib/releaseImage';
+import { releaseImage, releaseImages } from '../lib/releaseImage';
 import { getProduct, insertProduct, listProducts, nextProductVersion, toProduct, updateProduct } from '../repo/products';
 import { bulkActionSchema, productInputSchema, productPatchSchema, type ProductPatch } from '../../shared/schemas';
 import { prepareAffiliateLink } from '../lib/affiliateLinks';
-import { checkListings } from '../lib/linkCheck';
+import { enqueueListings } from '../lib/jobs';
 
 export const adminProductRoutes = new Hono<AppEnv>();
-adminProductRoutes.use('*', requireOwner());
+adminProductRoutes.use('*', requireOwner({ access: 'content' }));
 
 const ownerKey = (c: Ctx) => c.get('session')!.ownerId;
 
@@ -47,6 +49,7 @@ async function checkProduct(c: Ctx, input: ProductPatch, current?: NonNullable<A
 
 const listQuery = z.object({
   ...catalogPage,
+  pageSize: catalogPage.pageSize.default(50),
   status: z.enum(['all', 'draft', 'published', 'archived']).default('all'),
   search: z.string().trim().max(100).optional(),
   category: z.string().trim().max(60).optional(),
@@ -55,20 +58,20 @@ const listQuery = z.object({
 adminProductRoutes.get('/', async (c) => {
   const q = listQuery.parse(c.req.query());
   const rows = await listProducts(c.get('db'), {
-    limit: q.pageSize, offset: (q.page - 1) * q.pageSize,
+    limit: q.pageSize + 1, offset: (q.page - 1) * q.pageSize,
     statuses: q.status === 'all' ? ['draft', 'published', 'archived'] : [q.status],
     search: q.search || undefined,
     category: q.category || undefined,
   });
   const { allowedHosts } = c.get('deps').config;
-  return c.json(rows.map(r => toProduct(r, allowedHosts)));
+  c.header('X-Has-More', String(rows.length > q.pageSize));
+  return c.json(rows.slice(0, q.pageSize).map(r => toProduct(r, allowedHosts)));
 });
 
 adminProductRoutes.post('/', async (c) => {
   await limit(c, 'owner-write', ownerKey(c), 60, 60);
   const input = productInputSchema.parse(await checkProduct(c, productInputSchema.parse(await body(c, z.unknown()))));
-  const row = await insertProduct(c.get('db'), input);
-  await audit(c, 'product.create', 'success', row.id);
+  const row = await createOnce(c, 'product.create', input, db => insertProduct(db, input), getProduct);
   return c.json(toProduct(row, c.get('deps').config.allowedHosts), 201);
 });
 
@@ -92,24 +95,25 @@ adminProductRoutes.patch('/:id', async (c) => {
 // Runs one batch of the listing check now (the daily job does the same); a few runs cover a small catalog.
 adminProductRoutes.post('/check-links', async (c) => {
   await limit(c, 'link-check', ownerKey(c), 6, 3600);
-  const result = await checkListings(c.get('db'), c.get('deps').listingFetch ?? ((...args) => fetch(...args)));
-  await audit(c, 'product.links_checked', 'success');
-  return c.json(result);
+  const publish = c.get('deps').publish;
+  if (!publish) fail(503, 'Listing checks are unavailable.');
+  const queued = await enqueueListings(c.get('db'), publish).catch(() => fail(503, 'Could not queue listing checks.'));
+  await audit(c, 'product.links_queued', 'success');
+  return c.json({ queued }, 202);
 });
 
 adminProductRoutes.post('/:id/duplicate', async (c) => {
   await limit(c, 'owner-write', ownerKey(c), 60, 60);
   const src = await getProduct(c.get('db'), c.req.param('id'));
   if (!src) fail(404, 'Product not found.');
-  const row = await insertProduct(c.get('db'), {
+  const row = await createOnce(c, 'product.duplicate', { id: src.id }, db => insertProduct(db, {
     title: `${src.title.slice(0, 190)} (copy)`, description: src.description, category: src.category,
     rating: Number(src.rating), reviewCount: src.review_count, imageUrl: src.image_url, imagePublicId: src.image_public_id, imageFit: src.image_fit,
     affiliateUrl: src.affiliate_url, affiliateTag: src.affiliate_tag, subId: src.sub_id, badge: src.badge, pickNote: src.pick_note,
     brand: src.brand, productType: src.product_type, tier: src.tier, specs: src.specs,
     // A copy is usually another listing or variant, so its price must be checked afresh.
     priceInr: null, featured: false, status: 'draft', sortOrder: src.sort_order,
-  });
-  await audit(c, 'product.duplicate', 'success', row.id);
+  }), getProduct);
   return c.json(toProduct(row, c.get('deps').config.allowedHosts), 201);
 });
 
@@ -134,7 +138,7 @@ adminProductRoutes.post('/bulk', async (c) => {
       'DELETE FROM products WHERE id = ANY($1) RETURNING image_public_id', [ids]
     );
     affected = rows.length;
-    for (const id of new Set(rows.map(row => row.image_public_id))) await releaseImage(c, id);
+    await releaseImages(c, rows.map(row => row.image_public_id));
   } else {
     const set = {
       publish: "status = 'published'", draft: "status = 'draft'", archive: "status = 'archived'",
@@ -146,10 +150,13 @@ adminProductRoutes.post('/bulk', async (c) => {
   return c.json({ affected });
 });
 
-// Signature for a direct browser → Cloudinary upload.
-adminProductRoutes.post('/images/sign', async (c) => {
+adminProductRoutes.post('/images/upload', async (c) => {
   await limit(c, 'upload', ownerKey(c), 30, 60);
   const { images } = c.get('deps');
-  if (!images.configured) fail(503, 'Image uploads are not configured yet (Cloudinary keys).');
-  return c.json(await images.signUpload());
+  if (!images.configured) fail(503, 'Image uploads are not configured yet.');
+  const file = await readPhoto(c.req.raw, c.get('deadline'));
+  const publicId = await images.upload(file).catch(() => null);
+  if (!publicId) fail(502, 'The image service could not save this photo. Try again.');
+  await audit(c, 'product.image_uploaded', 'success', publicId);
+  return c.json({ publicId, url: images.deliveryUrl(publicId) }, 201);
 });

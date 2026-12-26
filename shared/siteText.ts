@@ -19,6 +19,8 @@ type Field = {
   optional?: boolean;
   /** A link: a site path such as /articles or a full https:// address. */
   link?: boolean;
+  /** An email address. */
+  email?: boolean;
   /** The home page order: edited with its own controls, not as text. */
   layout?: boolean;
 };
@@ -133,6 +135,16 @@ export const SITE_TEXT_FIELDS = {
     max: 160,
     multiline: true,
     default: 'A curated shelf of useful desk gear, everyday tech and home finds, each picked by hand.',
+  },
+  privacyEmail: {
+    group: 'Footer',
+    label: 'Privacy page: contact email',
+    help: 'Shown to everyone on the Privacy page, so use an address you are happy to make public. Leave empty to hide it.',
+    max: 120,
+    multiline: false,
+    default: '',
+    optional: true,
+    email: true,
   },
   seoTitle: {
     group: 'Search results',

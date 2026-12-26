@@ -1,3 +1,4 @@
+import { redisCatalog } from '../../worker/lib/redisCatalog';
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestContext, integrationSkipReason, type TestContext } from '../support/testApp';
@@ -6,6 +7,14 @@ describe('traffic and service usage', { skip: integrationSkipReason }, () => {
   let t: TestContext;
   const entries = new Map<string, Response>();
   let offline = false;
+  const redis = new Map<string, string>();
+  const cache = redisCatalog({ url: 'https://redis.example', token: 'test' }, async (_, init) => {
+    if (offline) throw new Error('offline');
+    const [cmd, key, value, mode, ttl] = JSON.parse(String(init?.body));
+    if (cmd === 'GET') return Response.json({ result: redis.get(key) ?? null });
+    if (cmd === 'SET' && mode === 'EX' && ttl === '30') redis.set(key, value);
+    return Response.json({ result: 'OK' });
+  });
   before(async () => {
     t = await createTestContext({}, undefined, {
       async match(key) {
@@ -16,14 +25,14 @@ describe('traffic and service usage', { skip: integrationSkipReason }, () => {
         if (offline) throw new Error('unavailable');
         entries.set((key as Request).url, value);
       },
-    });
+    }, cache);
   });
   after(async () => { await t?.close(); });
 
   it('reuses public reads without sharing visitor headers, filtered results or failures', async () => {
     const first = t.browser();
     const second = t.browser('192.0.2.5');
-    for (const path of ['/api/products', '/api/products?pageSize=250&page=1', '/api/collections', '/api/site-text']) {
+    for (const path of ['/api/products', '/api/products?pageSize=24&page=1', '/api/collections', '/api/site-text']) {
       const a = await first.get(path);
       const b = await second.get(path);
       assert.equal(a.headers.get('x-catalog-cache'), 'MISS');
@@ -36,6 +45,12 @@ describe('traffic and service usage', { skip: integrationSkipReason }, () => {
     assert.equal(filtered.headers.get('x-catalog-cache'), null);
     assert.equal((await first.get('/api/products?pageSize=0')).status, 400);
     assert.equal(entries.size, 4);
+    assert.equal(redis.size, 4);
+    entries.clear();
+    const shared = await second.get('/api/products?pageSize=24&page=1');
+    assert.equal(shared.headers.get('x-catalog-cache'), 'REDIS');
+    assert.equal(shared.headers.get('x-has-more'), 'false');
+    assert.equal((await first.get('/api/products?pageSize=24&page=1')).headers.get('x-catalog-cache'), 'HIT');
     offline = true;
     try {
       assert.equal((await first.get('/api/products')).status, 200);

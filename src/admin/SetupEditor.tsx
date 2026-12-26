@@ -1,3 +1,4 @@
+import { useSettled } from '../lib/useSettled';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { useBlocker } from 'react-router';
 import { ArrowDown, ArrowLeft, ArrowUp, Crosshair, ImagePlus, Plus, X } from 'lucide-react';
@@ -29,6 +30,7 @@ export function SetupEditor({ setup, initial, products, onClose, onSaved }: {
   const [placing, setPlacing] = useState<string | null>(null);
   const [discard, setDiscard] = useState(false);
   const [search, setSearch] = useState('');
+  const term = useSettled(search, 180);
   const busy = useRef(false);
   const summary = useRef<HTMLParagraphElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -37,9 +39,9 @@ export function SetupEditor({ setup, initial, products, onClose, onSaved }: {
 
   const byId = useMemo(() => new Map(products.map(p => [p.id, p])), [products]);
   const available = useMemo(() => {
-    const q = search.trim().toLowerCase(), used = new Set(form.items.map(i => i.productId));
+    const q = term.trim().toLowerCase(), used = new Set(form.items.map(i => i.productId));
     return products.filter(p => !used.has(p.id) && p.status !== 'archived' && (!q || `${p.title} ${p.productType ?? ''} ${p.category}`.toLowerCase().includes(q)));
-  }, [products, form.items, search]);
+  }, [products, form.items, term]);
   const changed = JSON.stringify(form) !== JSON.stringify(setup ? fromSetup(setup) : blankSetup);
 
   // Leaving with unsaved work asks first, whichever way the owner leaves.

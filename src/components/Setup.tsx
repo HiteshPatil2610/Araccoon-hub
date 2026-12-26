@@ -18,8 +18,10 @@ export function FindBoard({ finds, lazy = true }: { finds: readonly PublicProduc
 /** A setup's photo, filling its frame. A missing or broken photo shows the finds instead. */
 export function SetupPhoto({ setup, finds, lazy = true, sizes = '(max-width: 767px) 94vw, (max-width: 1800px) 50vw, 800px' }: { setup: Pick<PublicSetup, 'photoUrl' | 'photoAlt'>; finds: readonly PublicProduct[]; lazy?: boolean; sizes?: string }) {
   const [failed, setFailed] = useState('');
+  const [original, setOriginal] = useState('');
+  const srcSet = setup.photoUrl && setup.photoUrl !== original ? smallerCopies(setup.photoUrl) : undefined;
   if (!setup.photoUrl || failed === setup.photoUrl) return <FindBoard finds={finds} lazy={lazy} />;
-  return <img className="fills-frame" srcSet={smallerCopies(setup.photoUrl)} sizes={sizes} src={setup.photoUrl} alt={setup.photoAlt} loading={lazy ? 'lazy' : 'eager'} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(setup.photoUrl!)} />;
+  return <img className="fills-frame" srcSet={srcSet} sizes={sizes} src={setup.photoUrl} alt={setup.photoAlt} loading={lazy ? 'lazy' : 'eager'} decoding="async" referrerPolicy="no-referrer" onError={() => srcSet ? setOriginal(setup.photoUrl!) : setFailed(setup.photoUrl!)} />;
 }
 
 const count = (n: number) => `${n} ${n === 1 ? 'find' : 'finds'}`;
@@ -44,6 +46,8 @@ export function SetupTile({ setup, products, className = '', as: Heading = 'h2',
 export function PointedPhoto({ setup, items, hot, onHot }: { setup: PublicSetup; items: readonly Placed[]; hot?: string | null; onHot?: (id: string | null) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [original, setOriginal] = useState('');
+  const srcSet = setup.photoUrl && setup.photoUrl !== original ? smallerCopies(setup.photoUrl) : undefined;
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -56,7 +60,7 @@ export function PointedPhoto({ setup, items, hot, onHot }: { setup: PublicSetup;
   if (!setup.photoUrl || failed) return <div className="pointed pointed--board"><FindBoard finds={items.map(i => i.find)} lazy={false} /></div>;
   return (
     <div ref={root} className="pointed">
-      <img srcSet={smallerCopies(setup.photoUrl)} sizes="(max-width: 767px) 100vw, (max-width: 1800px) 60vw, 1000px" src={setup.photoUrl} alt={setup.photoAlt || setup.title} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      <img srcSet={srcSet} sizes="(max-width: 767px) 100vw, (max-width: 1800px) 60vw, 1000px" src={setup.photoUrl} alt={setup.photoAlt || setup.title} decoding="async" referrerPolicy="no-referrer" onError={() => srcSet ? setOriginal(setup.photoUrl!) : setFailed(true)} />
       {items.map(({ find, x, y }, i) => {
         if (x === null || y === null) return null;
         const on = open === find.id;

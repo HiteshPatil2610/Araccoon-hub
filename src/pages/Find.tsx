@@ -18,6 +18,7 @@ import { useSiteText } from '../lib/siteText';
 import { useCatalog } from '../lib/useCatalog';
 import { useSetups } from '../lib/useSetups';
 import { useSurprise } from '../lib/useFindSearch';
+import { FindSkeleton } from '../components/Skeletons';
 import { CatalogStatus, PublicPage } from '../components/PublicPage';
 import { ProductCard, storeLabel } from '../components/ProductCard';
 import { ProductImage } from '../components/ProductImage';
@@ -32,7 +33,7 @@ export function FindPage() {
   const { products, error, retry } = useCatalog();
   const find = useMemo(() => (products ? findBySlug(products, slug) : null), [products, slug]);
   if (find) return <FindView key={find.id} find={find} products={products!} />;
-  return <PublicPage>{products ? <Gone /> : <CatalogStatus products={products} error={error} retry={retry} empty="" />}</PublicPage>;
+  return <PublicPage>{products ? <Gone /> : !error ? <FindSkeleton /> : <CatalogStatus products={products} error={error} retry={retry} empty="" />}</PublicPage>;
 }
 
 function Gone() {
@@ -135,7 +136,7 @@ function FindView({ find, products }: { find: PublicProduct; products: readonly 
       )}
 
       <article className="find-top">
-        <div className="find-top__photo"><ProductImage src={find.imageUrl} fit={find.imageFit} title={find.title} sizes="(max-width: 767px) 94vw, (max-width: 1800px) 50vw, 860px" />{find.badge && <span className="product-card__badge">{find.badge}</span>}</div>
+        <div className="find-top__photo"><ProductImage lazy={false} src={find.imageUrl} fit={find.imageFit} title={find.title} sizes="(max-width: 767px) 94vw, (max-width: 1800px) 50vw, 860px" />{find.badge && <span className="product-card__badge">{find.badge}</span>}</div>
         <div className="find-top__text">
           <p className="card-eyebrow">{[find.brand, find.productType, find.tier && TIER_LABELS[find.tier]].filter(Boolean).join(' · ') || shelfText(text, shelf).name}</p>
           <h1>{cardTitle(find.title)}</h1>

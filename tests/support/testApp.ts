@@ -1,3 +1,5 @@
+import { processJob, type Job } from '../../worker/lib/jobs';
+import { localPasswordWork } from '../../worker/lib/passwordWork';
 // Boots the REAL API (worker/server.ts) against a fresh, uniquely named
 // database on the disposable cluster from globalPostgres.ts. Requests go
 // through Hono's in-process app.request(), with a cookie jar per "browser".
@@ -37,9 +39,7 @@ export function fakeImages(): ImageStore & { destroyed: string[] } {
   return {
     configured: true,
     destroyed,
-    async signUpload() {
-      return { cloudName: FAKE_CLOUD, apiKey: 'k', timestamp: 1, signature: 'sig', folder: 'araccoon-hub/products', uploadPreset: 'p' };
-    },
+    async upload() { return 'araccoon-hub/products/test'; },
     isOwnImage: (url, id) => !!id && id.startsWith('araccoon-hub/products/') && url.startsWith(`https://res.cloudinary.com/${FAKE_CLOUD}/image/upload/`) && url.includes(id),
     deliveryUrl: (id) => `https://res.cloudinary.com/${FAKE_CLOUD}/image/upload/f_auto,q_auto,c_limit,w_1200/${id}`,
     async destroy(id) { destroyed.push(id); return true; },
@@ -101,6 +101,8 @@ export class Browser {
 }
 
 export interface TestContext {
+  replica: () => ReturnType<typeof buildApp>;
+  jobs: Job[];
   app: ReturnType<typeof buildApp>;
   db: ReturnType<typeof createPoolDb>;
   images: ReturnType<typeof fakeImages>;
@@ -110,7 +112,8 @@ export interface TestContext {
   close(): Promise<void>;
 }
 
-export async function createTestContext(env: Partial<RawEnv> = {}, productImporter: ProductImportProvider = createOwnerContentProvider(), pageCache?: Pick<Cache, 'match' | 'put'>): Promise<TestContext> {
+export async function createTestContext(env: Partial<RawEnv> = {}, productImporter: ProductImportProvider = createOwnerContentProvider(), pageCache?: Pick<Cache, 'match' | 'put'>, catalogRedis?: import('../../worker/app').AppDeps['catalogRedis'], passwordWork = () => localPasswordWork,
+  operations: Pick<import('../../worker/app').AppDeps, 'telemetry' | 'apiTimeoutMs'> = {}): Promise<TestContext> {
   const admin = assertDisposableUrl(process.env.TEST_DATABASE_ADMIN_URL!, false);
   const name = `araccoon_test_${crypto.randomBytes(6).toString('hex')}`;
   const adminClient = new pg.Client({ connectionString: admin.toString() });
@@ -134,19 +137,27 @@ export async function createTestContext(env: Partial<RawEnv> = {}, productImport
     AMAZON_ASSOCIATE_TAG: 'amazon.in=test-21,amazon.com=test-20',
     ...env,
   });
-  const app = buildApp({
+  const jobs: Job[] = [];
+  const replica = () => buildApp({
+    async publish(batch) {
+      for (const job of batch) {
+        if (job.kind === 'cleanup') await processJob(db, images, fetch, job);
+        else jobs.push(job);
+      }
+    },
+    ...operations, passwordWork,
     config,
     productImporter,
     limiter: memoryLimiter(),
     human: { verify: async (token) => token === TURNSTILE_PASS },
     images,
     assets: fakeAssets(),
-    pageCache,
+    pageCache, catalogRedis,
     openDb: () => ({ query: db.query, tx: db.tx }), // shared pool; no per-request close
   });
 
   const ctx: TestContext = {
-    app, db, images,
+    replica, jobs, app: replica(), db, images,
     browser: (ip) => new Browser(ctx, ip),
     async setupOwner() {
       const browser = ctx.browser();

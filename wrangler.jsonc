@@ -23,6 +23,7 @@
 			"/articles/*",
 			"/browse",
 			"/finder",
+			"/privacy",
 			"/rooms",
 			"/rooms/*",
 			"/setups",
@@ -41,6 +42,29 @@
 			"id": "8e1b9a4683c54e6eb5a7469c2bf55859"
 		}
 	],
+	"durable_objects": {
+		"bindings": [
+			{ "name": "PASSWORD_COORDINATOR", "class_name": "PasswordCoordinator" }
+		]
+	},
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["PasswordCoordinator"] }
+	],
+	"queues": {
+		"producers": [
+			{ "binding": "JOBS", "queue": "araccoon-jobs" }
+		],
+		"consumers": [
+			{
+				"queue": "araccoon-jobs",
+				"max_batch_size": 1,
+				"max_batch_timeout": 1,
+				"max_concurrency": 4,
+				"max_retries": 3,
+				"dead_letter_queue": "araccoon-failed"
+			}
+		]
+	},
 	"triggers": {
 		// Daily maintenance (retention purge, expired sessions/challenges). Free plan: max once per day.
 		"crons": [
@@ -59,7 +83,12 @@
 			"ENVIRONMENT": "preview"
 		}
 	},
+	"analytics_engine_datasets": [{ "binding": "API_LATENCY", "dataset": "araccoon_api" }],
+	"version_metadata": { "binding": "RELEASE" },
 	"observability": {
-		"enabled": true
+		"enabled": true,
+		"redact_query_string": true,
+		"logs": { "enabled": true, "invocation_logs": false },
+		"traces": { "enabled": true, "head_sampling_rate": 0.05 }
 	}
 }
