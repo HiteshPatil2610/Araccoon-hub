@@ -36,7 +36,7 @@ The theme switch is a crimson curtain (12 November 2026, replacing the 11 Novemb
 
 ## Storefront
 
-**24 December 2026 — nav bar.** `src/components/Navbar.tsx` (`--nav-bar`, `--nav-row`; sticky parts use `--nav-stuck`). All words in the bar are Bebas capitals; no outlined circles. Top row: logo, Browse (opens the panel), Setups, Rooms, Help me choose, search, Stash, theme. The search (`NavSearch`) is a small version of the catalog prompt: soft fill and a round crimson button; it lists the first five finds, and Enter opens the shelf or the results. Below sits the shelf strip (`--nav-strip`: black in light mode, raised grey in dark) with All finds and every shelf, the open one filled crimson. Over the hero and under the open menu the bar is one row, so the wordmark has room. Below 1024px: search and menu buttons, and the strip swipes and folds while scrolling down. On Browse the search button goes to the page's own search. Under 480px tall the strip is hidden.
+**27 December 2026 — navigation.** One fixed row with the logo, Browse, Setups, Rooms, Help me choose, search, Stash and theme. Browse opens the category panel with All finds and the active shelf underlined. Below 1024px use the Menu and Search buttons. Browse uses its own catalog search. Sticky controls follow the single header height.
 
 **24 December 2026 — screen sizes.** One set for all CSS and Tailwind classes: phone below 640, large phone 640, tablet 768, laptop 1024, desktop 1280, wide 1800 (`tests/unit/breakpoints.test.ts` fails on any other width). Phones are one column with sideways rows; tablets keep two columns, with the menu button and the filter sheet; the full nav and filter chips start at 1024. `--page-gutter` grows so content stops at 1600px while colour bands and the hero stay full width. Use a container query, not a new breakpoint, when a part depends on its own width (card facts). The hero also uses aspect ratios because it fills the screen.
 
@@ -67,7 +67,7 @@ The theme switch is a crimson curtain (12 November 2026, replacing the 11 Novemb
 
 Quick View keeps its close control in a fixed header. Product names occupy two lines inside the scrolling area, with a full-title toggle only when the name overflows. The image height is limited on phones, and the product column scrolls normally in short landscape windows.
 
-Catalog navigation shows 24 finds per page and 50 products per owner page. When the full catalog is unavailable, unfiltered Browse uses a grid and Show more. A plus sign marks a partial count, the shelf strip reflects loaded finds and filter counts wait for the full catalog. Search matching waits 180 ms after typing, while Enter uses the current text. Filters reset pagination, and owner selection is limited to the current page.
+Catalog navigation shows 24 finds per page and 50 products per owner page. When the full catalog is unavailable, unfiltered Browse uses a grid and Show more. A plus sign marks a partial count, filter counts wait for the full catalog. Search matching waits 180 ms after typing, while Enter uses the current text. Filters reset pagination, and owner selection is limited to the current page.
 
 Header includes identity, Browse, Owner Hub and a named theme control, plus a keyboard skip link. Search lives beside catalog discovery rather than competing with header navigation. The hero says what the site sells: the default taglines read “Desk gear. Daily tech.” and “Useful home finds. Odd little upgrades.” (owner-editable in Site text), and the hero title's accessible name is “Raccoon Hub: desk gear, everyday tech, and useful home finds.” Its curiosity board draws only explicitly featured records with nonempty image URLs, newest first with ID ties, maximum three. Narrow screens show one preview; none/one/two records adapt without filler cards. Every preview opens the existing quick-view dialog. The Browse CTA scrolls to and focuses the catalog heading, respecting reduced motion.
 
@@ -125,3 +125,12 @@ No full WCAG conformance claim is made. True 200% browser zoom, assistive-techno
 
 ### Loading and navigation (27 Dec 2026)
 PageFrame keeps the previous page visible during navigation, shows progress and fades in the next main region. Reduced motion skips transitions, as do the existing hero entrance, list flaps and filter changes. Shared grid, detail and row placeholders follow the content geometry. Product feature stars update immediately and revert on rejected writes. Catalog empties link to the journal. The latest local Chrome checks exercised responsive routes from 320 through 2560 CSS pixels, slow and empty catalogs, save button geometry, rejected feature changes, and both motion preferences. These are simulated viewports. Keep the five shared CSS widths and use intrinsic sizing for narrow cards.
+
+### Browse list view (27 Dec 2026)
+List mode stacks full-width product rows, independent of the responsive tile grid. Each row has a thumbnail, a centered text group and a separate bookmark. On tablets and desktops leave space at the right for Scout in its default position. If the window narrows while List is selected, keep the switch available for returning to Grid.
+
+### Storefront refresh (27 Dec 2026)
+
+New home layouts put Shop the setup after the hero. Honor any saved owner order and visibility. Preview up to three marked products on the uncropped setup photograph, with numbered rows, direct links and independent Stash actions. The full setup keeps every item. Without points, use a linked photo or product board. Category tabs use existing product thumbnails, counts and keyboard navigation. The single Browse menu includes a featured setup and room links. Scout temporarily clears overlapping homepage controls.
+
+Room cards prefer owner photography. Living Room uses original editorial artwork in 480px and 1200px WebP versions when a photo is unavailable. Other rooms retain the product board fallback. Never use the room illustration as product evidence. Product summaries prioritize available structured facts in a consistent order without changing saved specifications.

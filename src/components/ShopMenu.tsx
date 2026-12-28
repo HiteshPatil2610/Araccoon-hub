@@ -9,6 +9,8 @@ import { useSetups } from '../lib/useSetups';
 import { RoomPhoto } from '../pages/Rooms';
 import { shelfList, typesOn } from '../lib/shelfList';
 import { useCatalog } from '../lib/useCatalog';
+import { setupPath } from '../../shared/setups';
+import { SetupPhoto } from './Setup';
 import { ProductImage } from './ProductImage';
 
 /**
@@ -21,8 +23,10 @@ export function ShopMenu({ open, onClose, opener }: { open: boolean; onClose: (r
   const shelves = useMemo(() => shelfList(products ?? []), [products]);
   const { setups } = useSetups({ enabled: open });
   const text = useSiteText();
+  const feature = setups.find(s => s.photoUrl);
   const rooms = useMemo(() => openRooms(products ?? [], setups), [products, setups]);
   const { pathname, search } = useLocation();
+  const shelf = pathname === '/browse' ? new URLSearchParams(search).get('shelf') ?? '' : null;
   const close = useRef(onClose);
   close.current = onClose;
   const seen = useRef(false); // load the room photos on the first opening
@@ -60,7 +64,7 @@ export function ShopMenu({ open, onClose, opener }: { open: boolean; onClose: (r
                     const types = typesOn(finds), cover = finds.find(f => f.imageUrl);
                     return (
                       <li key={key}>
-                        <Link to={`/browse?shelf=${key}`} className="shop-menu__shelf">
+                        <Link to={`/browse?shelf=${key}`} className="shop-menu__shelf" aria-current={shelf === key ? 'page' : undefined}>
                           <span className="thumb">{seen.current && <ProductImage src={cover?.imageUrl ?? ''} fit={cover?.imageFit} title={shelfText(text, key).name} compact />}</span>
                           <strong>{shelfText(text, key).name}</strong><small>{finds.length}</small>
                         </Link>
@@ -81,10 +85,18 @@ export function ShopMenu({ open, onClose, opener }: { open: boolean; onClose: (r
               <div className="shop-menu__rooms">{rooms.map(r => <Link key={r.key} to={`/rooms/${r.key}`}>{seen.current && <span className="photo-tile__frame"><RoomPhoto room={r} sizes="(max-width: 767px) 45vw, 240px" /></span>}{roomText(text, r.key).name}</Link>)}</div>
             </nav>
           )}
-          <nav aria-label="More ways in" className="shop-menu__more">
-            <Link to="/browse">All finds <ArrowRight size={18} aria-hidden="true" /></Link>
+          {seen.current && feature && (
+            <Link className="shop-menu__feature" to={setupPath(feature.slug)}>
+              <span className="photo-tile__frame"><SetupPhoto setup={{ ...feature, photoAlt: '' }} finds={[]} sizes="(max-width: 1023px) 94vw, 28vw" /></span>
+              <span><small className="card-eyebrow">Featured setup</small><strong>{feature.title}</strong></span>
+              <ArrowRight size={20} aria-hidden="true" />
+            </Link>
+          )}
+          <nav aria-label="Discover" className="shop-menu__more">
+            <Link to="/browse" aria-current={shelf === '' ? 'page' : undefined}>All finds <ArrowRight size={18} aria-hidden="true" /></Link>
             {setups.length > 0 && <Link to="/setups">Setups <ArrowRight size={18} aria-hidden="true" /></Link>}
             <Link to="/finder">Help me choose <ArrowRight size={18} aria-hidden="true" /></Link>
+            <Link to="/rooms" className="shop-menu__phone">Rooms <ArrowRight size={18} aria-hidden="true" /></Link>
             <Link to="/articles" className="shop-menu__phone">Journal <ArrowRight size={18} aria-hidden="true" /></Link>
           </nav>
         </div>

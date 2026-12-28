@@ -138,13 +138,14 @@ npm run dev                           # http://localhost:5173
 | `npm run dev` | Vite + the Worker in the real `workerd` runtime, pointed at the dev database |
 | `npm run typecheck` | Strict TypeScript for client, Worker and tests |
 | `npm test` | Unit and integration tests against a throwaway Postgres cluster (never `.env`); visibly skips integration suites if PostgreSQL is unavailable |
+| `npm run test:email` | Rehearse a staff invite and recovery-code regeneration in disposable PostgreSQL. Prints simulator payloads without sending. See [email testing](docs/reliability.md#email-testing). |
 | `npm run test:security` | Full suite including adversarial security tests; fails if PostgreSQL integration tests cannot run |
 | `npm run test:password-runtime` | Build and exercise password setup, login, rotation and legacy upgrades through local Wrangler, the Durable Object and disposable Postgres |
 | `npm run test:responsive` | Build, then test the storefront and Owner Hub at six viewport sizes, and shelves, rooms, setups and the finder on desktop and phone. Needs PostgreSQL and Chrome (or `CHROME_CHANNEL=msedge`). Uses only disposable test data |
 | `npm run check:publication` | Check Git's index for private paths and common credential patterns |
 | `npm run check:assets` | Check public assets and browser output after building |
 | `npm run build` | Type-check, build for production and check browser output |
-| `npm run db:migrate -- --target=dev\|prod` | Apply versioned migrations (you must name the target) |
+| `npm run db:migrate -- --target=dev\|prod` | Apply versioned migrations. On configured Windows machines, `LOCAL_RECOVERY_CHECK=1` requires a successful private backup drill before production migration. |
 | `npm run articles` | Compile `content/articles/*.md` (also runs before build, typecheck and test, and during dev) |
 | `npm run deploy` | Type-check, database tests, build, publish and verify with [automatic rollback](docs/reliability.md) |
 

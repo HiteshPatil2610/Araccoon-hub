@@ -45,6 +45,23 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
   let actionAt = -Infinity;
   let timer = 0, frame = 0;
 
+  // Give the homepage controls room without changing the visitor's saved pet position.
+  const home = pet.closest('.cd-storefront')?.querySelector('main');
+  let checkFrame = 0;
+  function checkControls() {
+    if (!home || checkFrame || drag) return;
+    checkFrame = requestAnimationFrame(() => {
+      checkFrame = 0;
+      const box = pet.getBoundingClientRect();
+      const controls = home.querySelectorAll('.lead-setup .point, .lead-setup .save-disc, .shelf-tab, .shelf-line a, .home-section .product-card__save');
+      const overlaps = Array.from(controls).some(control => {
+        const r = control.getBoundingClientRect();
+        return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+      });
+      pet.classList.toggle('is-over-control', overlaps);
+    });
+  }
+
   function place() {
     const { width, height, left, top } = viewport();
     const size = pet.offsetWidth;
@@ -54,6 +71,7 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
       el.style.top = Math.round(top + b) + 'px';
     }
     at(pet, x, y);
+    checkControls();
     if (!hint.hidden) at(hint, clamp(x + (size - hint.offsetWidth) / 2, 6, width - hint.offsetWidth - 6), y > hint.offsetHeight ? y - hint.offsetHeight : y + size);
     if (panel.hidden) return;
     const right = width - x - size, below = height - y - size;
@@ -158,6 +176,7 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
     ignoreClick = drag.moved;
     if (drag.moved) { landing = performance.now(); save(); }
     drag = null;
+    checkControls();
     wake();
   }
   pet.addEventListener('pointerup', release, { signal });
@@ -179,6 +198,12 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
   }, { signal });
   for (const type of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'scroll', 'keydown', 'input']) window.addEventListener(type, busy, { signal, passive: true, capture: true });
   const resize = new ResizeObserver(place);
+  if (home) {
+    resize.observe(home);
+    window.addEventListener('scrollend', checkControls, { signal });
+    home.addEventListener('transitionend', checkControls, { signal });
+    window.addEventListener('scroll', checkControls, { signal, passive: true });
+  }
   resize.observe(panel);
   resize.observe(pet);
   window.addEventListener('resize', place, { signal });
@@ -204,6 +229,6 @@ export function mountScout(pet: HTMLButtonElement, panel: HTMLElement, hint: HTM
       render();
     },
     found() { until = performance.now() + 1400; render(); },
-    dispose() { stop(); events.abort(); resize.disconnect(); isolation.disconnect(); },
+    dispose() { cancelAnimationFrame(checkFrame); stop(); events.abort(); resize.disconnect(); isolation.disconnect(); },
   };
 }

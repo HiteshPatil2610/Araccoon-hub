@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardTitle, shelves } from '../../src/lib/discovery';
+import { cardSummary, cardTitle, shelves } from '../../src/lib/discovery';
 import { comparisonCandidates } from '../../src/lib/compare';
 
 test('legacy imports can be browsed without modifying owner categories', () => {
@@ -16,6 +16,13 @@ test('short display copy leaves the full product title intact', () => {
   assert.equal(cardTitle('Logitech G304 - Wireless Gaming Mouse'), 'Logitech G304');
   assert.equal(cardTitle('Monitor, 120 Hz, black'), 'Monitor');
   assert.equal(cardTitle('USB-C hub'), 'USB-C hub');
+});
+
+test('mouse summaries prioritize verified connection and weight without reordering saved specs', () => {
+  const specs = [{ name: 'Buttons', value: '6' }, { name: 'weight', value: '80 g' }, { name: 'Connection', value: 'Wireless' }];
+  assert.equal(cardSummary({ productType: 'Mouse', specs, description: '' }), 'Wireless · 80 g');
+  assert.equal(specs[0]!.name, 'Buttons');
+  assert.equal(cardSummary({ productType: 'Mouse', specs: specs.slice(0, 1), description: '' }), 'Buttons 6');
 });
 
 test('comparison needs two matching products with specs', () => {

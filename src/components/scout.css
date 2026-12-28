@@ -9,6 +9,8 @@
 }
 .scout .scout-pet canvas { width: 100%; height: 100%; opacity: 1; image-rendering: pixelated; pointer-events: none; }
 .dark .scout-pet canvas { filter: drop-shadow(1px 0 #ffffff90) drop-shadow(-1px 0 #ffffff90) drop-shadow(0 1px #ffffff80) drop-shadow(0 -1px #ffffff80); }
+.scout .scout-pet.is-over-control[aria-expanded=false]:not(:focus-visible, :active, .is-held) { opacity: 0; pointer-events: none; }
+.scout-pet.is-over-control + .scout-hello { visibility: hidden; }
 .scout-pet:active { cursor: grabbing; }
 .scout-pet.is-held canvas { transform: translateY(calc(-1 * var(--lift, 0px))); }
 .scout-pet.is-held::before { content: ''; position: absolute; left: 30%; bottom: 1px; width: 40%; height: 5px; border-radius: 50%; background: #8885; }

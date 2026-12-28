@@ -26,8 +26,7 @@
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px; --space-9: 96px; --space-10: 128px;
   --page-gutter: max(clamp(16px, 3.9vw, 72px), (100vw - 1600px) / 2); --page-max: 100%;
-  /* The bar's two rows. Sticky parts sit under --nav-stuck, which shrinks when the shelf row folds away. */
-  --nav-bar: 72px; --nav-row: 44px; --nav-height: calc(var(--nav-bar) + var(--nav-row)); --nav-stuck: var(--nav-height);
+  --nav-bar: 72px; --nav-height: var(--nav-bar); --nav-stuck: var(--nav-height);
   --radius-xs: 4px; --radius-s: 10px; --radius-m: 16px; --radius-l: 22px; --radius-frame: 18px; --radius-pill: 999px;
 
   --shadow-card: 0 18px 40px rgba(0,0,0,.35);
@@ -41,17 +40,15 @@
   --stagger-step: 120ms;
   --photo: #F5F5F4; /* behind product photos, in both themes: packshots come on white */
 }
-@media (max-width: 1023px) { :root { --nav-bar: 62px; } :root[data-nav=folded] { --nav-stuck: var(--nav-bar); } }
-@media (max-width: 639px) { :root { --nav-bar: 58px; --nav-row: 44px; } }
-/* A phone on its side has no height to spare for the shelf row. */
-@media (max-height: 480px) { :root { --nav-bar: 56px; --nav-row: 0px; } .cd-nav__shelves { display: none !important; } }
+@media (max-width: 1023px) { :root { --nav-bar: 62px; } }
+@media (max-width: 639px) { :root { --nav-bar: 58px; } }
+@media (max-height: 480px) { :root { --nav-bar: 56px; } }
 
 /* ---- Semantic theme: flat white page (light) / flat black page (dark), one crimson accent ---- */
 :root {
   --background: var(--cd-white);
   --nav-bg: rgba(255, 255, 255, .94);
   --foreground: var(--cd-black);
-  --nav-strip: var(--cd-black); --on-nav-strip: var(--cd-white); /* the shelf strip under the nav bar */
   --card: var(--cd-white);
   --muted: var(--cd-gray-100);
   --muted-text: var(--cd-ink-500);
@@ -74,7 +71,6 @@
 }
 
 :root.dark {
-  --nav-strip: var(--muted); --on-nav-strip: var(--foreground);
   --background: var(--cd-black);
   --nav-bg: rgba(10, 10, 10, .92);
   --foreground: var(--cd-white);
@@ -320,13 +316,13 @@ html.theme-transitioning .cd-nav::before { transition: none !important; }
 .cd-nav--over-dark { --nav-bg: var(--stage-nav); --nav-line: transparent; color: var(--stage-fg); }
 /* Animate the controls, not their parent: the fixed mobile menu retains its viewport anchor. */
 .cd-nav--intro:not(.cd-nav--intro-shown)::before,
-.cd-nav--intro:not(.cd-nav--intro-shown) :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__shelves, .cd-nav__inner > div > :is(a, button)),
+.cd-nav--intro:not(.cd-nav--intro-shown) :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__inner > div > :is(a, button)),
 .cd-hero__meta--intro:not(.cd-hero__meta--shown) {
   opacity: 0; transform: translateY(-14px);
 }
 @media (prefers-reduced-motion: no-preference) {
   .cd-nav--intro-shown::before,
-  .cd-nav--intro-shown :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__shelves, .cd-nav__inner > div > :is(a, button)),
+  .cd-nav--intro-shown :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__inner > div > :is(a, button)),
   .cd-hero__meta--shown {
     animation: hero-nav-arrive 340ms var(--ease-hero, var(--ease-cine)) var(--nav-entry-delay) backwards;
   }
@@ -337,8 +333,8 @@ html.theme-transitioning .cd-nav::before { transition: none !important; }
 }
 .cd-nav--intro:focus-within::before,
 .cd-nav--intro:not(.cd-nav--over-dark)::before,
-.cd-nav--intro:focus-within :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__shelves, .cd-nav__inner > div > :is(a, button)),
-.cd-nav--intro:not(.cd-nav--over-dark) :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__shelves, .cd-nav__inner > div > :is(a, button)),
+.cd-nav--intro:focus-within :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__inner > div > :is(a, button)),
+.cd-nav--intro:not(.cd-nav--over-dark) :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__inner > div > :is(a, button)),
 .cd-hero__meta--intro:focus-within {
   opacity: 1 !important; transform: none !important; transition: none;
 }
@@ -716,7 +712,7 @@ html.theme-transitioning .cd-nav::before { transition: none !important; }
   .cd-hero__disc-fill { animation: none !important; }
   .poster-title__glyph { animation: none !important; }
   .cd-nav--intro::before,
-  .cd-nav--intro :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__shelves, .cd-nav__inner > div > :is(a, button)) { opacity: 1; transform: none; }
+  .cd-nav--intro :is(.cd-nav__inner > a, .cd-nav__links, .nav-search, .cd-nav__inner > div > :is(a, button)) { opacity: 1; transform: none; }
 }
 
 /* The hero keeps its shared entrance timing without scroll-triggered reveals. */

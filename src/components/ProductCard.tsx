@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useId } from 'react';
 import { Link } from 'react-router';
 import { Bookmark } from 'lucide-react';
 import { ProductImage } from './ProductImage';
@@ -19,7 +19,7 @@ export function storeLabel(store: string) {
 /** The bookmark disc: saves to the list used last, or opens the list picker for a saved find. */
 export function SaveDisc({ product }: { product: PublicProduct }) {
   const save = useSaveToList(product);
-  const pickerId = `save-${product.id}`;
+  const pickerId = useId();
   return (
     <span className={`save-disc ${save.open ? 'is-picking' : ''}`}>
       <button ref={save.trigger} type="button" onClick={save.press} aria-expanded={save.open} aria-controls={save.open ? pickerId : undefined}
@@ -62,7 +62,7 @@ export const ProductCard = memo(function ProductCard({ product, daily, from }: {
       </div>
       <SaveDisc product={product} />
       <span className="product-card__category">
-        {product.productType ?? shelfText(text, shelfOf(product)).name}{product.tier && <> · {TIER_LABELS[product.tier]}</>}
+        {product.productType ?? shelfText(text, shelfOf(product)).name}{product.tier && <span className="product-card__tier">{TIER_LABELS[product.tier]}</span>}
       </span>
       <h3 className="product-card__title line-clamp-2">
         <Link id={`p-${product.id}`} to={findPath(product)} state={{ from }} className="product-card__link">{cardTitle(product.title)}</Link>

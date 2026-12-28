@@ -1,16 +1,15 @@
 import { GridSkeleton } from './Skeletons';
 import { Link } from 'react-router';
-import type { Shelf } from '../../shared/shelves';
 import type { ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Footer, Announcement } from './SiteChrome';
 import { Navbar } from './Navbar';
 
 /** Nav, footer and the padded main column shared by every page except the home page. */
-export function PublicPage({ children, wide = false, browseShelves }: { browseShelves?: Shelf[]; children: ReactNode; /** Pages that manage their own side padding. */ wide?: boolean }) {
+export function PublicPage({ children, wide = false }: { children: ReactNode; /** Pages that manage their own side padding. */ wide?: boolean }) {
   return (
     <div className="relative min-h-screen flex flex-col">
-      <Navbar browseShelves={browseShelves} />
+      <Navbar />
       <main id="main" tabIndex={-1} className={`public-page relative flex-1 w-full max-w-[var(--page-max)] mx-auto pb-20 ${wide ? 'pt-[var(--nav-height,96px)]' : 'px-[var(--page-gutter)] pt-[calc(var(--nav-height,96px)+40px)]'}`}>
         {children}
       </main>

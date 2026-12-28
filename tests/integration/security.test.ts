@@ -40,6 +40,17 @@ describe('adversarial registration and concurrency', { skip: integrationSkipReas
     assert.equal((await b.browser.post('/api/auth/invite/verify', b.input)).status, 200);
   });
 
+  it('rejects expired invitations before and after a passkey challenge is issued', async () => {
+    const email = 'expired-invite@example.test';
+    const a = await invite(email);
+    await t.db.query("UPDATE owner_invites SET expires_at = now() - interval '1 minute' WHERE email = $1", [email]);
+    const retry = await t.browser().post('/api/auth/invite/options', { token: a.token, turnstileToken: TURNSTILE_PASS });
+    assert.equal(retry.status, 400);
+    assert.equal((await a.browser.post('/api/auth/invite/verify', a.input)).status, 400);
+    assert.equal((await a.browser.get('/api/admin/me')).status, 401);
+    assert.equal((await t.db.query('SELECT id FROM passkeys WHERE id = $1', [a.input.response.id])).rowCount, 0);
+  });
+
   it('rejects an invitation when the account was disabled after options were issued', async () => {
     const a = await invite('disabled-pending@example.test');
     const { rows } = await t.db.query<{ id: string }>('SELECT id FROM owners WHERE email = $1', ['disabled-pending@example.test']);

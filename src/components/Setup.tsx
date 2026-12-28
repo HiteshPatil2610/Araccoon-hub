@@ -43,7 +43,7 @@ export function SetupTile({ setup, products, className = '', as: Heading = 'h2',
  * The owner's photo at its own shape with a point on each find they marked, so points always sit where they were
  * put. Pointing, tapping or tabbing to one shows its find. `hot` is a find highlighted from the list beside it.
  */
-export function PointedPhoto({ setup, items, hot, onHot }: { setup: PublicSetup; items: readonly Placed[]; hot?: string | null; onHot?: (id: string | null) => void }) {
+export function PointedPhoto({ setup, items, hot, onHot, onSelect, lazy = false }: { setup: PublicSetup; items: readonly Placed[]; hot?: string | null; onHot?: (id: string | null) => void; onSelect?: (id: string | null) => void; lazy?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [original, setOriginal] = useState('');
@@ -51,23 +51,24 @@ export function PointedPhoto({ setup, items, hot, onHot }: { setup: PublicSetup;
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(null); };
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
+    const close = () => { setOpen(null); onSelect?.(null); };
+    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) close(); };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
-  }, [open]);
-  if (!setup.photoUrl || failed) return <div className="pointed pointed--board"><FindBoard finds={items.map(i => i.find)} lazy={false} /></div>;
+  }, [open, onSelect]);
+  if (!setup.photoUrl || failed) return <div className="pointed pointed--board"><FindBoard finds={items.map(i => i.find)} lazy={lazy} /></div>;
   return (
     <div ref={root} className="pointed">
-      <img srcSet={srcSet} sizes="(max-width: 767px) 100vw, (max-width: 1800px) 60vw, 1000px" src={setup.photoUrl} alt={setup.photoAlt || setup.title} decoding="async" referrerPolicy="no-referrer" onError={() => srcSet ? setOriginal(setup.photoUrl!) : setFailed(true)} />
+      <img loading={lazy ? 'lazy' : 'eager'} srcSet={srcSet} sizes="(max-width: 767px) 100vw, (max-width: 1800px) 60vw, 1000px" src={setup.photoUrl} alt={setup.photoAlt || setup.title} decoding="async" referrerPolicy="no-referrer" onError={() => srcSet ? setOriginal(setup.photoUrl!) : setFailed(true)} />
       {items.map(({ find, x, y }, i) => {
         if (x === null || y === null) return null;
         const on = open === find.id;
         return (
-          <span key={find.id} className={`point ${on ? 'is-open' : ''} ${hot === find.id ? 'is-hot' : ''} ${x > 50 ? 'point--flip' : ''}`} style={{ left: `${x}%`, top: `${y}%` }}
+          <span key={find.id} data-low={y > 50 || undefined} className={`point ${on ? 'is-open' : ''} ${hot === find.id && !open ? 'is-hot' : ''} ${x > 50 ? 'point--flip' : ''}`} style={{ left: `${x}%`, top: `${y}%` }}
             onPointerEnter={e => { if (e.pointerType === 'mouse') onHot?.(find.id); }} onPointerLeave={() => onHot?.(null)}>
-            <button type="button" aria-expanded={on} aria-label={`${i + 1}: ${cardTitle(find.title)}`} onClick={() => setOpen(on ? null : find.id)}><span>{i + 1}</span></button>
+            <button type="button" aria-expanded={on} aria-label={`${i + 1}: ${cardTitle(find.title)}`} onClick={() => { const next = on ? null : find.id; setOpen(next); onSelect?.(next); }}><span>{i + 1}</span></button>
             <Link to={findPath(find)} className="point__label" tabIndex={on ? 0 : -1}>
               <span className="point__photo"><ProductImage src={find.imageUrl} fit={find.imageFit} title={find.title} compact /></span>
               <span>{cardTitle(find.title)}</span>

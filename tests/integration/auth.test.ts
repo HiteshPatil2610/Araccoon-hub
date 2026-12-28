@@ -141,6 +141,8 @@ describe('owner authentication with passkeys', { skip: integrationSkipReason }, 
     const secondId = owners.body.find((o: any) => o.email === 'second@example.test').id;
     assert.equal((await owner.browser.post(`/api/admin/owners/${secondId}/disable`)).status, 200);
     assert.equal((await second.get('/api/admin/me')).status, 401, 'disabled owner loses access immediately');
+    assert.equal((await second.get('/api/admin/products')).status, 401);
+    assert.equal((await second.post('/api/admin/products', {})).status, 401);
     assert.equal((await signIn(t, key)).res.status, 401, 'disabled owner cannot sign in');
     const self = owners.body.find((o: any) => o.you).id;
     assert.equal((await owner.browser.post(`/api/admin/owners/${self}/disable`)).status, 400, 'cannot disable yourself');

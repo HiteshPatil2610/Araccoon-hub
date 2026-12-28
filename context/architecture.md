@@ -4,6 +4,8 @@ Updated 27 December 2026. This describes the current checkout. See the [rollout 
 
 ## Publication boundary
 
+The email rehearsal runs in Node against disposable PostgreSQL. It constructs messages from allowlisted test events only. The recipient is fixed to the Resend delivery simulator and the sender to its test domain. The application never forwards invitation tokens, recovery codes, account addresses or passwords to Resend. OAuth setup access stays outside the app.
+
 The GitHub repository and the browser distribution are separate public surfaces. Git history contains application source. The storefront serves browser assets from dist/client. Worker output, local environment files, private keys, backups and working files must stay outside the public asset tree. Vite has an empty envPrefix list and production source maps disabled. The build and deploy commands run scripts/publication.ts against public/ and dist/client. Access decisions, password work and credentials stay server-side even when implementation details are visible.
 
 ## Traffic, usage and security
@@ -161,3 +163,8 @@ The recent table is the latest 50 retained clicks across history, independent of
 
 ### Operations (26 Dec 2026)
 Workers native OpenTelemetry tracing samples 5% with query redaction. API deadlines surround the route and guard database calls. Analytics Engine receives one latency point per API response for the admin Usage report. Only static templates and bounded metadata belong in app telemetry. The nightly GitHub Actions workflow needs a private bucket and backup credentials before it can run. Guarded releases require DEPLOY_ORIGIN. The first rollout across the Durable Object migration needs an explicit initial release. Subsequent releases verify the responding versions, database, catalog and homepage before accepting a release or restoring a compatible previous deployment. See [the recovery runbook](../docs/reliability.md).
+
+## Browser error reporting (27 Dec 2026)
+Only an explicitly enabled production build on the canonical origin initializes Sentry. Vite exposes a validated public client DSN through a single build constant. Error reports contain sanitized JavaScript frames without arbitrary messages, requests or breadcrumbs. The static and Worker policies allow connections to this project's ingest host. No replay, tracing or source map publication.
+
+A Windows checkout with LOCAL_RECOVERY_CHECK=1 runs the private recovery runner under LocalAppData before production migrations. It compares the intended endpoint and database and requires the backup and isolated restore to succeed. Other environments still need the release runbook's manual gate.

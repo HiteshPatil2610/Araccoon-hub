@@ -28,7 +28,7 @@ export async function connect(page: Page, app: TestContext['app']) {
 /** Nothing on the page is wider than its box. Page headings hold chip rows that run to the screen edge on purpose. */
 export async function fits(page: Page) {
   const overflow = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(
-    'main#owner-main section, [role="dialog"], [role="dialog"] > div, nav:not(.chip-row, .cd-nav__shelves), header:not(.browse-top, .page-top), main table, main details[open] > div',
+    'main#owner-main section, [role="dialog"], [role="dialog"] > div, nav:not(.chip-row), header:not(.browse-top, .page-top), main table, main details[open] > div',
   )].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 2).map(el => el.tagName + '.' + el.className));
   const widest = overflow.length ? await page.evaluate(() => [...document.querySelectorAll('body *')].map(el => [Math.round(el.getBoundingClientRect().right), el.tagName + '.' + el.className] as const).sort((a, b) => b[0] - a[0]).slice(0, 4).join(' | ')) : '';
   assert.deepEqual(overflow, [], `${page.url()} at ${page.viewportSize()?.width}px. Furthest right: ${widest}`);

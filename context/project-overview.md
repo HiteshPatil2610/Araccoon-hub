@@ -53,6 +53,8 @@ Built on the product facts (brand, product type, tier, specs) added on 14 Novemb
 
 ## Hosting and services
 
+Resend is used only for explicitly triggered staff invitation and account security previews with disposable accounts. The production invitation link and recovery flows remain unchanged. No marketing, inbound mail or delivery to real staff is enabled.
+
 Cloudflare Workers (static React assets + Hono API), Neon Postgres via Hyperdrive, Cloudinary (product images), Upstash Redis (rate limits and short-lived public catalog caching), Cloudflare Turnstile (bot checks). A private SQLite-backed Durable Object handles password work on Workers Free. The v3 checkout also targets Cloudflare Queues for listing checks and image cleanup, Analytics Engine for latency and private R2 for encrypted database snapshots. See [operations](../docs/reliability.md) for provisioning and recovery.
 
 ## Status

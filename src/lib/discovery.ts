@@ -1,5 +1,6 @@
 import type { PublicProduct } from '../../shared/types';
 import { descriptionSummary, formatProductCopy } from '../../shared/productCopy';
+import { specKey, specTemplate } from '../../shared/productFacts';
 import { factsOf, typeOf, typePlural } from '../../shared/shelves';
 
 export function displayProduct(product: PublicProduct): PublicProduct {
@@ -40,7 +41,16 @@ export function cardTitle(title: string) {
   return short.slice(0, 46).replace(/\s+\S*$/, '') || title;
 }
 
-export function cardSummary(product: PublicProduct) {
-  const facts = factsOf(product).filter(s => s.value.length <= 24).slice(0, 2);
-  return facts.length ? facts.map(s => s.value).join(' · ') : descriptionSummary(product.description);
+/** Compare like with like even when the owner entered details in a different order. */
+export function cardSummary(product: Pick<PublicProduct, 'description' | 'specs' | 'productType'>) {
+  const order = product.productType === 'Mouse' ? ['Connection', 'Weight', 'Max DPI'] : specTemplate(product.productType ?? '');
+  const keys = order.map(specKey);
+  const rank = (name: string) => {
+    const index = keys.indexOf(specKey(name));
+    return index === -1 ? keys.length : index;
+  };
+  const facts = factsOf(product).filter(s => s.value.length <= 24 && s.value.trim())
+    .sort((a, b) => rank(a.name) - rank(b.name)).slice(0, 2);
+  if (!facts.length) return descriptionSummary(product.description);
+  return facts.map(s => /^\d+$/.test(s.value) ? s.name + ' ' + s.value : s.value).join(' · ');
 }

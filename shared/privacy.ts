@@ -2,7 +2,7 @@
 // Keep it true: every line describes something the code does. Change it together with worker/routes/public.ts
 // (clicks), worker/maintenance.ts (deletion) and anything new kept in the browser.
 export const PRIVACY_META = { title: 'Privacy — Raccoon Hub', description: 'What Raccoon Hub records when you visit, how long it is kept and who else is involved.' };
-export const PRIVACY_UPDATED = '2026-12-25';
+export const PRIVACY_UPDATED = '2026-12-27';
 export const PRIVACY_INTRO = 'You can use Raccoon Hub without an account. We don’t show adverts, sell your data or use advertising cookies.';
 
 export interface PrivacySection { title: string; text: string[]; list?: string[] }
@@ -33,6 +33,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
     text: ['These companies help the site work. Those your browser connects to can see your IP address, as with any website:'],
     list: [
       'Cloudflare runs the site',
+      'Sentry receives error types and script locations when the live storefront encounters a browser error. We exclude form values, page addresses and account details',
       'Neon stores the click records described above',
       'Upstash holds a short-lived count of requests for each IP address, to stop abuse',
       'Amazon, Cloudinary and Unsplash may supply product and setup photos directly to your browser',

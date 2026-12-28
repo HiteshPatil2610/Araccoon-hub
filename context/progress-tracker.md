@@ -1,15 +1,31 @@
 # Progress tracker
 
-## Current phase (27 December 2026)
+## Current phase (28 December 2026)
 
-The local v3 checkout has passed storefront, staff, API and queue integration checks. Changes remain uncommitted. The rollout guide in [docs/reliability.md](../docs/reliability.md) covers deployment and recovery.
+The v3 release passed storefront, staff, API and queue integration checks. The rollout guide in [docs/reliability.md](../docs/reliability.md) covers deployment and recovery.
 
 - Performance and security include bounded catalog paging, Redis and edge caching, WebP delivery, debounced search, server-side credentials, Argon2id through a private Durable Object and admin/editor/viewer roles.
-- Operations include hourly p95, sampled traces, deadlines, structured logs, guarded releases, queue retries and encrypted database backup tooling. Production queue provisioning, migration 15, backup environment setup, actual restoration from R2, and live load and quota verification remain outstanding. Verify migration 14 and the first admin before rollout.
+- Operations include hourly p95, sampled traces, deadlines, structured logs, guarded releases, queue retries and encrypted database backup tooling. Both queues are provisioned. Production migrations 13–15 are applied and the first admin assignment is verified. Use only role-aware Workers for recovery. Live load and quota verification remain outstanding.
 - UI checks cover responsive layouts, skeletons, navigation, instant saves and rollback of optimistic feature changes. See [UI context](ui-context.md).
 - The owner chose public GitHub visibility. Local publication checks reduce accidental disclosures. Public code and its history remain readable and cloneable by people and bots. No GitHub setting changed.
 
 ## Verification history
+
+- 28 Dec 2026: Deployed v3 and reopened staff access. The release health checks passed twice. The live homepage retained its Google verification tag. Browse, rooms, articles, robots, sitemap, authentication state and signed-out admin denials returned the expected responses.
+
+- 28 Dec 2026: The Node 24 release candidate passed 323 application checks and 30 browser checks, typechecking, publication checks, build, dependency audit and deployment dry run. A private restore and independent encrypted backup verification succeeded. Public health and catalog checks passed on the role-aware maintenance build. Confirm signed-in administrator and editor access after rollout.
+
+- 27 Dec 2026: Deployed only the Search Console verification tag to the existing homepage. The owner verified the URL-prefix property. Google accepted sitemap.xml but initially reported a fetch failure with zero discovered pages. The live URL test passed and the XML contained 10 URLs. Recheck processing and indexing separately.
+
+- 27 Dec 2026: Added regression checks for withdrawing published finds and stopping simulator sends on rate limits and outages. The live workers.dev sitemap contained ten public pages. All returned 200 with matching canonical links and preview metadata. The current local responsive suite passed 30 checks. Custom domains and production email remain outside this release.
+
+- 27 Dec 2026: Added a disposable email rehearsal with fixed simulator addresses, explicit SDK opt-in and idempotency checks. The Resend OAuth connector accepted the two generated previews and returned the same IDs for repeated requests. No permanent API key needed for this run.
+
+- 27 Dec 2026: Connected the official Resend MCP server through OAuth, installed the SDK and published test-only staff invitation and security notice templates. Both simulator messages were delivered. Both Insights reports recommend a sending subdomain before production. No production sending or DNS changes. Added article generation before the email rehearsal for clean checkouts. Typecheck, all 322 tests, build, asset and publication checks passed. Production dependency audit found no vulnerabilities.
+
+- 27 Dec 2026: Rehearsed the committed v3 revision in a clean Node 24 clone. Both test runs passed 317 checks without skips, plus 28 responsive checks, typecheck, build and runtime audit. Migrations 13–15 replayed safely on a private restore. The prior Worker lacks staff role enforcement. Updated the release guide to require a compatible forward fix across migration 14. No production migration or release.
+
+- 27 Dec 2026: Added invitation expiry and revoked-session read/write coverage. Disabled checkout credential persistence in the read-only CI job. Verification pending. No change to production owner access.
 
 **26 Dec 2026 - Password runtime result.** npm run test:password-runtime passed, including upgrading a PBKDF2 record to Argon2id v19 with 19 MiB, two passes and one lane. Migration v1 is configured for the next Wrangler deployment. Live CPU usage and quotas remain unverified. No deployment or plan change.
 
@@ -399,3 +415,30 @@ No supported function was replaced with a decorative placeholder. No new cart, c
 - 27 Dec 2026: Installed a checkout-only pre-commit snapshot without overwriting an existing hook. git hook run pre-commit passed. Updated the six core context files and reading index. Verified GitHub visibility read-only and retained public access as requested.
 
 - 27 Dec 2026: Documented local guard operation, scope, limitations and disclosure response in README, security, contributing and changelog files. Verified 317/317 tests, typecheck and production build including asset checks.
+
+- 27 Dec 2026: Fixed Browse list mode at tablet and wide grid breakpoints. Each find occupies a full row with centered thumbnail, readable text and a right-aligned save action. Added a browser regression for resizing and returning to grid. Verification pending.
+
+- 27 Dec 2026: Live Mice preview showed Scout obscuring a bookmark. Inset list actions at tablet and desktop widths and keep the layout switch accessible if a list narrows to phone width. Retesting both modes.
+
+- 27 Dec 2026: Consolidated navigation into one fixed bar. Browse and mobile Menu retain All finds and categories with a current shelf indicator. Removed the folding row and adjusted sticky offsets and browser coverage. List checks passed before the header change.
+
+- 27 Dec 2026: Single header and Browse list verified on localhost. Typecheck, production build, asset checks, 317 tests and 29 browser tests passed. At 320px after resizing an active list, draggable Scout can partially cover a bookmark.
+
+- 27 Dec 2026: Added original responsive Living Room cover art, room tile actions and captions, product tier styling and a featured setup in Browse. Owner room photos take precedence.
+
+- 27 Dec 2026: Default homepage now leads with the first published setup, up to three marked items, linked product rows and Stash controls. Added image category tabs and retained saved owner order.
+
+- 27 Dec 2026: Local review caught Scout blocking setup saves and category links. Scout steps aside over these controls, retaining the saved position and keyboard access. The local owner layout explicitly puts finds first and hides Journal. That saved preference is preserved.
+
+- 27 Dec 2026: Prioritized consistent, verified product facts in cards. Setup tooltips now open above or below their marker so adjacent points remain usable. Added browser and unit coverage.
+
+- 27 Dec 2026: Verified local setup actions at 375px and 1280px and corrected the hover gap between markers and product links. Added responsive storefront conventions to UI context.
+
+- 27 Dec 2026: Both storefront phases verified. Typecheck, 318 tests, 30 browser checks, build and publication asset checks passed. Confirmed Midnight Heist marker 2 opens the matching mouse on localhost at 375px and 1280px after the last CSS adjustment. Vite still warns that Rooms also has static imports.
+
+- 27 Dec 2026: Verified a private encrypted catalog restore on an isolated PostgreSQL cluster. Omitted Neon pg_attver metadata only during local replay. Missing draft, image associations and site copy exercised with separate fixtures. Off-device storage remains outstanding. Installed the React error SDK and configured main build variables. No release.
+- 27 Dec 2026: Added opt-in production React and Router capture, allowlisted error frames, scoped CSP and privacy disclosure. Testing pending.
+- 27 Dec 2026: Verified a single synthetic browser event and its high-priority alert trigger. Empty DSN build passed. A local Windows schedule monitors backup freshness and restores each new copy. Added an opt-in production migration check. No migration or deployment run.
+- 27 Dec 2026: Typecheck, 320 tests, enabled and missing-DSN builds and asset checks passed. Verified isolated router capture, preview suppression and retry, plus local privacy at 375/1280px. Rechecked encrypted offline retrieval and scheduled task exit. Independent storage and a real product-to-Cloudinary restore remain unverified. No deployment.
+- 27 Dec 2026: Typecheck, all 321 tests, build, browser asset and publication index checks passed. Anonymous access verification passed. Private usage and recovery evidence recorded separately. Owner sign-in, MFA and dashboard reconciliation remain pending. No deployment.
+- 27 Dec 2026: Built and tested a separate private maintenance patch with the restored schema. Public smoke checks passed and staff requests returned non-cacheable 503 responses. Verified simulated recovery to a role-aware build. Final release approval and live validation are pending.

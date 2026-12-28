@@ -186,7 +186,7 @@ export function BrowsePage() {
   const promo = shelf && !filtered ? setups.find(s => findsIn(s, onShelf).length > 0) : undefined;
 
   return (
-    <PublicPage browseShelves={remote ? shelves.map(s => s.key) : undefined}>
+    <PublicPage>
       <header className="browse-top">
         <h1><Title>{title ?? text.browseTitle}</Title><small aria-hidden="true">[{products ? String(visible.length).padStart(2, '0') + (more ? '+' : '') : '…'}]</small></h1>
         {line && <p>{line}</p>}

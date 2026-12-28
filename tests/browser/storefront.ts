@@ -106,6 +106,31 @@ test('shelves, rooms, setups and the finder', async t => {
     await done();
   });
 
+  await t.test('the featured setup connects marked finds and visual shelves on home', async () => {
+    for (const width of [375, 1440]) {
+      const { page, done } = await open(width, '/', true);
+      const scene = page.locator('.lead-setup__scene');
+      await scene.waitFor();
+      assert.equal(await page.locator('main > section').nth(1).getAttribute('id'), 'setups');
+      assert.equal(await scene.locator('.point').count(), 2);
+      const marker = scene.getByRole('button', { name: '2: Board' });
+      await marker.click();
+      assert.equal(await marker.getAttribute('aria-expanded'), 'true');
+      await page.locator('.lead-setup li.is-active').getByRole('link', { name: 'Board' }).waitFor();
+      await page.keyboard.press('Escape');
+      await scene.locator('.point.is-open').waitFor({ state: 'detached' });
+      const save = page.locator('.lead-setup li').first().getByRole('button', { name: /Save to a list/ });
+      await save.click();
+      await page.locator('.lead-setup li').first().getByRole('button', { name: /Saved in/ }).waitFor();
+      const mice = page.getByRole('tablist', { name: 'Shelves' }).getByRole('tab', { name: /^Mice/ });
+      await mice.locator('img').waitFor();
+      await mice.click();
+      await page.locator('#shelf-finds').getByRole('link', { name: 'Budget mouse' }).waitFor();
+      await fits(page);
+      await done();
+    }
+  });
+
   await t.test('the pet stands still while the site is used and wakes when it is not', async () => {
     const { page, done } = await open(1440, '/browse');
     const pet = page.locator('.scout-pet');
@@ -210,7 +235,7 @@ test('shelves, rooms, setups and the finder', async t => {
         const right = await page.locator('.cd-nav__tools button').evaluateAll(els => Math.max(...els.map(el => el.getBoundingClientRect().right)));
         assert.ok(right <= w, `nav buttons end at ${right}px on a ${w}px screen`);
       }
-      const shelves = page.getByRole('navigation', { name: 'Shelves' });
+      const shelves = page.locator('#shop-menu');
       const bar = page.locator('.cd-nav');
       const search = async (words: string) => {
         if (width < 1024) await bar.getByRole('button', { name: 'Search', exact: true }).click();
@@ -224,7 +249,10 @@ test('shelves, rooms, setups and the finder', async t => {
       await search('mice');
       await page.keyboard.press('Enter');
       await page.waitForURL('**/browse?shelf=mice');
-      assert.equal(await shelves.locator('[aria-current=page]').textContent(), 'Mice');
+      assert.ok(await bar.evaluate(el => el.clientHeight === el.querySelector('.cd-nav__inner')?.clientHeight));
+      await bar.getByRole('button', { name: width < 1024 ? 'Menu' : 'Browse', exact: true }).click();
+      await shelves.locator('[aria-current=page]').filter({ hasText: 'Mice' }).waitFor();
+      await shelves.getByRole('link', { name: 'All finds' }).waitFor();
       await shelves.getByRole('link', { name: 'Light' }).click();
       await page.getByRole('heading', { level: 1, name: 'Light.' }).waitFor();
       await page.goto(ORIGIN + '/setups');
@@ -232,14 +260,6 @@ test('shelves, rooms, setups and the finder', async t => {
       await bar.getByText('Nothing for “xylophone”').waitFor();
       await page.keyboard.press('Escape');
       await bar.locator('.nav-search__panel').waitFor({ state: 'detached' });
-      if (width < 1024) {
-        await page.goto(ORIGIN + '/browse');
-        await page.locator('.product-card').first().waitFor();
-        await page.evaluate(() => window.scrollTo(0, 700));
-        await page.waitForFunction(() => document.documentElement.dataset.nav === 'folded');
-        await page.evaluate(() => window.scrollTo(0, 500));
-        await page.waitForFunction(() => !document.documentElement.dataset.nav);
-      }
       await done();
     }
   });
@@ -249,6 +269,7 @@ test('shelves, rooms, setups and the finder', async t => {
     const browse = page.getByRole('button', { name: 'Browse', exact: true });
     await browse.click();
     await page.getByRole('navigation', { name: 'Desk & gaming' }).waitFor();
+    await page.locator('.shop-menu__feature[href="/setups/clean-desk"]').waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await browse.getAttribute('aria-expanded'), 'false');
     assert.ok(await browse.evaluate(el => el === document.activeElement), 'focus returns to the button');
@@ -260,10 +281,34 @@ test('shelves, rooms, setups and the finder', async t => {
     await done();
   });
 
+  await t.test('list view keeps one full-width row per find across grid breakpoints', async () => {
+    const { page, done } = await open(920, '/browse?shelf=mice', true);
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    for (const width of [768, 920, 1023, 1024, 1440, 1920, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+      const rows = await page.locator('#finds .product-card').evaluateAll(cards => cards.map(card => {
+        const row = card.getBoundingClientRect();
+        const title = card.querySelector('.product-card__title')!.getBoundingClientRect();
+        const save = card.querySelector('.product-card__save')!.getBoundingClientRect();
+        return { full: row.width >= card.parentElement!.clientWidth - 1, top: row.top, bottom: row.bottom,
+          clear: title.right < save.left && save.right <= row.right + 1 };
+      }));
+      assert.equal(rows.length, 4);
+      assert.ok(rows.every((r, i) => r.full && r.clear && (!i || r.top >= rows[i - 1]!.bottom - 1)), 'List at ' + width);
+      await fits(page);
+    }
+    await page.setViewportSize({ width: 920, height: 900 });
+    await page.getByRole('button', { name: 'Grid', exact: true }).click();
+    assert.equal(await page.locator('#finds .find-grid').first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 3);
+    await done();
+  });
+
   await t.test('shelves and filters narrow the finds and survive a trip to one of them', async () => {
     const { page, done } = await open(1440, '/browse');
     assert.equal(await page.locator('.shelf-group').count() > 3, true, 'all finds are grouped by shelf');
-    await page.getByRole('navigation', { name: 'Shelves' }).getByRole('link', { name: 'Mice' }).click();
+    await page.getByRole('button', { name: 'Browse', exact: true }).click();
+    await page.locator('#shop-menu .shop-menu__shelf').filter({ hasText: 'Mice' }).click();
     await page.getByRole('heading', { level: 1, name: 'Mice.' }).waitFor();
     assert.equal(await cards(page), 4);
     const kinds = page.locator('.filter-row').getByRole('group', { name: 'Kind' });
@@ -354,7 +399,7 @@ test('shelves, rooms, setups and the finder', async t => {
     assert.equal((await owner.get('/api/admin/setups')).body[0].slug, 'night-desk');
 
     await page.getByRole('link', { name: 'Pages & text', exact: true }).click();
-    await page.getByRole('button', { name: 'Move Setups up' }).click();
+    await page.getByRole('button', { name: 'Move Setups down' }).click();
     await page.getByRole('button', { name: 'Hide Journal' }).click();
     await page.getByLabel('Setups heading').fill('My rooms');
     await page.getByLabel('Keyboards: name').fill('Clicky things');
@@ -364,7 +409,7 @@ test('shelves, rooms, setups and the finder', async t => {
     await page.goto(ORIGIN + '/');
     await page.getByRole('heading', { name: 'My rooms.' }).waitFor();
     await page.getByRole('heading', { level: 3, name: 'Night desk, lit' }).waitFor();
-    assert.ok(await page.evaluate(() => Boolean(document.getElementById('setups')!.compareDocumentPosition(document.getElementById('finds')!) & Node.DOCUMENT_POSITION_FOLLOWING)), 'setups now come first');
+    assert.ok(await page.evaluate(() => Boolean(document.getElementById('finds')!.compareDocumentPosition(document.getElementById('setups')!) & Node.DOCUMENT_POSITION_FOLLOWING)), 'finds now come first');
     assert.equal(await page.locator('#journal-title').count(), 0);
     await page.getByRole('tab', { name: /Clicky things/ }).waitFor();
     assert.equal((await owner.request('PUT', '/api/admin/site-text', { body: { homeSections: null, homeSetupsTitle: null, shelfKeys: null } })).status, 200);

@@ -18,6 +18,14 @@ Verify the backup, apply migration 15 using the existing production migration pr
 
 ## Release gate
 
+### Crossing the staff role migration
+
+Migration 14 grants admin to the earliest enabled account with a sign-in method. Confirm the intended administrator privately on a restored copy before proceeding. The older Worker treats every signed-in staff member as an owner. It can serve public pages on the new schema while granting editors access to staff management.
+
+1. Stop automatic publishing and verify the backup. Prepare a tested maintenance build that blocks both authentication and admin APIs. Keep private access closed throughout the transition, including the interval between migrating the database and switching Worker traffic.
+2. After release approval, apply pending migrations once and use the initial release procedure for the first role-aware Worker. Keep the new schema. Confirm the correct administrator can sign in and an editor receives 403 on the staff list while their own profile remains available.
+3. If the first release fails, use a compatible forward fix. Never roll back to a Worker that predates staff roles. Keep maintenance in place until public checks and staff permissions pass. Only enable normal rollback once both versions enforce the same role boundaries.
+
 Use Node 24+, npm ci, Wrangler credentials and PostgreSQL client tools (including pg_dump and pg_restore, at least the server major version). Set DEPLOY_ORIGIN in the shell to the exact public HTTPS origin, with no path. Use a single deployment writer. Disable parallel automatic deployments that bypass this command.
 
 - For the first version with version headers and the PasswordCoordinator v1 migration, take and verify a snapshot, coordinate database migrations, and run `npm run deploy -- --initial`. This publishes and checks without a rollback target. Prepare a compatible forward fix before crossing a migration boundary.
@@ -63,3 +71,17 @@ pg_restore --exit-on-error --single-transaction --no-owner --no-privileges --dbn
 ```
 
 Verify product and owner counts, migrations, permissions and health with an isolated app. Reconcile changes since the snapshot, especially revoked accounts, passwords and passkeys. Regenerate recovery codes, review owner roles, restore appropriate database grants and invalidate caches before a controlled cutover. Preserve the old database for investigation. Securely dispose of temporary plaintext. Repeat quarterly and after schema changes.
+
+## React errors
+
+Set SENTRY_BUILD=production and VITE_SENTRY_DSN in the production build job. The exact production origin and project ingest host are allowlisted. A runtime secret alone has no effect. Leave the flag unset for local and preview builds. Use the script filename, line and column alongside the corresponding private build for diagnosis. No source maps are published.
+
+## Email testing
+
+Run `npm run test:email` with the PostgreSQL client and server tools on PATH. It creates a disposable local owner, issues a test invitation and regenerates recovery codes. It outputs only simulator fields. The harness never reads the project environment files or sends real links. Production invitation sharing remains manual.
+
+The published Resend templates are `rh-test-staff-invite` (ROLE and HOURS) and `rh-test-security` (NOTICE). Use the authorized Resend connector with the preview payloads, or run `npm run test:email -- --send` with a dedicated sending-only key injected into RESEND_TEST_SENDING_KEY by a local secret manager. Never use a full-access setup key. The SDK sends only to delivered@resend.dev, replays each request with the same idempotency key and checks that the IDs match. Verify delivery and substitutions in the Resend dashboard. A fresh run generates new keys.
+
+## Local recovery gate
+
+On Windows, LOCAL_RECOVERY_CHECK=1 in the ignored local environment file requires a private RaccoonRecovery/daily.mjs runner under LocalAppData. It receives --target followed by the direct host, port and database path. A missing runner or nonzero exit blocks production migration. Keep credentials, encrypted copies, keys and verification records outside the checkout. The local schedule depends on a signed-in Windows session. Maintain independent off-device storage as well.

@@ -116,7 +116,7 @@ function Home() {
   );
 }
 
-/** Shelves as plain tabs with their counts, so only the finds below them look like products. */
+/** Visual category tabs use an existing product thumbnail and keep arrow-key navigation. */
 function Shelves({ shelves }: { shelves: readonly ShelfFinds[] }) {
   const text = useSiteText();
   const [picked, setPicked] = useState<Shelf | null>(null);
@@ -124,8 +124,15 @@ function Shelves({ shelves }: { shelves: readonly ShelfFinds[] }) {
   const { name, line } = shelfText(text, shelf.key);
   return (
     <>
-      <TabList label="Shelves" items={shelves.map(s => s.key)} value={shelf.key} onChange={setPicked} controls="shelf-finds" className="chip-row chip-row--scroll shelf-tabs" tabClass="chip-btn">
-        {key => <>{shelfText(text, key).name}<small>{shelves.find(s => s.key === key)!.finds.length}</small></>}
+      <TabList label="Shelves" items={shelves.map(s => s.key)} value={shelf.key} onChange={setPicked} controls="shelf-finds" className="shelf-tabs" tabClass="shelf-tab">
+        {key => {
+          const { finds } = shelves.find(s => s.key === key)!;
+          const cover = finds.find(p => p.imageUrl);
+          return <>
+            {cover && <span className="thumb"><ProductImage src={cover.imageUrl} fit={cover.imageFit} title={cover.title} compact sizes="56px" /></span>}
+            <span>{shelfText(text, key).name}<small>{finds.length} {finds.length === 1 ? 'find' : 'finds'}</small></span>
+          </>;
+        }}
       </TabList>
       <Swap id={shelf.key} order={shelves.indexOf(shelf)} panelId="shelf-finds" role="tabpanel" aria-label={name}>
         <div className="shelf-line"><p>{line}</p><Link to={`/browse?shelf=${shelf.key}`} className="text-link">See all {shelf.finds.length} in {name} <ArrowRight size={16} aria-hidden="true" /></Link></div>

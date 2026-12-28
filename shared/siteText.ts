@@ -115,7 +115,7 @@ export const SITE_TEXT_FIELDS = {
   },
   homeSections: { group: 'Home page', label: 'Home page order', help: '', max: 200, multiline: false, default: DEFAULT_HOME_LAYOUT, layout: true },
   homeFindsTitle: short('Home page', 'Finds heading', 'Above the search box and shelves.', 'What are you after?'),
-  homeSetupsTitle: short('Home page', 'Setups heading', 'Above your setups.', 'Start with a setup'),
+  homeSetupsTitle: short('Home page', 'Setups heading', 'Above your setups.', 'Shop the setup'),
   homeCollectionsTitle: short('Home page', 'Collections heading', 'Above your collections.', 'Collections'),
   homeLevelsTitle: short('Home page', 'Levels heading', 'Above the budget, value and premium comparison.', 'How far will you go?'),
   homeAskTitle: short('Home page', 'Help me choose heading', 'On the crimson band.', 'Not sure? Dig.'),

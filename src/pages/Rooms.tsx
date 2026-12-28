@@ -34,9 +34,9 @@ export function RoomsPage() {
       {!rooms.length ? <Empty /> : (
         <div className={`photo-wall ${rooms.length % 2 ? 'photo-wall--odd' : ''}`}>
           {rooms.map(r => (
-            <article key={r.key} className="photo-tile">
+            <article key={r.key} className="photo-tile room-tile">
               <div className="photo-tile__frame"><RoomPhoto room={r} /></div>
-              <h2><Link to={`/rooms/${r.key}`}>{roomText(text, r.key).name}</Link></h2>
+              <h2><Link to={`/rooms/${r.key}`}>{roomText(text, r.key).name}<ArrowRight size={24} aria-hidden="true" /></Link></h2>
               <p>{roomText(text, r.key).line} <small>{r.finds.length} {r.finds.length === 1 ? 'find' : 'finds'}</small></p>
             </article>
           ))}
@@ -46,9 +46,15 @@ export function RoomsPage() {
   );
 }
 
-/** A room looks like its first setup with a photo; without one, like its finds. */
+/** Prefer owner photography. The living room illustration is editorial, never a product image. */
 export function RoomPhoto({ room, sizes }: { room: RoomFinds; sizes?: string }) {
   const setup = room.setups.find(s => s.photoUrl);
+  const [failed, setFailed] = useState(false);
+  if (!setup && room.key === 'living' && !failed) {
+    return <img className="fills-frame" alt="" loading="lazy" decoding="async" width={1200} height={900}
+      src="/art/living-1200.webp" srcSet="/art/living-480.webp 480w, /art/living-1200.webp 1200w"
+      sizes={sizes ?? '(max-width: 767px) 94vw, 47vw'} onError={() => setFailed(true)} />;
+  }
   return setup ? <SetupPhoto setup={{ ...setup, photoAlt: '' }} sizes={sizes} finds={room.board} /> : <FindBoard finds={room.board} />;
 }
 

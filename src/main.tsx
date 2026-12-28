@@ -1,3 +1,4 @@
+import { reportError } from './instrument';
 import { MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -60,10 +61,12 @@ const router = createBrowserRouter([{ element: <PageFrame />, children: [
   { path: '*', element: <NotFound />, ErrorBoundary: PageLoadError },
 ] }]);
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, reportError && {
+  onCaughtError: reportError, onUncaughtError: reportError, onRecoverableError: reportError,
+}).render(
   <StrictMode>
     <MotionConfig reducedMotion="user"><ToastProvider><SiteTextProvider>
-      <RouterProvider router={router} />
+      <RouterProvider router={router} onError={reportError} />
     </SiteTextProvider></ToastProvider></MotionConfig>
   </StrictMode>,
 );

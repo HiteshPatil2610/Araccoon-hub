@@ -29,6 +29,22 @@ describe('site text and Worker-rendered pages', { skip: integrationSkipReason },
     await t.db.query('DELETE FROM products');
   });
 
+  it('withdraws a published find from the page, sitemap and redirect when returned to draft', async () => {
+    const visitor = t.browser();
+    const created = await owner.post('/api/admin/products', { ...VALID_PRODUCT, status: 'draft' });
+    assert.equal(created.status, 201);
+    const url = findPath(created.body);
+    const edit = '/api/admin/products/' + created.body.id;
+    assert.equal((await visitor.get(url)).status, 404);
+    assert.equal((await owner.patch(edit, { status: 'published' })).status, 200);
+    assert.equal((await visitor.get(url)).status, 200);
+    assert.ok((await visitor.get('/sitemap.xml')).text.includes(url));
+    assert.equal((await owner.patch(edit, { status: 'draft' })).status, 200);
+    assert.equal((await visitor.get(url)).status, 404);
+    assert.ok(!(await visitor.get('/sitemap.xml')).text.includes(url));
+    assert.equal((await visitor.get('/r/' + created.body.id)).status, 404);
+  });
+
   it('paginates tied rows and resolves published links beyond 1,000 without exposing drafts', async () => {
     const visitor = t.browser();
     const last = (await owner.post('/api/admin/products', {

@@ -1,7 +1,7 @@
 // The order of the home page's sections and which are hidden, kept as one line of site text: "finds,setups,-levels".
 export const HOME_SECTIONS = {
+  setups: { name: 'Setups', about: 'Your first setup with interactive markers, then the next three. Shows once a setup is published.' },
   finds: { name: 'Search and shelves', about: 'The search box, your shelves and a few finds from each. Always shown.' },
-  setups: { name: 'Setups', about: 'Your first setup, large, with its finds, then the next three. Shows once a setup is published.' },
   collections: { name: 'Collections', about: 'Up to three published collections.' },
   levels: { name: 'Budget, value or premium', about: 'One kind of thing at each level. Shows once two finds of the same type have different tiers.' },
   ask: { name: 'Help me choose', about: 'The crimson band that leads to the finder.' },
