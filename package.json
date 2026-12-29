@@ -36,7 +36,7 @@
     "test:responsive": "npm run build && node --import tsx --test --test-global-setup=tests/support/globalPostgres.ts \"tests/browser/*.ts\""
   },
   "dependencies": {
-    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/archivo": "^6.0.0",
     "@fontsource/bebas-neue": "^5.3.1",
     "@noble/hashes": "^2.5.1",
     "@sentry/react": "^10.78.2",
