@@ -39,7 +39,7 @@
     "@fontsource/archivo": "^5.3.1",
     "@fontsource/bebas-neue": "^5.3.1",
     "@noble/hashes": "^2.5.1",
-    "@sentry/react": "^10.78.2",
+    "@sentry/react": "^11.29.0",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "css-select": "^7.0.0",
